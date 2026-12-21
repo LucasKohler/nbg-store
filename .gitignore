@@ -1,0 +1,4 @@
+.nuvem
+.env
+.env.*
+node_modules/

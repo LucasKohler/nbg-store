@@ -1,0 +1,7 @@
+{
+  "name": "nbg-store",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}
