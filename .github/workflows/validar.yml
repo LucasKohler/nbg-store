@@ -1,0 +1,61 @@
+# Gerado pelo novo-projeto: roda o validador completo do .agents/validadores.txt.
+name: validar
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+# Commit novo no PR cancela a execução anterior. Na dev e na main, nada é cancelado.
+concurrency:
+  group: validar-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+jobs:
+  validar:
+    # Rascunho não gasta minutos: a sessão marca o PR como pronto quando o validador local passa.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Divida em áreas (web=^web/, api=^api/) e use as saídas nos `if` quando o CI passar de 3 min.
+      - name: Escopo
+        id: escopo
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          bash .github/ci/escopo.sh
+          'codigo=^(src|tests?)/'
+          'nada=^(openspec|docs|\.agents|\.claude|\.codex|\.commandcode)/|^(AGENTS|CLAUDE|README)\.md$|^opencode\.jsonc?$|^\.mcp\.json$'
+      - name: Segredos
+        if: steps.escopo.outputs.pulado != 'true'
+        shell: bash
+        env:
+          ANTES: ${{ github.event.before }}
+        run: bash .github/ci/segredos.sh
+      - if: steps.escopo.outputs.codigo == 'true' && hashFiles('package-lock.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - if: steps.escopo.outputs.codigo == 'true' && hashFiles('package-lock.json') != ''
+        run: npm ci
+      - if: steps.escopo.outputs.codigo == 'true' && hashFiles('pyproject.toml') != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - if: steps.escopo.outputs.codigo == 'true' && hashFiles('pyproject.toml') != ''
+        run: pip install pytest -e .
+      - if: steps.escopo.outputs.codigo == 'true' && hashFiles('go.mod') != ''
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Validador completo
+        if: steps.escopo.outputs.codigo == 'true'
+        run: |
+          npm test

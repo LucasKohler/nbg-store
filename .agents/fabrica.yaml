@@ -1,0 +1,13 @@
+# Lido por classificar_risco, provar_falha e merge_seguro (MCP eng-fluxo), sempre da branch base do PR.
+# risco: caminhos que pedem a trilha Completa. Migração e dependência nova já são detectadas.
+risco:
+  # Tudo que mostra desconto ou mexe no carrinho leva "combo" ou "carrinho" no nome.
+  dinheiro:
+    - blocos/*combo*
+    - blocos/*carrinho*
+# gerados: arquivos gerados por ferramenta, fora da conta de tamanho.
+gerados:
+  - design/telas/**
+# provas: como rodar só os testes mudados, por pasta.
+provas:
+  .: node --test {arquivos}
