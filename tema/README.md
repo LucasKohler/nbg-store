@@ -39,7 +39,7 @@ O fork trava a versão do Ipanema: as atualizações dele deixam de entrar sozin
    nuvemshop theme pull --theme-id <id da cópia>
    ```
 
-4. Rode o instalador. Ele guarda os originais em `.nbg-original` e pode rodar de novo sem duplicar nada.
+4. Rode o instalador. Ele só aceita a pasta de um Ipanema com fork (pelo `manifest.json` do `pull`), guarda os originais em `.nbg-original` e pode rodar de novo sem duplicar nada.
 
    ```powershell
    node tema/instalar.mjs <pasta do tema>

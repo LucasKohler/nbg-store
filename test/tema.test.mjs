@@ -63,6 +63,7 @@ test('lutador com endereço parecido não pega a peça errada', () => {
 const ipanema = () => {
   const pasta = mkdtempSync(join(tmpdir(), 'nbg-'))
   const por = (f, v) => { mkdirSync(dirname(join(pasta, f)), { recursive: true }); writeFileSync(join(pasta, f), typeof v === 'string' ? v : JSON.stringify(v)) }
+  por('manifest.json', { theme: 'ipanema', theme_version: '1', forked: true })
   por('layouts/layout.tpl', '<html><head>\n{% platform_head_content %}\n</head><body>{{ page_template_content }}</body></html>')
   por('config/settings_schema.json', [{ name: 'Cores', settings: [] }])
   por('templates/layout/header.json', { type: 'header', name: 'Header', sections: { a: { type: 'announcement-bar' }, h: { type: 'header' }, c: { type: 'cart_drawer' } }, order: ['a', 'h', 'c'] })
@@ -82,6 +83,7 @@ test('instalador monta sobre o tema e pode rodar de novo', (t) => {
   const pasta = ipanema()
   t.after(() => rmSync(pasta, { recursive: true }))
   const antes = foto(pasta)
+  const manifesto = ler(pasta, 'manifest.json')
   const r = instalar(pasta)
   const topo = JSON.parse(ler(pasta, 'templates/layout/header.json'))
   assert.deepEqual(topo.order, ['nbg-topo', 'c'])
@@ -95,6 +97,8 @@ test('instalador monta sobre o tema e pode rodar de novo', (t) => {
   assert.equal(ler(pasta, 'layouts/layout.tpl').split('nbg.css').length, 2)
   assert.equal(ler(pasta, 'templates/pages/blog.json'), antes[join('templates', 'pages', 'blog.json')])
   assert.equal(ler(pasta, '.nbg-original/layouts/layout.tpl'), antes[join('layouts', 'layout.tpl')])
+  assert.ok(!r.conferir.some((c) => c.startsWith('manifest.json')))
+  assert.equal(ler(pasta, 'manifest.json'), manifesto)
   assert.ok(r.conferir.includes('blocks/products.tpl:2: {% set p = block.settings.products_source %}'))
 
   assert.equal(ler(pasta, '.nbg-original/static/js/nbg.js'), 'arquivo de outra pessoa')
@@ -108,7 +112,8 @@ test('instalador monta sobre o tema e pode rodar de novo', (t) => {
   instalar(pasta)
   assert.deepEqual(foto(pasta), primeira, 'a segunda vez não muda nada')
   writeFileSync(join(pasta, 'static/js/nbg.js'), 'minha edição')
-  instalar(pasta, { refazerPaginas: true })
+  writeFileSync(join(pasta, 'manifest.json'), '{"theme":null,"forked":true}')
+  assert.ok(instalar(pasta, { refazerPaginas: true }).conferir.some((c) => c.startsWith('manifest.json')))
   assert.equal(ler(pasta, '.nbg-original/static/js/nbg.js.2'), 'minha edição')
   assert.match(ler(pasta, '.nbg-original/templates/pages/home.json.2'), /no painel/)
   assert.doesNotMatch(readFileSync(home, 'utf8'), /no painel/)
@@ -127,6 +132,15 @@ test('instalador recusa pasta errada sem gravar nada', (t) => {
   writeFileSync(join(pasta, 'templates/pages/blog.json'), '{"sections":{},"order":[]}')
   mkdirSync(join(pasta, 'static/css/nbg.css'), { recursive: true })
   recusa(/nbg\.css deveria ser um arquivo/)
+  rmSync(join(pasta, 'static/css/nbg.css'), { recursive: true })
+  rmSync(join(pasta, 'templates/pages/account'), { recursive: true, force: true })
+  writeFileSync(join(pasta, 'templates/pages/account'), 'x')
+  recusa(/account deveria ser uma pasta/)
+  rmSync(join(pasta, 'templates/pages/account'))
+  for (const outro of [{ theme: 'outro', forked: true }, { theme: 'ipanema', forked: false }]) {
+    writeFileSync(join(pasta, 'manifest.json'), JSON.stringify(outro))
+    recusa(/manifest\.json/)
+  }
   rmSync(join(pasta, 'static/js/store.js'))
   recusa(/store\.js/)
   rmSync(join(pasta, 'layouts'), { recursive: true })

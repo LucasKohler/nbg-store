@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert'
 import { spawn } from 'node:child_process'
+import { connect } from 'node:net'
 import { chromium } from 'playwright-core'
 
 let servidor, chrome, B
@@ -36,8 +37,21 @@ test('as 10 páginas abrem pelas rotas, e só elas', async () => {
   assert.equal(await codigo('/static/templates/pages/home.json'), 404)
   assert.notEqual(await codigo('/static/..%2ftemplates/pages/home.json'), 200)
   assert.notEqual(await codigo('/%E0%A4%A'), 200)
+  // Alvo que nem é um endereço: a prévia responde e continua de pé
+  await new Promise((ok, erro) => { const c = connect(new URL(B).port, 'localhost', () => c.write('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n')); c.on('data', () => {}); c.on('close', ok); c.on('error', erro) })
   assert.equal(await codigo('/'), 200)
 })
+
+for (const [nome, tela] of [['desktop', { width: 1440, height: 900 }], ['celular', { width: 360, height: 740 }]]) {
+  test(`as 10 páginas funcionam no ${nome}`, async (t) => {
+    const p = await abrir(t, '/', { viewport: tela })
+    for (const c of ['/', '/camisetas/', '/busca/?q=a', '/produtos/oversized-scorpion/', '/comprar/', '/contato/', '/privacidade/', '/account/login/', '/account/register/', '/nada']) {
+      await p.goto(B + c)
+      assert.ok(await p.locator('h1').first().isVisible(), `${c} sem título`)
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${c} rola de lado`)
+    }
+  })
+}
 
 test('escolher um lutador troca nome, foto, cor, preço e tamanhos', async (t) => {
   const p = await abrir(t, '/')
@@ -94,6 +108,7 @@ test('dois pedidos juntos: o que falha não é dado como adicionado', async (t) 
 
 test('o preço acompanha a variação na compra rápida', async (t) => {
   const p = await abrir(t, '/busca/?q=ciclope preta', { reducedMotion: 'reduce' })
+  assert.equal(await p.locator('.n-pcard-price s').textContent(), 'R$ 149,00')
   await p.locator('.n-pcard [data-nbg-add]').click()
   for (const o of ['G', 'Preto', 'Costas']) await p.locator(`.n-folha [data-opcao="${o}"]`).click()
   assert.equal(await p.locator('.n-folha-preco').textContent(), 'R$ 125,00')
@@ -101,6 +116,8 @@ test('o preço acompanha a variação na compra rápida', async (t) => {
   assert.equal(await p.locator('.n-folha-preco').textContent(), 'R$ 145,00')
   await p.locator('.n-folha .n-btn-buy').click()
   assert.equal(await p.locator('.n-pcard [data-preco]').textContent(), 'R$ 145,00')
+  // Esta variação não tem desconto: o "de R$ 149,00" sai do card
+  assert.equal(await p.locator('.n-pcard-price s').isVisible(), false)
 })
 
 test('peça sem preço público não mostra valor em lugar nenhum', async (t) => {
@@ -125,6 +142,30 @@ test('trocar a variação calcula o frete de novo', async (t) => {
   assert.equal(await resposta.isVisible(), false)
   assert.notEqual(await p.locator('#shipping-variant-id').inputValue(), antes)
   await resposta.waitFor({ state: 'visible' })
+})
+
+test('frete: vale a última variação, mesmo com respostas fora de ordem', async (t) => {
+  const p = await abrir(t, '/produtos/oversized-scorpion/', { reducedMotion: 'reduce' })
+  const pedidos = []
+  await p.route('**/frete/', (r) => pedidos.push({ id: new URLSearchParams(r.request().postData()).get('variant_id'), r }))
+  const responder = ({ id, r }) => r.fulfill({ json: { success: true, html: `frete ${id}` } })
+  const chegar = async (n) => { for (let i = 0; pedidos.length < n && i < 100; i++) await p.waitForTimeout(20); assert.equal(pedidos.length, n) }
+  const resposta = p.locator('.js-shipping-calculator-response')
+  await p.locator('.n-buybox [data-opcao=M]').click()
+  await p.fill('.js-shipping-input', '26210000')
+  await p.locator('.js-calculate-shipping').click()
+  await chegar(1)
+  for (const [n, o] of [[2, 'G'], [3, 'GG']]) { await p.locator(`.n-buybox [data-opcao="${o}"]`).click(); await chegar(n) }
+  const atual = await p.locator('#shipping-variant-id').inputValue()
+  assert.equal(pedidos[2].id, atual)
+  await responder(pedidos[1])
+  await p.waitForTimeout(150)
+  assert.equal(await resposta.isVisible(), false)
+  await responder(pedidos[2])
+  await resposta.waitFor({ state: 'visible' })
+  await responder(pedidos[0])
+  await p.waitForTimeout(150)
+  assert.equal(await resposta.textContent(), `frete ${atual}`)
 })
 
 test('o selo de desconto da sacola acompanha a quantidade', async (t) => {

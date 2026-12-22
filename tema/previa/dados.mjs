@@ -26,7 +26,7 @@ const criar = ([nome, serie, arquivo, cor, selo], n, extra = {}) => {
   const imagens = [imagem(arquivo, n * 10 + 1, nome), imagem('foto-frente', n * 10 + 2, 'Frente'), imagem('foto-gola', n * 10 + 3, 'Gola canelada')]
   const variants_object = combos.map((c, i) => ({
     id: n * 1000 + i, option0: c[0] ?? null, option1: c[1] ?? null, option2: c[2] ?? null,
-    price_number: (preco + mais(c)) / 100, price_number_raw: preco + mais(c), compare_at_price_number: null, compare_at_price_number_raw: null,
+    price_number: (preco + mais(c)) / 100, price_number_raw: preco + mais(c), compare_at_price_number: extra.antes && !mais(c) ? extra.antes / 100 : null, compare_at_price_number_raw: extra.antes && !mais(c) ? extra.antes : null,
     available: extra.esgotado ? false : !(n === 2 && c[0] === 'P'), stock: 9, sku: `NBG-${n}${c.join('')}`, image: null
   }))
   return {

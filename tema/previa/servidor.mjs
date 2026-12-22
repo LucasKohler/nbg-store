@@ -26,9 +26,9 @@ const mudar = (f) => {
 }
 
 const servidor = createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x')
   const html = (nome, op, codigo = 200) => { res.writeHead(codigo, { 'content-type': 'text/html; charset=utf-8' }); res.end(pagina(nome, { itens, ...op })) }
   try {
+    const url = new URL(req.url, 'http://x')
     const caminho = decodeURIComponent(url.pathname)
     if (caminho === '/loja-falsa.js' || caminho.startsWith('/static/')) {
       const raiz = caminho === '/loja-falsa.js' ? aqui : join(CAMADA, 'static')
@@ -45,6 +45,11 @@ const servidor = createServer(async (req, res) => {
       if (!req.headers['x-ajax']) { res.writeHead(303, { location: '/comprar/' }); return res.end() }
       res.writeHead(200, { 'content-type': 'application/json' })
       return res.end(JSON.stringify(certo ? somar(itens) : { erro: true }))
+    }
+    if (caminho === '/frete/') {
+      await new Promise((ok) => setTimeout(ok, 900))
+      res.writeHead(200, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ success: true, html: '<div class="n-ship-line"><span>Exemplo da prévia · PAC</span><span>R$ 19,90</span></div>' }))
     }
     if (caminho === '/') return html('home', { casar: !url.searchParams.has('sem-produtos') })
     if (caminho === '/comprar/') return html('cart')

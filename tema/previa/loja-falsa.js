@@ -38,6 +38,13 @@ document.addEventListener('click', async (e) => {
     resposta.style.display = 'none'
     if (!certo) return
     espera.style.display = ''
-    setTimeout(() => { espera.style.display = 'none'; resposta.style.display = ''; resposta.innerHTML = '<div class="n-ship-line"><span>Exemplo da prévia · PAC</span><span>R$ 19,90</span></div>' }, 900)
+    // Mesmo pedido do ls.js, que mostra qualquer resposta na ordem em que chega
+    const corpo = new URLSearchParams({ cep: caixa.querySelector('.js-shipping-input').value, originShippingCalculation: caixa.closest('#product-shipping-container') ? 'productDetail' : 'cart' })
+    const variante = caixa.querySelector('#shipping-variant-id')
+    if (variante) corpo.set('variant_id', variante.value)
+    const r = await (await fetch('/frete/', { method: 'POST', body: corpo })).json()
+    espera.style.display = 'none'
+    resposta.style.display = ''
+    resposta.innerHTML = r.html
   }
 })

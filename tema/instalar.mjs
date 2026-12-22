@@ -33,7 +33,7 @@ const REGIOES = [
   { arquivo: 'templates/layout/header.json', nosso: 'nbg-topo', troca: ['header', 'announcement-bar', 'navigation-bar'] },
   { arquivo: 'templates/layout/footer.json', nosso: 'nbg-rodape', troca: ['footer'] }
 ]
-const PRECISA = ['sections/main-product.tpl', 'static/js/store.js', 'layouts/layout.tpl', 'config/settings_schema.json', ...REGIOES.map((r) => r.arquivo)]
+const PRECISA = ['manifest.json', 'sections/main-product.tpl', 'static/js/store.js', 'layouts/layout.tpl', 'config/settings_schema.json', ...REGIOES.map((r) => r.arquivo)]
 
 const listar = (pasta) => readdirSync(pasta, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(join(pasta, f)).isFile())
 const padroes = (arquivo) => {
@@ -54,6 +54,9 @@ export function instalar(tema, { refazerPaginas = false } = {}) {
   if (falta.length) throw new Error(`Não parece um tema Ipanema completo. Falta: ${falta.join(', ')}`)
   const ler = (f) => readFileSync(join(tema, f), 'utf8')
   const lerJson = (f) => { try { return JSON.parse(ler(f)) } catch (e) { throw new Error(`${f}: ${e.message}`) } }
+  // O pull da CLI grava de qual tema a pasta veio
+  const origem = lerJson('manifest.json')
+  if ((origem.theme != null && !/ipanema/i.test(JSON.stringify(origem.theme))) || origem.forked !== true) throw new Error('manifest.json não é de um Ipanema com fork. Faça o fork da cópia e baixe com "nuvemshop theme pull"')
   for (const pasta of ['config', 'templates']) for (const f of listar(join(tema, pasta))) if (f.endsWith('.json')) lerJson(`${pasta}/${f}`)
   const mudancas = new Map()
   const sairam = []
@@ -104,6 +107,9 @@ export function instalar(tema, { refazerPaginas = false } = {}) {
   // Só grava o que muda, e nada que será trocado fica sem cópia.
   const igual = (arquivo, corpo) => existsSync(arquivo) && readFileSync(arquivo).equals(Buffer.from(corpo))
   const gravar = [...copiar.map((f) => [f, readFileSync(join(CAMADA, f))]), ...mudancas].filter(([f, corpo]) => {
+    for (const alvo of [f, `.nbg-original/${f}`]) for (let p = dirname(alvo); p !== '.'; p = dirname(p)) {
+      if (existsSync(join(tema, p)) && !statSync(join(tema, p)).isDirectory()) throw new Error(`${p} deveria ser uma pasta`)
+    }
     if (existsSync(join(tema, f)) && !statSync(join(tema, f)).isFile()) throw new Error(`${f} deveria ser um arquivo`)
     return !igual(join(tema, f), corpo)
   })
@@ -128,7 +134,7 @@ export function instalar(tema, { refazerPaginas = false } = {}) {
   }
 
   // A documentação não diz como o Ipanema lê listas de produtos e páginas; estas linhas mostram.
-  const conferir = []
+  const conferir = origem.theme == null ? ['manifest.json: não diz o nome do tema. Confirme que a cópia é do Ipanema'] : []
   for (const [f, termo] of [['blocks/products.tpl', 'products_source'], ['sections/main-products-grid.tpl', 'paginate']]) {
     if (!existsSync(join(tema, f))) { conferir.push(`${f}: não existe neste tema`); continue }
     ler(f).split('\n').forEach((linha, n) => { if (linha.includes(termo)) conferir.push(`${f}:${n + 1}: ${linha.trim()}`) })

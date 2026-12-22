@@ -158,7 +158,13 @@
 
   const pintarVariante = (caixa, produto) => {
     const variante = achar(caixa, produto)
-    if (variante && !produto.semPreco) pintarPreco(caixa, centavos(variante))
+    if (!variante || produto.semPreco) return
+    pintarPreco(caixa, centavos(variante))
+    const antes = um('[data-preco-antes]', caixa)
+    if (!antes) return
+    const cheio = Number(variante.compare_at_price_number_raw ?? Math.round((variante.compare_at_price_number || 0) * 100))
+    antes.hidden = !(cheio > centavos(variante))
+    if (!antes.hidden) antes.textContent = real(cheio)
   }
 
   /* ---------- pôr na sacola ---------- */
@@ -583,6 +589,24 @@
       animar(qtd, [{ transform: `translateY(${-60 * Number(b.dataset.qtd)}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: SAI })
     }))
     const botao = um('[data-nbg-linha-compra] [data-nbg-add]', pagina)
+    // O ls.js mostra qualquer resposta de frete que chega. A de uma variação que já
+    // não é a escolhida fica sem retorno, e só a da escolhida aparece.
+    const idFrete = um('#shipping-variant-id')
+    let cotando = 0
+    if (idFrete) {
+      const buscar = window.fetch
+      window.fetch = async (...pedido) => {
+        const corpo = pedido[1]?.body
+        if (!(corpo instanceof URLSearchParams) || corpo.get('originShippingCalculation') !== 'productDetail') return buscar(...pedido)
+        const id = corpo.get('variant_id')
+        cotando++
+        const [resposta, erro] = await buscar(...pedido).then(async (r) => { await r.clone().arrayBuffer(); return [r] }).catch((e) => [null, e])
+        setTimeout(() => { cotando-- })
+        if (id !== idFrete.value) return new Promise(() => {})
+        if (erro) throw erro
+        return resposta
+      }
+    }
     pagina.addEventListener('nbg:variacao', () => {
       const falta = faltam(pagina, produto)
       if (!falta.length) um('[data-nbg-aviso]', pagina).hidden = true
@@ -591,23 +615,16 @@
       todos('.n-tabela [data-tamanho]').forEach((l) => l.classList.toggle('n-meu', l.dataset.tamanho === meu))
       const variante = achar(pagina, produto)
       if (!variante) return
-      if (um('[data-preco]', pagina)) pintarPreco(pagina, centavos(variante))
+      pintarVariante(pagina, produto)
       const fixo = um('[data-preco-fixo]')
       if (fixo && !produto.semPreco) fixo.textContent = real(centavos(variante))
-      const antes = um('[data-preco-antes]', pagina)
-      if (antes) {
-        const cheio = Number(variante.compare_at_price_number_raw ?? Math.round((variante.compare_at_price_number || 0) * 100))
-        antes.hidden = !(cheio > centavos(variante))
-        if (!antes.hidden) antes.textContent = real(cheio)
-      }
       const sku = um('[data-sku]', pagina)
       if (sku && variante.sku) sku.textContent = variante.sku
-      const idFrete = um('#shipping-variant-id')
       if (idFrete && !falta.length && idFrete.value !== String(variante.id)) {
         idFrete.value = variante.id
-        // Peso e medida mudam com a variação: o frete já mostrado é calculado de novo
+        // Peso e medida mudam com a variação: o frete mostrado ou a caminho é calculado de novo
         const frete = um('.js-shipping-calculator-response', pagina)
-        if (frete?.offsetParent) {
+        if (cotando || frete?.offsetParent) {
           frete.style.display = 'none'
           um('.js-calculate-shipping', pagina).click()
         }
