@@ -100,7 +100,7 @@ export function pagina(nome, op = {}) {
   // o topo é montado por último para o atual.secao não vazar; a ordem na página é a normal
   const corpo = modelo.order.map((id) => secao(id, modelo.sections[id], ctx)).join('\n')
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prévia · ${nome}</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTES}"><style>body{margin:0}</style><link rel="stylesheet" href="/static/css/nbg.css"></head>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTES}"><style>body{margin:0}@view-transition{navigation:auto}</style><link rel="stylesheet" href="/static/css/nbg.css"></head>
 <body class="template-${nome.replace('/', '-')}"><header class="js-header header">${secao('topo', { type: 'nbg-topo' }, ctx)}</header>
 <main id="MainContent">${corpo}</main><footer>${secao('rodape', { type: 'nbg-rodape' }, ctx)}</footer>
 <script src="/loja-falsa.js"></script><script src="/static/js/nbg.js" defer></script></body></html>`

@@ -7,7 +7,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 export const CAMADA = join(dirname(fileURLToPath(import.meta.url)), 'camada')
 const FONTES = 'https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800..900&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Space+Mono:wght@700&display=swap'
 const SCHEMA = /\{%\s*schema\s*%\}([\s\S]*?)\{%\s*endschema\s*%\}/
+// A regra da transição fica no HTML: no CSS externo o navegador às vezes a lê tarde demais.
 const NO_HEAD = `  {# NBG #}
+  <style>@view-transition{navigation:auto}</style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="${FONTES}">

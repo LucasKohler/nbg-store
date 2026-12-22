@@ -944,7 +944,6 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
 @media (max-width:899.98px){.ns-section:has(.n-conta-topo) + .ns-section .account-form-container{padding:16px;margin:0 14px 30px}.ns-section:has(.n-conta-topo) + .ns-section .container{padding:0}}
 
 /* ===== 5. movimento ===== */
-@view-transition{navigation:auto}
 @keyframes n-brilho{to{background-position:-200% 0}}
 @keyframes n-sobe{from{translate:0 100%}}
 @media (prefers-reduced-motion:reduce){
@@ -1053,3 +1052,4 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
   [data-rev="traco"].n-espera svg *{stroke-dashoffset:1}
 }
 @media (max-width:385px){.n-citem .n-citem-preco{grid-column:2/-1;align-items:flex-start}}
+@media (max-width:359.98px){.n-sec-head{flex-wrap:wrap;gap:8px 16px}}

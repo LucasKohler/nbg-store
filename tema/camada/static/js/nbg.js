@@ -665,6 +665,8 @@
     marcada = um('[data-nbg-peca]', link.closest('.n-pcard, .n-card'))
     if (marcada) marcada.style.viewTransitionName = 'n-peca'
   }, true)
+  // O navegador pode pular a transição (página lenta, aba escondida); a página abre do mesmo jeito.
+  for (const nome of ['pageswap', 'pagereveal']) addEventListener(nome, (e) => { e.viewTransition?.ready.catch(() => {}); e.viewTransition?.finished.catch(() => {}) })
   addEventListener('pageshow', (e) => {
     if (!e.persisted) return
     if (marcada) marcada.style.viewTransitionName = ''
