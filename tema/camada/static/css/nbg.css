@@ -1040,7 +1040,7 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
   [data-rev="titulo"]{clip-path:inset(-30% -5% -30% -5%)}
   [data-rev="fatia"].n-espera{opacity:1;transform:translateY(102%)}
   [data-rev="fatia"].n-espera:nth-child(even){transform:translateY(-102%)}
-  [data-rev="moldura"]{clip-path:inset(0)}
+  [data-rev="moldura"]{clip-path:inset(0);overflow:clip}
   [data-rev="moldura"].n-espera{opacity:1;transform:none;clip-path:inset(0 100% 0 0)}
   [data-rev="moldura"] img{transition:scale 1.3s var(--n-sai)}
   [data-rev="moldura"].n-espera img{scale:1.25}

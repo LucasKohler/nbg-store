@@ -63,6 +63,25 @@ for (const [nome, tela] of [['desktop', { width: 1440, height: 900 }], ['celular
   })
 }
 
+// O overflow do body esconde a sobra do scrollWidth no computador; no celular ela alarga a tela e a página desliza com o dedo
+test('no celular a página não desliza de lado', async (t) => {
+  for (const width of [360, 412]) {
+    const p = await abrir(t, '/', { viewport: { width, height: 780 }, isMobile: true, hasTouch: true })
+    for (const c of ['/', '/camisetas/', '/busca/?q=a', '/produtos/oversized-scorpion/', '/comprar/', '/contato/', '/privacidade/', '/account/login/', '/account/register/', '/nada']) {
+      await p.goto(B + c)
+      // A foto da moldura cresce aos poucos até o tamanho de espera: mede com as animações no fim
+      const largura = await p.evaluate(async () => {
+        const quadro = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))
+        await quadro()
+        for (const a of document.getAnimations()) if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish()
+        await quadro()
+        return Math.max(innerWidth, document.documentElement.scrollWidth)
+      })
+      assert.equal(largura, width, `${c} em ${width}`)
+    }
+  }
+})
+
 test('escolher um lutador troca nome, foto, cor, preço e tamanhos', async (t) => {
   const p = await abrir(t, '/')
   await p.evaluate(() => { const a = document.querySelector('.n-fighter[data-lutador=Akaza]'); a.dataset.centavos = 20000 })
