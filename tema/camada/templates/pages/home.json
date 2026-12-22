@@ -6,7 +6,8 @@
         "produtos": {
           "kind": "collection",
           "id": "primary"
-        }
+        },
+        "titulo": "Escolha seu personagem"
       },
       "blocks": {
         "lutador_1": {
@@ -23,23 +24,23 @@
         "lutador_2": {
           "type": "nbg-lutador",
           "settings": {
-            "nome": "Terry",
-            "serie": "The King of Fighters",
-            "link": "",
-            "arquivo": "recorte-terry.webp",
-            "cor": "#E0281E",
-            "letra": "#FFFFFF"
+            "nome": "Gambit",
+            "serie": "X-Men",
+            "arquivo": "recorte-gambit.webp",
+            "cor": "#7A35D8",
+            "letra": "#FFFFFF",
+            "link": "https://www.nbgstore.com.br/produtos/camisa-oversized-gambit-x-men/"
           }
         },
         "lutador_3": {
           "type": "nbg-lutador",
           "settings": {
-            "nome": "Tanjiro",
-            "serie": "Demon Slayer",
-            "link": "",
-            "arquivo": "recorte-tanjiro.webp",
-            "cor": "#08775A",
-            "letra": "#FFFFFF"
+            "nome": "Wolverine",
+            "serie": "Avengers",
+            "arquivo": "recorte-wolverine-avengers.webp",
+            "cor": "#FFD21F",
+            "letra": "#140A17",
+            "link": "https://www.nbgstore.com.br/produtos/camiseta-oversized-ciclope-colecao-avengers-copia-14yer/"
           }
         },
         "lutador_4": {
@@ -56,43 +57,67 @@
         "lutador_5": {
           "type": "nbg-lutador",
           "settings": {
-            "nome": "Wolverine",
-            "serie": "X-Men",
-            "link": "",
-            "arquivo": "recorte-wolverine.webp",
-            "cor": "#FFD21F",
-            "letra": "#140A17"
+            "nome": "Gojo",
+            "serie": "Jujutsu Kaisen",
+            "arquivo": "recorte-gojo.webp",
+            "cor": "#1766C2",
+            "letra": "#FFFFFF",
+            "link": "https://www.nbgstore.com.br/produtos/camisa-oversized-gojo-jujutsu-kaisen/"
           }
         },
         "lutador_6": {
           "type": "nbg-lutador",
           "settings": {
-            "nome": "Sub-Zero",
-            "serie": "Mortal Kombat",
-            "link": "",
-            "arquivo": "recorte-subzero.webp",
-            "cor": "#1766C2",
-            "letra": "#FFFFFF"
+            "nome": "Yusuke",
+            "serie": "Yu Yu Hakusho",
+            "arquivo": "recorte-yusuke.webp",
+            "cor": "#E0281E",
+            "letra": "#FFFFFF",
+            "link": "https://www.nbgstore.com.br/produtos/camisa-oversized-yusuki-yu-yu-hakusho/"
           }
         },
         "lutador_7": {
           "type": "nbg-lutador",
           "settings": {
-            "nome": "Iori",
-            "serie": "The King of Fighters",
-            "link": "",
-            "arquivo": "recorte-iori.webp",
-            "cor": "#7A35D8",
-            "letra": "#FFFFFF"
+            "nome": "TMNT",
+            "serie": "Tartarugas Ninja",
+            "arquivo": "recorte-tartarugas.webp",
+            "cor": "#08775A",
+            "letra": "#FFFFFF",
+            "link": "https://www.nbgstore.com.br/produtos/camisa-oversized-tartarugas-ninja/"
+          }
+        },
+        "lutador_8": {
+          "type": "nbg-lutador",
+          "settings": {
+            "nome": "Doom",
+            "serie": "Avengers",
+            "arquivo": "recorte-doom.webp",
+            "cor": "#8FD12B",
+            "letra": "#140A17",
+            "link": "https://www.nbgstore.com.br/produtos/camiseta-oversized-skull-copia-mag7z/"
+          }
+        },
+        "lutador_9": {
+          "type": "nbg-lutador",
+          "settings": {
+            "nome": "Ciclope",
+            "serie": "Avengers",
+            "arquivo": "recorte-ciclope.webp",
+            "cor": "#FF7A1A",
+            "letra": "#140A17",
+            "link": "https://www.nbgstore.com.br/produtos/camiseta-oversized-wanda-avengers-copia-etvvb/"
           }
         }
       },
       "block_order": [
-        "lutador_1",
-        "lutador_2",
+        "lutador_8",
+        "lutador_9",
         "lutador_3",
-        "lutador_4",
+        "lutador_2",
         "lutador_5",
+        "lutador_4",
+        "lutador_1",
         "lutador_6",
         "lutador_7"
       ]

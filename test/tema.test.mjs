@@ -25,6 +25,93 @@ test('página de texto não vira a página de ajuda', () => {
   assert.match(html, /texto do painel/)
 })
 
+test('descontos, frete e parcelas vêm do painel da Nuvemshop', (t) => {
+  const antes = { ...dados.regras }
+  t.after(() => Object.assign(dados.regras, antes))
+  const item = { produto: dados.produtos[0], variante: dados.produtos[0].variants_object[0], quantidade: 1 }
+  const todas = () => PAGINAS.map((n) => pagina(n, { itens: [item] }) + pagina(n)).join('')
+  const com = (r) => { Object.assign(dados.regras, r); return todas() }
+
+  let html = com({ pix: 7, parcelas: 6, frete: 19900, faixas: [[3, 12]] })
+  for (const m of [/7% OFF no Pix/, /6x sem juros/, /acima de <b>R\$ 199<\/b>/, /12% OFF a partir de 3 peças/, /data-combo="3:12"/, /data-parcelas="6"/]) assert.match(html, m)
+  assert.doesNotMatch(html, /5% OFF no Pix|10% OFF|R\$ 250|R\$ 350|Sul\/Sudeste|3x sem juros/)
+
+  // Como a loja estava em 22/12/2026: sem desconto no Pix
+  html = com({ pix: 0, parcelas: 3, frete: 35000, faixas: [[2, 10], [3, 15], [4, 20]] })
+  assert.match(html, /10% a 20% OFF a partir de 2 peças/)
+  assert.match(html, /2 peças 10% · 3 peças 15% · 4\+ peças 20% OFF/)
+  assert.doesNotMatch(html, /OFF no Pix|data-pix>/)
+
+  html = com({ faixas: [], leve: [3, 2] })
+  assert.match(html, /Leve 3, pague 2/)
+  assert.doesNotMatch(html, /data-nbg-combo/)
+
+  // Nada ativo no painel: a loja não promete nada
+  html = com({ pix: 0, parcelas: 0, frete: 0, faixas: [], leve: null }).replace(/<div[^>]*data-linha-parcela hidden>.*?<\/div>/g, '')
+  assert.doesNotMatch(html, /\d% OFF|OFF no Pix|sem juros|Frete grátis|data-nbg-combo|undefined|NaN|Infinity/)
+})
+
+test('frete por região: cada CEP vê o mínimo da região dele', (t) => {
+  const antes = { ...dados.regras }
+  t.after(() => Object.assign(dados.regras, antes))
+  const item = { produto: dados.produtos[0], variante: dados.produtos[0].variants_object[0], quantidade: 1 }
+  const com = (cep, regional = 1) => { Object.assign(dados.regras, { frete: 30000, regional, cep, faixas: [[2, 10], [3, 15]] }); return pagina('cart', { itens: [item] }) }
+  let html = com('')
+  assert.match(html, /R\$ 250 \(Sul e Sudeste\) ou R\$ 300 \(demais regiões\)/)
+  assert.match(html, /data-frete="30000" data-frete-regioes="25000:30000"/)
+  assert.match(html, /2 peças 10% · 3\+ peças 15% OFF/)
+  assert.match(pagina('home'), /Frete grátis acima de R\$ 250 no Sul e Sudeste/)
+  for (const [cep, valor] of [['01310-100', 250], ['26000-000', 250], ['90010-000', 250], ['40010-000', 300], ['70040-010', 300]]) {
+    html = com(cep)
+    assert.match(html, new RegExp(`data-frete="${valor}00"`), cep)
+    assert.doesNotMatch(html, new RegExp(`R\\$ ${550 - valor}`), cep)
+  }
+  // Sem valor do Sul e Sudeste no tema, só aparece o do painel
+  html = com('', 0)
+  assert.match(html, /R\$ 300/)
+  assert.doesNotMatch(html, /Sudeste|R\$ 250/)
+})
+
+test('início, busca e rodapé seguem os produtos e as categorias do painel', () => {
+  const html = pagina('home')
+  const universos = html.split('id="universos"')[1].split('</section>')[0]
+  assert.deepEqual([...universos.matchAll(/<h3[^>]*>(.*?)<\/h3><p>(.*?)<\/p>/g)].map((m) => `${m[1]}: ${m[2]}`), ['Animes Clássicos: Berserk · Yu Yu Hakusho', 'Fighter Series &amp; Games: Mortal Kombat', 'Nova Era: Kimetsu no Yaiba'])
+  assert.match(pagina('home', { categorias: [] }).split('id="universos"')[1], /Jogos de luta e games/)
+  assert.match(pagina('search'), /n-chip" href="\/nova-era\/kimetsu\/">Kimetsu no Yaiba</)
+  assert.deepEqual([...html.split('n-pay"')[1].split('</div>')[0].matchAll(/>([^<]+)<\/span>/g)].map((m) => m[1]), ['Visa', 'Master', 'Elo', 'Boleto', 'Pix'])
+  assert.match(html, /do P ao G3\./)
+  assert.match(pagina('contact'), /<b>P–G3<\/b>/)
+  assert.doesNotMatch(html, /cashback/i)
+  assert.match(pagina('home', { settings: { nbg_cashback: '5% de cashback' } }), /5% de cashback/)
+})
+
+test('destaques pela categoria: ordem dela, recorte do bloco e foto do produto quando não há recorte', () => {
+  const lutadores = [dados.produtos[4], dados.comum, dados.produtos[0]]
+  const html = pagina('home', { automatico: true, lutadores, links: [dados.produtos[0].url] })
+  const abas = [...html.matchAll(/data-lutador="([^"]*)" data-serie="([^"]*)"[^>]*?data-img="([^"]*)"( data-foto="1")?/g)].map((m) => [m[1], m[2], m[3].split('/').pop(), Boolean(m[4])])
+  assert.deepEqual(abas, [['Wolverine', 'X-Men · Oversized', 'recorte-wolverine.webp', true], ['Gambit', 'X-Men', 'foto-frente.webp', true], ['Scorpion', 'Mortal Kombat · Oversized', 'recorte-scorpion.webp', false]])
+  assert.match(html, /data-hero-compra data-produto="105"/)
+  const lido = (name, categoria) => pagina('home', { automatico: true, links: [], lutadores: [{ ...dados.comum, name, category: { name: categoria, url: '/' } }] }).match(/data-lutador="([^"]*)" data-serie="([^"]*)"/).slice(1).join(' / ')
+  assert.equal(lido('Camiseta Oversized - Hiei - Yu Yu Hakusho', 'Camisa Oversized'), 'Hiei / Yu Yu Hakusho · Oversized')
+  assert.equal(lido('Camiseta Oversized Batman', 'Camisa Oversized'), 'Batman / Oversized')
+  assert.match(html, /n-hero-cutout n-foto/)
+})
+
+test('a galeria só abre a coluna de miniaturas com mais de uma foto', () => {
+  assert.doesNotMatch(pagina('product'), /n-gal-uma/)
+  assert.match(pagina('product', { product: { ...dados.kit, images_count: 1 } }), /class="n-gal n-gal-uma"/)
+})
+
+test('o kit usa nome, texto e foto do produto', () => {
+  const { name } = dados.kit
+  try {
+    dados.kit.name = 'Kit Ultimate Geek: 5 Camisetas Oversized'
+    const kit = pagina('home', { linkKit: dados.kit.url }).split('id="kit"')[1].split('</section>')[0]
+    assert.match(kit, />Kit Ultimate Geek<\/h2>\s*<p data-rev>5 Camisetas Oversized\. Você escolhe/)
+    assert.match(kit, /foto-kit\.webp/)
+  } finally { dados.kit.name = name }
+})
+
 test('templates só usam seções, blocos e campos que existem', () => {
   for (const f of arquivos.filter((a) => a.endsWith('.json'))) {
     const t = JSON.parse(ler(CAMADA, f))
@@ -58,6 +145,32 @@ test('lutador com endereço parecido não pega a peça errada', () => {
   const html = pagina('home', { lutadores: [scorpion, dados.semPreco], links: ['/produtos/oversized-scorpion'] })
   assert.match(html, /data-hero-compra data-produto="101"/)
   assert.match(html, /data-lutador="Scorpion"[^>]*data-produto="101"/)
+})
+
+test('a tabela de medidas é a da descrição da peça', () => {
+  const linhas = (html) => [...html.matchAll(/<tr data-tamanho="(\w+)">.*?<\/tr>/g)].map((m) => [m[1], ...[...m[0].matchAll(/<td>(\d+)/g)].map((c) => c[1])].join(' '))
+  const comum = pagina('product', { product: dados.comum })
+  assert.deepEqual(linhas(comum), ['P 50 69 20', 'G 56 75 22', 'GG 59 78 23'])
+  assert.doesNotMatch(comum, /<p>(&nbsp;|\u00a0)<\/p>|Modelagem Oversized real|Estampa gigante A2 nas costas/)
+  assert.equal(comum.split('</p>').length, comum.split(/<p[ >]/).length)
+  assert.equal(linhas(pagina('product'))[0], 'P 55 74 24')
+  // Sem medida na descrição e sem ser oversized: melhor nenhuma tabela do que a de outra modelagem
+  assert.deepEqual(linhas(pagina('product', { product: { ...dados.comum, description: '<p>Caneca</p>' } })), [])
+})
+
+test('o kit com link mostra o preço dele, com o endereço inteiro ou curto', () => {
+  const curto = dados.kit.url
+  try {
+    dados.kit.url = `https://www.loja.com.br${curto}`
+    const parte = (linkKit) => pagina('home', { linkKit }).split('id="kit"')[1].split('</section>')[0]
+    for (const link of [curto, dados.kit.url]) assert.match(parte(link), /n-price-main/)
+    assert.doesNotMatch(parte('/produtos/outro/'), /n-price-main/)
+  } finally { dados.kit.url = curto }
+})
+
+test('a página de entrar mostra o formulário de entrar', () => {
+  assert.match(pagina('account/login'), /id="login-form"/)
+  assert.doesNotMatch(pagina('account/register'), /id="login-form"/)
 })
 
 const ipanema = () => {

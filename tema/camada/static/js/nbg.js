@@ -6,13 +6,10 @@
   const um = (s, raiz = document) => raiz.querySelector(s)
   const todos = (s, raiz = document) => [...raiz.querySelectorAll(s)]
   const topo = um('[data-nbg-topo]')
-  const regra = (nome, padrao) => Number(topo?.dataset[nome] ?? padrao)
-  const PIX = regra('pix', 5)
-  const PARCELAS = regra('parcelas', 3)
-  const COMBO_MIN = regra('comboMin', 2)
-  const COMBO_PCT = regra('comboPct', 10)
-  const FRETE_PERTO = regra('fretePerto', 250) * 100
-  const FRETE_LONGE = regra('freteLonge', 350) * 100
+  // Regras do painel da Nuvemshop, lidas pelo snippets/nbg/regra.tpl. Zero: a regra não está ativa.
+  const PIX = Number(topo?.dataset.pix || 0)
+  let FRETE = Number(topo?.dataset.frete || 0)
+  const COMBO = (topo?.dataset.combo || '').split(',').filter(Boolean).map((f) => f.split(':').map(Number)).sort((a, b) => a[0] - b[0])
   const SACOLA = topo?.dataset.sacolaUrl || '/comprar/'
   const parado = matchMedia('(prefers-reduced-motion: reduce)')
   const celular = matchMedia('(max-width: 899.98px)')
@@ -152,8 +149,10 @@
     })
     poe('[data-preco]', valor)
     poe('[data-pix]', Math.round(valor * (100 - PIX) / 100))
-    poe('[data-parcela]', Math.round(valor / PARCELAS))
-    poe('[data-combo-peca]', Math.round(valor * (100 - COMBO_PCT) / 100))
+    const vezes = Number(caixa.dataset.parcelas || 0)
+    todos('[data-vezes]', caixa).forEach((el) => { el.textContent = vezes })
+    if (vezes) poe('[data-parcela]', Math.round(valor / vezes))
+    todos('[data-combo-peca]', caixa).forEach((el) => poe('[data-combo-peca]', Math.round(valor * (100 - el.dataset.comboPeca) / 100)))
   }
 
   const pintarVariante = (caixa, produto) => {
@@ -403,16 +402,38 @@
         animar(el, [{ transform: 'translateY(90%) skewX(-14deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: i * 28, easing: SAI, fill: 'backwards' })
       })
     }
-    const mostrar = (d) => {
-      h('serie').textContent = `${d.serie} · Oversized`
-      letras(d.lutador)
+    // A lista da seção traz poucas peças. Quando a do lutador não veio, lê preço e tamanhos na página dela.
+    const buscar = (aba) => (aba.nBusca ||= (async () => {
+      const d = aba.dataset
+      const url = new URL(d.link, location.href)
+      if (d.produto || url.origin !== location.origin || !url.pathname.startsWith('/produtos/')) return false
+      const previa = new URLSearchParams(location.search).get('theme_installation_id')
+      if (previa) url.searchParams.set('theme_installation_id', previa)
+      // Loja ocupada às vezes recusa um pedido: tenta mais uma vez antes de desistir
+      let r = await fetch(url).catch(() => null)
+      if (!r?.ok) {
+        await new Promise((ok) => setTimeout(ok, 1200))
+        r = await fetch(url)
+      }
+      const peca = r.ok && um('[data-nbg-produto]', new DOMParser().parseFromString(await r.text(), 'text/html'))
+      if (!peca) return false
+      const preco = um('[data-product-price]', peca)
+      Object.assign(d, peca.dataset, { centavos: preco ? preco.dataset.productPrice : 0 })
+      return true
+    })().catch(() => { aba.nBusca = null; return false }))
+    const completar = (n) => buscar(abas[n]).then((veio) => { if (veio && n === atual) mostrar(abas[n].dataset, true) })
+    const mostrar = (d, soDados) => {
+      if (!soDados) {
+        h('serie').textContent = d.serie
+        letras(d.lutador)
+      }
       const tem = Boolean(d.produto)
-      for (const k of ['produto', 'nome', 'url', 'variacoes', 'variantes', 'semPreco']) {
+      for (const k of ['produto', 'parcelas', 'nome', 'url', 'variacoes', 'variantes', 'semPreco']) {
         if (tem && k in d) copia.dataset[k] = d[k]
         else delete copia.dataset[k]
       }
       h('precos').hidden = !tem
-      todos('[data-hero-valor]', copia).forEach((el) => { el.hidden = 'semPreco' in d })
+      todos('[data-hero-valor]', copia).forEach((el) => { el.hidden = 'semPreco' in d || (el.hasAttribute('data-linha-parcela') && !Number(d.parcelas)) })
       const botao = h('botao')
       botao.href = d.link
       botao.toggleAttribute('data-nbg-add', tem)
@@ -443,6 +464,7 @@
       const barra = aba.parentElement
       barra.scrollTo({ left: aba.offsetLeft - (barra.clientWidth - aba.offsetWidth) / 2, behavior: parado.matches ? 'auto' : 'smooth' })
       mostrar(d)
+      completar(n)
       const img = h('img')
       const gigante = h('gigante')
       const golpe = h('golpe')
@@ -460,7 +482,8 @@
       if (minha !== vez) return
       visual.style.background = d.cor
       img.src = d.img
-      img.alt = `Camiseta oversized ${d.lutador}, vista de costas`
+      img.alt = `Camiseta ${d.lutador}, vista de costas`
+      img.classList.toggle('n-foto', 'foto' in d)
       gigante.textContent = d.lutador
       gigante.style.color = d.letra
       gigante.classList.toggle('n-small', d.lutador.length > 7)
@@ -473,6 +496,7 @@
       aba.addEventListener('click', () => trocar(i))
       aba.addEventListener('pointerenter', () => { new Image().src = aba.dataset.img }, { once: true })
     })
+    if (abas.length) completar(0)
     abas[0]?.parentElement.addEventListener('keydown', (e) => {
       const n = { ArrowRight: atual + 1, ArrowLeft: atual - 1, Home: 0, End: abas.length - 1 }[e.key]
       if (n == null) return
@@ -518,10 +542,13 @@
     const preco = Number(painel.dataset.precoPeca)
     const passos = todos('[data-pecas]', painel)
     const marcar = (n) => {
-      const ganhou = n >= COMBO_MIN
-      const mostra = Math.max(n, COMBO_MIN)
+      const atual = COMBO.filter(([min]) => n >= min).pop()
+      const proxima = COMBO.find(([min]) => n < min)
+      const ganhou = Boolean(atual)
+      const [minimo, pct] = atual || COMBO[0]
+      const mostra = Math.max(n, minimo)
       const cheio = preco * mostra
-      const total = Math.round(cheio * (100 - COMBO_PCT) / 100)
+      const total = Math.round(cheio * (100 - pct) / 100)
       const paga = ganhou ? total : preco * n
       passos.forEach((p) => {
         const dentro = Number(p.dataset.pecas) <= n
@@ -529,15 +556,15 @@
         p.classList.toggle('n-next', !dentro)
         p.setAttribute('aria-pressed', Number(p.dataset.pecas) === n)
       })
-      c('barra').style.width = `${Math.min(100, n / COMBO_MIN * 50 + (ganhou ? 50 : 0))}%`
-      c('tem').textContent = `Com ${n}${n >= 3 ? '+' : ''} ${n === 1 ? 'peça' : 'peças'} no combo`
-      c('falta').textContent = ganhou ? `${COMBO_PCT}% OFF ativado!` : `${COMBO_MIN - n === 1 ? 'Falta 1' : `Faltam ${COMBO_MIN - n}`} para ${COMBO_PCT}% OFF`
-      c('frase').textContent = `${mostra} oversized com ${COMBO_PCT}% OFF:`
+      c('barra').style.width = `${passos.filter((p) => Number(p.dataset.pecas) <= n).length / passos.length * 100}%`
+      c('tem').textContent = `Com ${n}${proxima ? '' : '+'} ${n === 1 ? 'peça' : 'peças'} no combo`
+      c('falta').textContent = proxima ? `${ganhou ? `${pct}% ativo · ` : ''}${proxima[0] - n === 1 ? 'Falta 1' : `Faltam ${proxima[0] - n}`} para ${proxima[1]}% OFF` : `${pct}% OFF ativado!`
+      c('frase').textContent = `${mostra} ${painel.dataset.tipo} com ${pct}% OFF:`
       const antes = Number(c('total').textContent.replace(/\D/g, ''))
       contar(c('total'), antes, total, (v) => real(Math.round(v)))
       c('cheio').textContent = real(cheio)
-      c('pix').textContent = real(Math.round(total * (100 - PIX) / 100))
-      c('frete').style.width = `${Math.min(100, paga / FRETE_PERTO * 100)}%`
+      if (c('pix')) c('pix').textContent = real(Math.round(total * (100 - PIX) / 100))
+      if (c('frete')) c('frete').style.width = `${Math.min(100, paga / FRETE * 100)}%`
       if (ganhou) animar(c('falta'), [{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 420, easing: SOCO })
     }
     passos.forEach((p) => p.addEventListener('click', () => marcar(Number(p.dataset.pecas))))
@@ -646,15 +673,24 @@
 
   /* ---------- sacola ---------- */
   const meta = um('[data-nbg-frete-meta]')
+  let pago = 0
   const pintarMeta = (valor) => {
     if (!meta) return
-    const resta = (alvo) => Math.max(0, alvo - valor)
-    um('[data-falta-perto]', meta).classList.toggle('n-livre-frete', !resta(FRETE_PERTO))
-    um('[data-falta-perto]', meta).textContent = resta(FRETE_PERTO) ? `Faltam ${real(resta(FRETE_PERTO))}` : 'Liberado!'
-    um('[data-falta-longe]', meta).textContent = resta(FRETE_LONGE) ? `(faltam ${real(resta(FRETE_LONGE))})` : '(liberado!)'
-    um('[data-barra-perto]', meta).style.width = `${Math.min(100, valor / FRETE_PERTO * 100)}%`
+    pago = valor
+    const resta = Math.max(0, FRETE - valor)
+    um('[data-falta]', meta).classList.toggle('n-livre-frete', !resta)
+    um('[data-falta]', meta).textContent = resta ? `Faltam ${real(resta)}` : 'Liberado!'
+    um('[data-barra-frete]', meta).style.width = `${Math.min(100, valor / FRETE * 100)}%`
   }
   if (meta) requestAnimationFrame(() => requestAnimationFrame(() => pintarMeta(Number(meta.dataset.centavos))))
+  // Frete grátis por região: com o CEP na tela, vale o mínimo da região dele. CEP de 4 a 7 é Norte, Nordeste e Centro-Oeste.
+  const cep = um('[data-nbg-carrinho] .js-shipping-calculator-current-zip')
+  const [perto, longe] = (topo?.dataset.freteRegioes || '').split(':').map(Number)
+  if (meta && cep && longe) new MutationObserver(() => {
+    const digitos = cep.textContent.replace(/\D/g, '')
+    FRETE = digitos.length === 8 && !/^[4-7]/.test(digitos) ? perto : longe
+    pintarMeta(pago)
+  }).observe(cep, { childList: true, characterData: true, subtree: true })
   const tinhaItens = Boolean(um('[data-nbg-carrinho] .n-citem'))
   document.addEventListener('cart.updated', (e) => setTimeout(() => {
     const c = window.LS?.data?.cart

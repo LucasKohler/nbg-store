@@ -16,17 +16,12 @@ const NO_HEAD = `  {# NBG #}
   <link rel="stylesheet" href="{{ 'css/nbg.css' | static_url }}">
   <script src="{{ 'js/nbg.js' | static_url }}" defer></script>
 `
-const numero = (id, label, valor) => ({ type: 'setting', setting_type: 'number', id, label, default: valor })
 export const PAINEL = {
   name: 'NBG',
   settings: [
-    numero('nbg_pix', 'Desconto no Pix (%)', 5),
-    numero('nbg_parcelas', 'Parcelas sem juros', 3),
-    numero('nbg_combo_min', 'Combo: a partir de quantas peças', 2),
-    numero('nbg_combo_pct', 'Combo: desconto (%)', 10),
-    numero('nbg_frete_perto', 'Frete grátis Sul/Sudeste a partir de (R$)', 250),
-    numero('nbg_frete_longe', 'Frete grátis nas demais regiões a partir de (R$)', 350),
-    { type: 'setting', setting_type: 'text', id: 'nbg_selo_card', label: 'Selo preto dos cards', default: 'Estampa A2' }
+    { type: 'setting', setting_type: 'text', id: 'nbg_selo_card', label: 'Selo preto dos cards', default: 'Estampa A2' },
+    { type: 'setting', setting_type: 'text', id: 'nbg_frete_sul_sudeste', label: 'Frete grátis no Sul e Sudeste, em reais (igual à regra do painel; vazio se não houver)', default: '250' },
+    { type: 'setting', setting_type: 'text', id: 'nbg_cashback', label: 'Texto do cashback (vazio não aparece)', default: '' }
   ]
 }
 const REGIOES = [

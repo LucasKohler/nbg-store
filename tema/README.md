@@ -45,20 +45,29 @@ O fork trava a versão do Ipanema: as atualizações dele deixam de entrar sozin
    node tema/instalar.mjs <pasta do tema>
    ```
 
-5. Confira o que ele listar em "CONFERIR". Dois formatos do Ipanema não estão na documentação:
-   - **Lista de produtos** (`products_source`): compare com o uso em `nbg-lutadores`, `nbg-lancamentos`, `nbg-kit`, `nbg-relacionados` e `nbg-sacola`.
-   - **Páginas do catálogo** (`paginate`): compare com `nbg-catalogo` e `nbg-busca`.
+5. Leia o que ele listar em "CONFERIR". O formato das listas (`products_source`) e das páginas (`paginate by`) já foi conferido no Ipanema 1.11.2 e no 2.3.1; olhe de novo se a versão mudar.
 
 6. Confira, envie e abra a prévia. O `push` **apaga do tema remoto o que não existe na pasta**: use só na cópia, com a pasta completa, e leia o `diff` antes.
 
    ```powershell
    nuvemshop theme check
    nuvemshop theme diff --detailed
-   nuvemshop theme push --theme-id <id da cópia>
+   nuvemshop theme push --theme-id <id da cópia> --yes
    nuvemshop theme preview
    ```
 
 7. Faça uma compra de teste até o checkout, em um celular de verdade. Só depois publique.
+
+## Quando sair uma versão nova do Ipanema
+
+A atualização cria outro rascunho e não mexe no tema atual. Os arquivos do v5 vão junto; o que se perde são as nossas linhas em `layouts/layout.tpl` e `config/settings_schema.json`, e o instalador as coloca de volta. O aviso de dezenas de "arquivos personalizados" conta também os que nunca mudamos.
+
+```powershell
+nuvemshop theme update --theme-id <id do NBG v5> --to <versão> --dry-run
+nuvemshop theme update --to <versão> --theme-id <id do NBG v5>
+```
+
+Baixe o rascunho novo em outra pasta vazia e siga os passos 4 a 7, sem `--refazer-paginas`, para manter os produtos e links já escolhidos. Cada rascunho ocupa uma das 6 vagas de tema da loja.
 
 Editou algo no painel depois de instalar? Baixe o tema de novo antes de rodar o instalador. Ele mantém as páginas que você mudou; `--refazer-paginas` volta tudo ao padrão.
 
@@ -66,11 +75,12 @@ Editou algo no painel depois de instalar? Baixe o tema de novo antes de rodar o 
 
 | Onde | O quê |
 |---|---|
-| Início → Lutadores | A lista de produtos e o link da peça em cada lutador. É o link que traz preço e tamanhos |
+| Início → Escolha seu personagem | Ligue "Mostrar os produtos da categoria" e escolha a categoria de destaques: nome, série, preço, tamanhos e ordem vêm dela. O bloco com o link do produto dá o recorte e a cor; sem bloco, aparece a foto do produto. Desligado, vale um bloco por personagem |
 | Início → Lançamentos e Kit | A lista de lançamentos e o produto do kit |
-| Início → Universos | O link de cada universo |
+| Início → Combo | A peça do simulador. Vazio, usa a primeira oversized da loja |
+| Início → Universos | Nada: cada categoria com subcategorias vira uma fatia. O bloco com o mesmo link dá a imagem e a cor |
 | Sacola, Peça e 404 | A lista de sugestões |
-| Configurações do tema → NBG | Pix, parcelas, combo e frete grátis mostrados nos textos |
+| Configurações do tema → NBG | O selo preto dos cards, o frete grátis do Sul e Sudeste e o texto do cashback |
 
 As etiquetas do produto mudam o visual:
 
@@ -80,14 +90,24 @@ As etiquetas do produto mudam o visual:
 | `serie-Mortal Kombat` | Nome da série acima do título |
 | `selo-Drop 01` | Selo amarelo |
 
-## Regras comerciais
+## Preços, descontos e frete
 
-Os textos seguem o v5. **O desconto e o frete reais são os do painel**, e em 21/12/2026 eles não batiam:
+Nada disso é digitado no tema. O `snippets/nbg/regra.tpl` lê o painel da Nuvemshop, e os textos mudam sozinhos:
 
-| | No v5 | Na loja em 21/12/2026 |
+| No site | De onde vem no painel | Sem regra ativa |
 |---|---|---|
-| Oversized | R$ 125,00 | R$ 99,90 |
-| Combo | 10% a partir de 2 peças | 10% (2), 15% (3), 20% (4 ou mais) |
-| Frete grátis | R$ 250 no Sul/Sudeste, R$ 350 nas demais | R$ 350 para todos |
+| Preço e preço riscado | O produto | |
+| Combo, faixas e simulador | Promoção por quantidade | Some |
+| Frete grátis e barra da sacola | Frete grátis por valor mínimo | Some |
+| Desconto no Pix | Desconto do meio de pagamento Pix | Some |
+| Parcelas sem juros | Parcelamento do meio de pagamento | Some |
+| Nome, texto e foto do kit | O produto do kit ("Nome: conteúdo") | |
+| Universos e atalhos da busca | Categorias e subcategorias | Usa os blocos do editor |
+| Formas de pagamento do rodapé | Meios de pagamento ativos | Some |
+| "do P ao G3" | Tamanhos dos produtos | Some |
 
-Acerte o painel da loja ou os textos antes de publicar. Confira também a tabela de medidas, o Pix de 5% e as 3x sem juros.
+- Textos para a loja toda (topo, início, catálogo, sacola) só anunciam promoção que vale para **todos** os produtos. Promoção de uma categoria aparece na página da peça.
+- A Nuvemshop só informa ao tema a regra de frete grátis que vale para **todas as zonas** (hoje R$ 300). Só com regras por região, ela não informa nada e o frete grátis some do site. Por isso a regra do país fica ativa junto com a do Sul e Sudeste (R$ 250), e esse segundo valor é repetido em Configurações do tema → NBG: mudou no painel, mude ali também.
+- O filtro `replace` da Nuvemshop é `replace('de', 'para')`. Com lista, a seção some da página sem aviso.
+
+Em 22/12/2026 a loja devolvia: combo de 10% (2) e 15% (3 ou mais), frete grátis econômico acima de R$ 300 (R$ 250 no Sul e Sudeste), 3x sem juros e 5% no Pix. A tabela de medidas ainda é um texto do tema: confira antes de publicar.

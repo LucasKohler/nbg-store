@@ -65,14 +65,43 @@ for (const [nome, tela] of [['desktop', { width: 1440, height: 900 }], ['celular
 
 test('escolher um lutador troca nome, foto, cor, preço e tamanhos', async (t) => {
   const p = await abrir(t, '/')
-  await p.evaluate(() => { const a = document.querySelectorAll('.n-fighter')[5]; a.dataset.centavos = 20000 })
-  await p.locator('.n-fighter').nth(5).click()
-  await espera(p, () => document.querySelector('[data-hero=gigante]').textContent === 'Sub-Zero')
+  await p.evaluate(() => { const a = document.querySelector('.n-fighter[data-lutador=Akaza]'); a.dataset.centavos = 20000 })
+  await p.locator('.n-fighter[data-lutador=Akaza]').click()
+  await espera(p, () => document.querySelector('[data-hero=gigante]').textContent === 'Akaza')
   await espera(p, () => document.querySelector('.n-hero [data-preco]').textContent === 'R$ 200,00')
-  assert.match(await p.locator('[data-hero=img]').getAttribute('src'), /subzero/)
-  assert.equal(await p.locator('[data-hero=visual]').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(23, 102, 194)')
-  assert.equal(await p.locator('.n-hero-copy').getAttribute('data-produto'), '106')
+  assert.match(await p.locator('[data-hero=img]').getAttribute('src'), /akaza/)
+  assert.equal(await p.locator('[data-hero=visual]').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(240, 82, 143)')
+  assert.equal(await p.locator('.n-hero-copy').getAttribute('data-produto'), '104')
   assert.equal(await p.locator('.n-hero [data-opcao]').count(), 7)
+})
+
+test('botões e preços dos cards ficam alinhados na fileira, com nomes de qualquer tamanho', async (t) => {
+  for (const [caminho, card] of [['/', '.n-card'], ['/camisetas/', '.n-pcard']]) {
+    for (const width of [1440, 390]) {
+      const p = await abrir(t, caminho, { viewport: { width, height: 900 }, reducedMotion: 'reduce' })
+      const tortos = await p.evaluate((card) => {
+        const cards = [...document.querySelectorAll(card)].filter((c) => c.offsetParent)
+        cards.forEach((c, i) => { if (i % 2) c.querySelector('h3 a').textContent = 'Camiseta Oversized - Wolverine X Homem Aranha - Coleção Avengers' })
+        const fileiras = Map.groupBy(cards, (c) => Math.round(c.getBoundingClientRect().top))
+        return [...fileiras.values()].flatMap((f) => ['.n-btn', '[data-preco]'].filter((s) => new Set(f.map((c) => Math.round(c.querySelector(s).getBoundingClientRect().top))).size > 1))
+      }, card)
+      assert.deepEqual(tortos, [], `${caminho} em ${width}`)
+    }
+  }
+})
+
+test('lutador fora da lista da seção busca preço e tamanhos na página da peça', async (t) => {
+  const p = await abrir(t, '/?sem-produtos')
+  assert.ok(await p.locator('[data-hero=precos]').isHidden())
+  await p.evaluate(() => { document.querySelector('.n-fighter[data-lutador=Akaza]').dataset.link = '/produtos/oversized-scorpion/' })
+  // A primeira resposta falha, como numa loja ocupada
+  let pedidos = 0
+  await p.route('**/produtos/oversized-scorpion/', (r) => (pedidos++ ? r.continue() : r.fulfill({ status: 503, body: '' })))
+  await p.locator('.n-fighter[data-lutador=Akaza]').click()
+  await espera(p, () => document.querySelectorAll('.n-hero [data-opcao]').length === 7)
+  assert.ok(await p.locator('[data-hero=precos]').isVisible())
+  assert.match(await p.locator('.n-hero [data-preco]').textContent(), /^R\$ [1-9]/)
+  assert.equal(await p.locator('.n-hero-copy').getAttribute('data-produto'), '101')
 })
 
 test('sem tamanho nada entra na sacola; com tamanho entra a peça escolhida', async (t) => {
@@ -88,15 +117,15 @@ test('sem tamanho nada entra na sacola; com tamanho entra a peça escolhida', as
   await p.locator('.n-folha .n-btn-buy').click()
   await espera(p, () => document.querySelector('[data-nbg-contador]').textContent === '1')
   assert.equal(pedidos.length, 1)
-  assert.match(decodeURIComponent(pedidos[0]), /101[\s\S]*G/)
+  assert.match(decodeURIComponent(pedidos[0]), /124[\s\S]*G/)
 })
 
 test('com menos movimento o conteúdo aparece e nada anima', async (t) => {
   const p = await abrir(t, '/', { reducedMotion: 'reduce' })
   assert.equal(await p.locator('.n-espera').count(), 0)
-  await p.locator('.n-fighter').nth(2).click()
+  await p.locator('.n-fighter[data-lutador=Gojo]').click()
   assert.equal(await p.evaluate(() => document.getAnimations().filter((a) => a.effect.getComputedTiming().duration > 1).length), 0)
-  await espera(p, () => document.querySelector('[data-hero=gigante]').textContent === 'Tanjiro')
+  await espera(p, () => document.querySelector('[data-hero=gigante]').textContent === 'Gojo')
 })
 
 test('dois pedidos juntos: o que falha não é dado como adicionado', async (t) => {
@@ -211,5 +240,78 @@ test('o selo de desconto da sacola acompanha a quantidade', async (t) => {
     await p.locator('.js-cart-quantity-minus').first().click()
     await p.waitForTimeout(150)
   }
-  assert.match(await selo.textContent(), /10% OFF a partir de 2 peças/)
+  assert.match(await selo.textContent(), /10% a 20% OFF a partir de 2 peças/)
+})
+
+for (const [nome, viewport, foto] of [['desktop', { width: 1440, height: 900 }, 100], ['celular', { width: 390, height: 844 }, 76]]) {
+  test(`sacola no ${nome}: item alinhado e resumo em uma linha por valor`, async (t) => {
+    const p = await abrir(t, '/', { viewport })
+    await p.locator('.n-hero [data-opcao=G]').click()
+    // A sacola da prévia é uma só para todos os testes: vale a resposta deste pedido, não o contador
+    const posta = p.waitForResponse((r) => r.request().method() === 'POST')
+    await p.locator('.n-hero [data-nbg-add]').click()
+    await posta
+    await p.goto(B + '/comprar/')
+    const m = await p.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect()
+      const [img, nome, preco, sub, total, caixa] = ['.n-citem-img', '.n-citem-nome', '.n-citem-preco', '.cart-subtotal', '.cart-total', '.n-totais'].map(r)
+      return { foto: img.width, aoLado: nome.left > img.right && preco.top < img.bottom, sub: sub.width / caixa.width, total: total.width / caixa.width, abaixo: total.top >= sub.bottom }
+    })
+    assert.deepEqual({ ...m, foto: Math.round(m.foto) }, { foto, aoLado: true, sub: 1, total: 1, abaixo: true })
+    // Ao mudar a quantidade, a loja troca a linha do desconto por este HTML, sem as nossas classes
+    const refeita = await p.evaluate(() => {
+      const caixa = document.querySelector('.js-total-promotions')
+      caixa.style.display = ''
+      caixa.innerHTML = '<div class="promotions-wrapper"><span class="js-total-promotions-detail-row total-promotions-row"><span class="cart-promotion-detail">15% OFF em todos os produtos comprando 3 ou mais:</span><span class="cart-promotion-number">-R$44,96</span></span></div>'
+      const [linha, valor, geral] = ['.total-promotions-row', '.cart-promotion-number', '.n-totais'].map((s) => document.querySelector(s))
+      return [Math.round(geral.getBoundingClientRect().right - valor.getBoundingClientRect().right), linha.offsetWidth === geral.clientWidth, getComputedStyle(valor).color]
+    })
+    assert.deepEqual(refeita, [0, true, 'rgb(14, 122, 79)'])
+  })
+}
+
+test('o simulador do combo segue as faixas do painel', async (t) => {
+  const p = await abrir(t, '/', { reducedMotion: 'reduce' })
+  const c = (nome) => p.locator(`[data-combo="${nome}"]`).textContent()
+  assert.deepEqual(await p.locator('[data-pecas]').allTextContents(), ['1peça', '210% OFF', '315% OFF', '4+20% OFF'])
+  assert.equal(await c('falta'), 'Falta 1 para 10% OFF')
+  await p.locator('[data-pecas="2"]').click()
+  assert.equal(await c('falta'), '10% ativo · Falta 1 para 15% OFF')
+  assert.equal(await c('total'), 'R$ 225,00')
+  await p.locator('[data-pecas="4"]').click()
+  assert.equal(await c('falta'), '20% OFF ativado!')
+  assert.equal(await c('total'), 'R$ 400,00')
+  assert.equal(await p.locator('[data-combo=frete]').evaluate((e) => e.style.width), '100%')
+})
+
+test('a barra de frete da sacola usa o mínimo do painel', async (t) => {
+  const r = await (await fetch(`${B}/comprar/`, { method: 'POST', headers: { 'x-ajax': '1' }, body: new URLSearchParams({ add_to_cart: 101, 'variation[0]': 'M', quantity: 1 }) })).json()
+  const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })
+  const esperado = r.total >= 35000 ? 'Liberado!' : `Faltam R$ ${((35000 - r.total) / 100).toFixed(2).replace('.', ',')}`
+  await espera(p, (e) => document.querySelector('[data-falta]').textContent === e, esperado)
+})
+
+test('com frete por região, o CEP digitado muda o que falta', async (t) => {
+  await fetch(`${B}/comprar/`, { method: 'POST', headers: { 'x-ajax': '1' }, body: new URLSearchParams({ add_to_cart: 101, 'variation[0]': 'M', quantity: 1 }) })
+  const p = await abrir(t, '/')
+  await p.route('**/comprar/', async (r) => {
+    const resposta = await r.fetch()
+    await r.fulfill({ response: resposta, body: (await resposta.text()).replace('data-frete-regioes=""', 'data-frete-regioes="25000:30000"').replace(/data-centavos="\d+"/, 'data-centavos="20000"') })
+  })
+  await p.goto(`${B}/comprar/`)
+  await espera(p, () => document.querySelector('[data-falta]').textContent)
+  for (const [cep, falta] of [['70040-010', 'Faltam R$ 100,00'], ['01310-100', 'Faltam R$ 50,00'], ['40010-000', 'Faltam R$ 100,00'], ['90010-000', 'Faltam R$ 50,00']]) {
+    await p.evaluate((c) => { document.querySelector('[data-nbg-carrinho] .js-shipping-calculator-current-zip').textContent = c }, cep)
+    await espera(p, (f) => document.querySelector('[data-falta]').textContent === f, falta)
+  }
+})
+
+test('peça com uma foto só mostra a foto grande', async (t) => {
+  const p = await abrir(t, '/')
+  await p.route('**/produtos/oversized-scorpion/', async (r) => {
+    const resposta = await r.fetch()
+    await r.fulfill({ response: resposta, body: (await resposta.text()).replace('class="n-gal"', 'class="n-gal n-gal-uma"').replace(/<div class="n-thumbs">[\s\S]*?<\/div>/, '') })
+  })
+  await p.goto(`${B}/produtos/oversized-scorpion/`)
+  assert.ok(await p.evaluate(() => !document.querySelector('.n-thumbs') && document.querySelector('.n-stage').offsetWidth / document.querySelector('.n-gal').offsetWidth > 0.98))
 })

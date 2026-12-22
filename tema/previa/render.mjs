@@ -15,6 +15,8 @@ const texto = (v) => (v == null ? '' : String(v))
 const estatico = (c) => `/static/${c}`
 const centavos = (v) => (Number(v) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\s/g, '')
 
+// Na Nuvemshop o replace é (de, para); com lista a seção some da página sem aviso
+Twig.extendFilter('replace', (v, [de, para]) => { if (typeof de !== 'string') throw new Error('replace com lista não funciona na Nuvemshop'); return texto(v).split(de).join(texto(para)) })
 Twig.extendFilter('money', centavos)
 Twig.extendFilter('static_url', estatico)
 Twig.extendFilter('product_image_url', (img) => (img ? estatico(`images/nbg/${img.arquivo}`) : ''))
@@ -27,10 +29,13 @@ Twig.extendFunction('component', (nome, op = {}) => {
   const t = op.text_classes || {}
   const { carrinho } = atual
   if (nome === 'cart-totals') {
-    const linha = (rotulo, valor, js) => `<div class="${k.subtotals}"><span class="${t.subtotal}">${rotulo}</span><span class="${t.subtotals_prices} ${js}">${centavos(valor)}</span></div>`
-    return `${linha('Subtotal', carrinho.subtotal, 'js-cart-subtotal')}<div class="js-total-promotions ${t.discounts_row}"${carrinho.desconto ? '' : ' style="display:none"'}><span>Promoção</span><span class="js-cart-discount">-${centavos(carrinho.desconto)}</span></div>
-      <div class="${k.totals}"><span>Total</span><span class="js-cart-total">${centavos(carrinho.total)}</span></div><div class="${t.payment_discount_price}">Ou <span class="js-payment-discount-price-cart">${centavos(Math.round(carrinho.total * 0.95))}</span> com Pix</div>`
+    // Mesmo encaixe de caixas que a Nuvemshop devolve: todas as linhas dentro de uma só
+    return `<div class="cart-totals-container"><div class="cart-subtotals-container ${k.subtotals}">
+      <div class="cart-subtotal ${t.subtotal}"><span>Subtotal (sem frete):</span><span class="js-cart-subtotal ${t.subtotals_prices}">${centavos(carrinho.subtotal)}</span></div>
+      <div class="js-total-promotions cart-promotions"${carrinho.desconto ? '' : ' style="display:none"'}><span class="js-total-promotions-detail-row cart-promotion-detail ${t.discounts_row}"><span>Promoção em todos os produtos comprando mais de uma peça:</span><span class="js-cart-discount ${t.discounts_price}">-${centavos(carrinho.desconto)}</span></span></div></div>
+      <div class="js-cart-total-container cart-totals-container ${k.totals}"><div class="cart-total ${t.total}"><span>Total:</span><span class="js-cart-total ${t.total_price}">${centavos(carrinho.total)}</span></div><div class="${t.payment_discount_price}">Ou <span class="js-payment-discount-price-cart">${centavos(Math.round(carrinho.total * (100 - dados.regras.pix) / 100))}</span> com Pix</div></div></div>`
   }
+  if (nome === 'nubesdk-slot') return '<div class="js-visible-on-cart-filled js-nubesdk-slot"></div>'
   if (nome === 'coupon-input') return `<div class="${k.container}"><details><summary class="${k.toggle}">Tem um cupom?</summary><div class="${k.input_wrapper}"><input class="${k.input}" aria-label="Cupom"><button type="button" class="${k.apply_button}">Aplicar</button></div></details></div>`
   if (nome === 'price-filter') return `<div class="${op.group_class}"><div class="n-cep-row"><input type="number" placeholder="De" aria-label="Preço de"><input type="number" placeholder="Até" aria-label="Preço até"><button type="button" class="${op.button_class}">OK</button></div></div>`
   return ''
@@ -41,7 +46,7 @@ for (const id of tpls) {
   const s = fonte.match(SCHEMA)
   if (s) schemas[id] = JSON.parse(s[1])
   // block_attributes já é HTML na Nuvemshop; aqui precisa do raw por causa do escape
-  Twig.twig({ id, data: fonte.replace(SCHEMA, '').replaceAll('| block_attributes', '| block_attributes | raw').replace(/\{\{ component\(([\s\S]*?)\) \}\}/g, '{{ component($1) | raw }}').trim(), allowInlineIncludes: true, autoescape: true, rethrow: true })
+  Twig.twig({ id, data: fonte.replace(SCHEMA, '').replace(/\{%\s*paginate[^%]*%\}/g, '').replaceAll('| block_attributes', '| block_attributes | raw').replace(/\{\{ component\(([\s\S]*?)\) \}\}/g, '{{ component($1) | raw }}').trim(), allowInlineIncludes: true, autoescape: true, rethrow: true })
 }
 
 let atual = {}
@@ -70,19 +75,21 @@ export const somar = (itens) => {
   }))
   const subtotal = linhas.reduce((n, l) => n + l.subtotal, 0)
   const pecas = linhas.reduce((n, l) => n + l.quantity, 0)
-  const desconto = pecas >= 2 ? Math.round(subtotal * 0.1) : 0
-  return { items: linhas, items_count: pecas, subtotal, desconto, total: subtotal - desconto, currency: 'BRL', checkout_enabled: true, promotional_discount: { promotions_applied: desconto ? [{ name: '10% OFF' }] : [] } }
+  const [, pct] = dados.regras.faixas.findLast(([q]) => pecas >= q) || [0, 0]
+  const desconto = Math.round(subtotal * pct / 100)
+  return { items: linhas, items_count: pecas, subtotal, desconto, total: subtotal - desconto, currency: 'BRL', checkout_enabled: true, promotional_discount: { promotions_applied: desconto ? [{ name: `${pct}% OFF` }] : [] },
+    shipping_zipcode: dados.regras.cep, free_shipping: { min_price_free_shipping: dados.regras.frete ? { is_free: true, min_price_raw: dados.regras.frete, min_price: centavos(dados.regras.frete) } : null } }
 }
 
-/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar, lutadores, links } */
+/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar, lutadores, links, linkKit } */
 export function pagina(nome, op = {}) {
-  const template = nome.replace('/', '.')
+  const template = nome
   const carrinho = somar(op.itens || [])
-  const lut = op.lutadores || dados.produtos.slice(0, 7)
+  const lut = op.lutadores || dados.destaques
   atual = { carrinho, listas: { 'nbg-lutadores': op.casar === false ? [] : lut, 'nbg-kit': [dados.kit], 'nbg-sacola': [dados.produtos[4], dados.produtos[7]] } }
   const products = op.products || dados.produtos.slice(0, 9)
   const ctx = {
-    template, store: dados.loja, menus: dados.menus, cart: carrinho, settings: op.settings || {}, customer: null, products, query: op.query || '',
+    template, store: dados.loja, menus: dados.menus, cart: carrinho, settings: { payments: dados.pagamentos, nbg_frete_sul_sudeste: dados.regras.regional ? '250' : '', ...op.settings }, categories: op.categorias || dados.categorias, customer: null, sections: { primary: { products: dados.produtos } }, products, query: op.query || '',
     category: { ...dados.categoria, products_count: nome === 'category' ? products.length : 0 }, product_filters: dados.filtros, has_applied_filters: false,
     sort_methods: ['user', 'best-selling', 'created-descending', 'price-ascending', 'price-descending', 'alpha-ascending'], sort_by: 'user',
     pages: op.pages || { amount: 3, current: 1, previous: null, next: '?page=2', numbers: [1, 2, 3].map((n) => ({ number: n, url: `?page=${n}`, selected: n === 1 })) },
@@ -95,8 +102,11 @@ export function pagina(nome, op = {}) {
   const modelo = JSON.parse(readFileSync(arquivo, 'utf8'))
   if (nome === 'home' && op.casar !== false) {
     const l = modelo.sections.lutadores
+    if (op.links) l.block_order.sort()
     l.block_order.forEach((b, i) => { l.blocks[b].settings.link = op.links ? op.links[i] || '' : lut[i].url })
   }
+  if (nome === 'home' && op.automatico) modelo.sections.lutadores.settings.automatico = true
+  if (nome === 'home' && op.linkKit) modelo.sections.kit.settings.link = op.linkKit
   // o topo é montado por último para o atual.secao não vazar; a ordem na página é a normal
   const corpo = modelo.order.map((id) => secao(id, modelo.sections[id], ctx)).join('\n')
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prévia · ${nome}</title>
