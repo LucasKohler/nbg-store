@@ -31,7 +31,6 @@
       <div class="n-hero-golpe" aria-hidden="true" data-hero="golpe"></div>
       <div class="n-hero-giant n-display{{ f.nome | length > 7 ? ' n-small' : '' }}" style="color:{{ f.letra }}" aria-hidden="true" data-hero="gigante">{{ f.nome }}</div>
       <div class="n-hero-peca" data-hero="peca"><img class="n-hero-cutout" src="{% include 'snippets/nbg/url-imagem.tpl' with { escolhida: f.imagem, arquivo: f.arquivo } %}" alt="Camiseta oversized {{ f.nome }}, vista de costas" fetchpriority="high" width="800" height="800" data-hero="img"></div>
-      <div class="n-hero-chip"><b>{{ s.ficha_titulo }}</b><span>{{ s.ficha_texto }}</span></div>
     </div>
   </section>
   <section class="n-roster" aria-label="{{ s.titulo }}">
@@ -56,8 +55,6 @@
     { "type": "setting", "setting_type": "text", "id": "selo1", "label": "Selo amarelo", "default": "Drop 01" },
     { "type": "setting", "setting_type": "text", "id": "selo2", "label": "Selo ciano", "default": "Estampa A2" },
     { "type": "setting", "setting_type": "text", "id": "texto", "label": "Texto", "default": "Camiseta oversized em algodão encorpado com estampa gigante A2 nas costas." },
-    { "type": "setting", "setting_type": "text", "id": "ficha_titulo", "label": "Ficha sobre a foto: título", "default": "Estampa gigante A2" },
-    { "type": "setting", "setting_type": "text", "id": "ficha_texto", "label": "Ficha sobre a foto: texto", "default": "Arte nas costas · confecção própria" },
     { "type": "setting", "setting_type": "url", "id": "link_medidas", "label": "Página da tabela de medidas (vazio usa a de contato)" },
     { "type": "setting", "setting_type": "text", "id": "titulo", "label": "Título da barra", "default": "Escolha seu lutador" }
   ],
