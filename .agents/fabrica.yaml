@@ -5,6 +5,10 @@ risco:
   dinheiro:
     - blocos/*combo*
     - blocos/*carrinho*
+    - tema/camada/**/*combo*
+    - tema/camada/**/*sacola*
+    - tema/camada/**/*compra*
+    - tema/camada/static/js/nbg.js
 # gerados: arquivos gerados por ferramenta, fora da conta de tamanho.
 gerados:
   - design/telas/**

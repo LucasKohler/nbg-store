@@ -1,4 +1,8 @@
-# Plano: levar o design NBG v3 para a Nuvemshop
+# Plano: levar o design NBG v5 para a Nuvemshop
+
+> **Atualizado em 22/12/2026.** O Lucas escolheu o Impulso, que libera o fork, e aprovou o design v5. O tema está pronto em `tema/`, e a instalação está em `tema/README.md`. O que vem abaixo é o plano do v3, sem fork, mantido como registro.
+
+# Registro: plano do v3, sem fork
 
 Verificado em 21/12/2026 na loja pública e na documentação oficial. Nada foi alterado na loja.
 

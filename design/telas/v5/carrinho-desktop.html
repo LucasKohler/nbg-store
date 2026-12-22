@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NBG v5 — Carrinho Desktop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800..900&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#140A17; --purple:#2A0F2C; --paper:#F7F4EE; --white:#fff; --orange:#FF6600; --cyan:#00B1CE;
+  --yellow:#F5B800; --pix:#0E7A4F; --line:#E3DDE6; --muted:#5E5266;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border-radius:0}
+html{background:var(--paper);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body{width:1440px;margin:0 auto;background:var(--paper);overflow-x:hidden}
+img{display:block;max-width:100%}
+button,input,select,textarea,a{font-family:inherit;color:inherit}
+a{text-decoration:none}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.tabular{font-variant-numeric:tabular-nums}
+.display{font-family:'Anybody',sans-serif;font-weight:900;text-transform:uppercase;line-height:.88;letter-spacing:-.01em}
+.pixel-step{clip-path:polygon(12px 0,calc(100% - 12px) 0,calc(100% - 12px) 6px,calc(100% - 6px) 6px,calc(100% - 6px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 6px) calc(100% - 12px),calc(100% - 6px) calc(100% - 6px),calc(100% - 12px) calc(100% - 6px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 6px),6px calc(100% - 6px),6px calc(100% - 12px),0 calc(100% - 12px),0 12px,6px 12px,6px 6px,12px 6px)}
+.micro{font-family:'Space Mono',monospace;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.wrap{max-width:1312px;margin:0 auto;padding:0 64px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 28px;font-size:16px;font-weight:800;border:none;white-space:nowrap}
+.btn-buy{background:var(--orange);color:var(--ink)}
+.btn-buy:hover{background:#ff771c}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.btn-sm{min-height:40px;padding:8px 16px;font-size:14px}
+.tag{display:inline-flex;align-items:center;height:26px;padding:0 9px;background:var(--yellow);color:var(--ink)}
+.tag.cyan{background:var(--cyan)}
+.tag.ink{background:var(--ink);color:var(--yellow)}
+.tag.pix{background:#D9F6EA;color:var(--pix)}
+
+/* topbar */
+.topbar{background:var(--ink);color:var(--paper);height:38px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:14px;font-weight:600}
+.topbar .sep{width:5px;height:5px;background:var(--cyan);display:inline-block}
+.topbar b{color:var(--yellow);font-weight:800}
+
+/* header */
+.header{position:sticky;top:0;z-index:50;background:#fff;height:80px;border-bottom:1px solid var(--line)}
+.header .wrap{height:100%;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:36px;max-width:1440px;padding:0 48px}
+.brand img{height:46px;width:auto}
+.nav{display:flex;gap:28px;justify-content:center}
+.nav a{font-size:15px;font-weight:700;min-height:44px;display:inline-flex;align-items:center;border-bottom:3px solid transparent}
+.nav a:hover,.nav a.active{border-bottom-color:var(--cyan)}
+.actions{display:flex;align-items:center;gap:10px}
+.search{display:flex;align-items:center;gap:10px;background:var(--paper);border:1.5px solid #CFC6D4;height:46px;padding:0 14px;width:300px}
+.search input{border:none;background:transparent;outline:none;font-size:15px;width:100%}
+.iconbtn{width:46px;height:46px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;position:relative}
+.cart-count{position:absolute;top:4px;right:2px;background:var(--orange);color:var(--ink);font-size:12px;font-weight:800;min-width:20px;height:20px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+
+/* breadcrumb & page head */
+.crumb{background:#fff;border-bottom:1px solid var(--line);padding:12px 0;font-size:14px;color:var(--muted);font-weight:600}
+.crumb .wrap{display:flex;align-items:center;gap:10px}
+.crumb b{color:var(--ink)}
+.page-banner{background:var(--purple);color:#fff;padding:42px 0;position:relative;overflow:hidden}
+.page-banner::after{content:"";position:absolute;right:-40px;top:0;bottom:0;width:340px;background:var(--orange);clip-path:polygon(90px 0,100% 0,100% 100%,0 100%);opacity:.14;pointer-events:none}
+.page-banner .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;position:relative;z-index:2}
+.page-banner h1{font-size:64px;margin-top:10px}
+.page-banner p{color:#DDD3E3;font-size:17px;max-width:600px;margin-top:10px}
+
+/* product card */
+.pcard{background:#fff;border:1.5px solid var(--line);display:flex;flex-direction:column;transition:border-color .15s}
+.pcard:hover{border-color:var(--ink)}
+.pcard-media{position:relative;aspect-ratio:4/5;overflow:hidden;background:#EAE4DC;display:flex;align-items:center;justify-content:center}
+.pcard-media.cutout img{height:92%;width:auto;object-fit:contain}
+.pcard-media.photo img{width:100%;height:100%;object-fit:cover;object-position:center top}
+.pcard-tags{position:absolute;top:10px;left:10px;display:flex;gap:6px;z-index:2}
+.pcard-body{padding:16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.pcard-series{color:var(--muted);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.pcard-name{font-size:18px;font-weight:800;line-height:1.2}
+.pcard-price{display:flex;align-items:baseline;gap:10px;margin-top:2px}
+.pcard-price strong{font-size:22px;font-weight:800}
+.pcard-price span{font-size:13px;color:var(--muted);font-weight:600}
+.pcard-pix{font-size:14px;font-weight:800;color:var(--pix)}
+.pcard-sizes{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.sz{min-width:34px;height:30px;padding:0 6px;border:1.5px solid #CFC6D4;background:#fff;font-size:12px;font-weight:800}
+.sz.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pcard-cta{margin-top:auto;padding-top:10px}
+.pcard-cta .btn{width:100%;min-height:44px;font-size:14px;padding:10px 14px}
+
+/* trust & footer */
+.trust{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.trust .wrap{display:grid;grid-template-columns:repeat(4,1fr);padding-top:24px;padding-bottom:24px}
+.trust-item{display:flex;align-items:center;gap:14px;font-weight:800;font-size:15px;padding:0 16px;border-left:1px solid var(--line)}
+.trust-item:first-child{border-left:none;padding-left:0}
+.trust-item .ic{width:40px;height:40px;background:var(--paper);display:flex;align-items:center;justify-content:center;flex:none;font-weight:900}
+.trust-item small{display:block;font-weight:600;color:var(--muted);font-size:13px}
+
+.footer{background:var(--purple);color:#E6DDEA;padding:56px 0 28px}
+.foot-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr;gap:40px}
+.foot-grid img{height:50px;width:auto;margin-bottom:16px}
+.footer h4{color:#fff;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px}
+.footer ul{list-style:none;display:flex;flex-direction:column;gap:9px}
+.footer li a{font-size:15px;font-weight:600}
+.footer li a:hover{color:#fff;text-decoration:underline}
+.foot-brand p{font-size:15px;max-width:300px}
+.social{display:flex;gap:10px;margin-top:16px}
+.social a{border:1.5px solid rgba(255,255,255,.4);padding:8px 12px;font-weight:800;font-size:14px;color:#fff}
+.pay{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pay span{background:#fff;color:var(--ink);font-size:12px;font-weight:800;padding:5px 8px;min-width:46px;text-align:center}
+.pay span.pix{background:#32BCAD;color:#062b27}
+.foot-bottom{margin-top:36px;padding-top:20px;border-top:1px solid rgba(255,255,255,.15);display:flex;justify-content:space-between;font-size:14px}
+
+  .cart-wrap{padding:36px 0 64px}
+  .cart-grid{display:grid;grid-template-columns:1fr 440px;gap:36px;align-items:start}
+  .meter-box{background:#fff;border:2px solid var(--ink);padding:18px 22px;margin-bottom:20px}
+  .meter-row{display:flex;justify-content:space-between;font-size:14.5px;font-weight:800}
+  .bar{height:10px;background:var(--paper);border:1.5px solid var(--ink);margin-top:8px;position:relative}
+  .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--pix);display:block;transition:width .2s}
+  .citem{background:#fff;border:2px solid var(--ink);padding:18px;display:grid;grid-template-columns:100px 1fr auto;gap:18px;align-items:center;margin-bottom:14px}
+  .citem-img{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .citem-img img{height:92%;width:auto;object-fit:contain}
+  .citem-img.photo img{width:100%;height:100%;object-fit:cover}
+  .qty{display:inline-flex;border:2px solid var(--ink);height:40px}
+  .qty button{width:36px;border:none;background:#fff;font-size:18px;font-weight:800}
+  .qty span{width:34px;display:flex;align-items:center;justify-content:center;font-weight:800}
+  .summary{background:#fff;border:2px solid var(--ink);padding:26px;position:sticky;top:100px}
+  .sum-line{display:flex;justify-content:space-between;padding:9px 0;font-size:15px;font-weight:600;border-bottom:1px solid var(--line)}
+  .sum-line.disc{color:var(--pix);font-weight:800}
+  .sum-total{display:flex;justify-content:space-between;align-items:baseline;padding:16px 0 6px;font-size:26px;font-weight:800}
+  .upsell{margin-top:28px;background:#fff;border:2px solid var(--ink);padding:20px}
+  .up-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:14px}
+  .up-card{display:flex;gap:12px;border:1.5px solid var(--line);padding:10px;align-items:center;background:var(--paper)}
+  .up-card img{width:64px;height:78px;object-fit:contain;background:#fff;padding:4px}
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+  <span>Frete grátis <b>Sul/Sudeste</b> acima de R$ 250</span><i class="sep"></i>
+  <span>Demais regiões acima de R$ 350</span><i class="sep"></i>
+  <span><b>5% OFF no Pix</b></span><i class="sep"></i>
+  <span>3x sem juros · 1ª troca grátis</span>
+</div>
+<header class="header">
+  <div class="wrap">
+    <a href="#" class="brand" aria-label="NBG Store — início"><img src="../../../tema/camada/static/images/nbg/logo.png" alt="Noobs Games Store"></a>
+    <nav class="nav" aria-label="Navegação principal">
+      <a href="#" class="">Lançamentos</a><a href="#" class="">Oversized</a><a href="#" class="">Samurai</a><a href="#" class="">Universos</a><a href="#" class="">Combos</a>
+    </nav>
+    <div class="actions">
+      <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><input id="globalSearch" type="search" value="" placeholder="Busque personagem ou série" aria-label="Buscar"></label>
+      <button class="iconbtn" aria-label="Minha conta"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg></button>
+      <button class="iconbtn" aria-label="Carrinho"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg><span id="cartBadge" class="cart-count tabular">2</span></button>
+    </div>
+  </div>
+</header>
+  <div class="crumb"><div class="wrap"><a href="#">Início</a><span>/</span><b>Sua sacola</b></div></div>
+  <section class="page-banner">
+    <div class="wrap">
+      <div>
+        <span class="tag micro">CHECKOUT RÁPIDO · NUVEM PAGO</span>
+        <h1 class="display">SUA SACOLA</h1>
+        <p>Desconto progressivo de 10% aplicado automaticamente a partir de 2 peças.</p>
+      </div>
+      <div style="background:var(--yellow);color:var(--ink);padding:12px 18px;font-weight:800;font-size:15px">⚡ 10% OFF ATIVO (2 PEÇAS)</div>
+    </div>
+  </section>
+  <main class="cart-wrap">
+    <div class="wrap cart-grid">
+      <div>
+        <div class="meter-box">
+          <div class="meter-row"><span>🚚 Frete grátis <b>Sul/Sudeste</b> (mín. R$ 250)</span><span id="shipSEText" style="color:var(--orange)" class="tabular">Faltam R$ 25,00</span></div>
+          <div class="bar"><i id="shipSEBar" style="width:90%;background:var(--cyan)"></i></div>
+          <div style="margin-top:10px;font-size:13px;color:var(--muted);font-weight:600">Norte, Nordeste e Centro-Oeste: frete grátis econômico acima de <b>R$ 350,00</b> (faltam <b id="shipNEText">R$ 125,00</b>).</div>
+        </div>
+
+        <div id="cartItems">
+          <div class="citem" data-price="125" data-qty="1">
+            <div class="citem-img" style="background:#F5B800"><img src="../../../tema/camada/static/images/nbg/recorte-scorpion.webp" alt="Oversized Scorpion"></div>
+            <div>
+              <div class="micro" style="color:var(--muted)">MORTAL KOMBAT</div>
+              <div style="font-size:19px;font-weight:800">Oversized Scorpion</div>
+              <div style="font-size:14px;color:var(--muted);margin-top:2px">Tamanho: <b>G</b> · Estampa A2 costas</div>
+              <div style="margin-top:10px;display:flex;align-items:center;gap:14px">
+                <div class="qty"><button onclick="chgItem(this,-1)">−</button><span class="qval tabular">1</span><button onclick="chgItem(this,1)">+</button></div>
+                <button style="background:none;border:none;font-size:13px;font-weight:700;color:var(--muted);text-decoration:underline" onclick="remItem(this)">Remover</button>
+              </div>
+            </div>
+            <div style="text-align:right" class="tabular">
+              <div style="font-size:13px;color:var(--muted);text-decoration:line-through">R$ 125,00</div>
+              <div style="font-size:22px;font-weight:800">R$ 112,50</div>
+              <div style="font-size:12.5px;font-weight:800;color:var(--pix)">10% OFF combo</div>
+            </div>
+          </div>
+
+          <div class="citem" data-price="125" data-qty="1">
+            <div class="citem-img" style="background:#00B1CE"><img src="../../../tema/camada/static/images/nbg/recorte-subzero.webp" alt="Oversized Sub-Zero"></div>
+            <div>
+              <div class="micro" style="color:var(--muted)">MORTAL KOMBAT</div>
+              <div style="font-size:19px;font-weight:800">Oversized Sub-Zero</div>
+              <div style="font-size:14px;color:var(--muted);margin-top:2px">Tamanho: <b>GG</b> · Estampa A2 costas</div>
+              <div style="margin-top:10px;display:flex;align-items:center;gap:14px">
+                <div class="qty"><button onclick="chgItem(this,-1)">−</button><span class="qval tabular">1</span><button onclick="chgItem(this,1)">+</button></div>
+                <button style="background:none;border:none;font-size:13px;font-weight:700;color:var(--muted);text-decoration:underline" onclick="remItem(this)">Remover</button>
+              </div>
+            </div>
+            <div style="text-align:right" class="tabular">
+              <div style="font-size:13px;color:var(--muted);text-decoration:line-through">R$ 125,00</div>
+              <div style="font-size:22px;font-weight:800">R$ 112,50</div>
+              <div style="font-size:12.5px;font-weight:800;color:var(--pix)">10% OFF combo</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="upsell">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><span class="tag cyan micro">FALTA POUCO PRO FRETE GRÁTIS</span><h3 class="display" style="font-size:24px;margin-top:6px">ADICIONE MAIS 1 PEÇA E ZERE O FRETE</h3></div>
+          </div>
+          <div class="up-grid">
+            <div class="up-card">
+              <img src="../../../tema/camada/static/images/nbg/recorte-wolverine.webp" alt="Wolverine">
+              <div style="flex:1">
+                <div style="font-weight:800;font-size:15px">Oversized Wolverine</div>
+                <div style="font-size:13px;color:var(--pix);font-weight:800">R$ 112,50 no combo</div>
+                <button class="btn btn-buy btn-sm" style="margin-top:6px" onclick="quickAdd(this)">+ Adicionar (G)</button>
+              </div>
+            </div>
+            <div class="up-card">
+              <img src="../../../tema/camada/static/images/nbg/foto-kit.webp" style="object-fit:cover;padding:0" alt="Kit Ultimate Geek">
+              <div style="flex:1">
+                <div style="font-weight:800;font-size:15px">Kit Ultimate Geek</div>
+                <div style="font-size:13px;color:var(--pix);font-weight:800">R$ 199,90 · 3 itens</div>
+                <button class="btn btn-buy btn-sm" style="margin-top:6px" onclick="quickAdd(this)">+ Adicionar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="summary">
+        <h2 class="display" style="font-size:28px;margin-bottom:14px">RESUMO DO PEDIDO</h2>
+        <div class="sum-line tabular"><span>Subtotal (<b id="sumQty">2</b> peças)</span><span id="sumSub">R$ 250,00</span></div>
+        <div class="sum-line disc tabular"><span>Combo progressivo (10% OFF · 2+ peças)</span><span id="sumDisc">− R$ 25,00</span></div>
+        <div class="sum-line tabular"><span>Frete econômico (CEP 26210-000 · RJ)</span><span id="sumShip">R$ 14,90</span></div>
+        <div class="sum-total tabular"><span>Total</span><span id="sumTot">R$ 239,90</span></div>
+        <div style="background:#D9F6EA;color:var(--pix);padding:10px 12px;font-weight:800;font-size:14.5px;margin-bottom:16px" class="tabular">
+          No Pix (5% OFF nos produtos): <b id="sumPix">R$ 228,65</b>
+        </div>
+        <div style="margin-bottom:16px">
+          <div style="font-size:13px;font-weight:800;margin-bottom:6px">Cupom de desconto</div>
+          <div style="display:flex;gap:6px">
+            <input id="cupomIn" type="text" placeholder="Digite seu cupom" style="flex:1;height:42px;border:1.5px solid var(--ink);padding:0 10px;font-size:14px">
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('cupMsg').textContent='Cupons não acumulam com o desconto progressivo de 10%.'">Aplicar</button>
+          </div>
+          <div id="cupMsg" style="font-size:12px;color:var(--muted);margin-top:5px">Regra transparente: o melhor desconto entra automaticamente (sem acúmulo).</div>
+        </div>
+        <button class="btn btn-buy pixel-step" style="width:100%;font-size:17px">Finalizar compra segura →</button>
+        <div style="text-align:center;font-size:12.5px;color:var(--muted);margin-top:10px;font-weight:600">Checkout protegido Nuvem Pago · Pix instantâneo ou 3x sem juros</div>
+      </aside>
+    </div>
+  </main>
+  <section class="trust">
+  <div class="wrap">
+    <div class="trust-item"><span class="ic">A2</span><div>Estampa gigante A2<small>Algodão 100% encorpado</small></div></div>
+    <div class="trust-item"><span class="ic">5%</span><div>5% OFF no Pix<small>Ou 3x sem juros no cartão</small></div></div>
+    <div class="trust-item"><span class="ic">RJ</span><div>Confecção própria<small>Nova Iguaçu · RJ desde 2015</small></div></div>
+    <div class="trust-item"><span class="ic">1ª</span><div>1ª troca grátis<small>Rastreio e suporte no WhatsApp</small></div></div>
+  </div>
+</section>
+  <footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <img src="../../../tema/camada/static/images/nbg/logo.png" alt="Noobs Games Store">
+        <p>Streetwear oversized com estampa A2 de animes, games e cultura pop. Confecção própria no Rio de Janeiro.</p>
+        <div class="social"><a href="https://instagram.com/nbghouse">Instagram @nbghouse</a><a href="#">WhatsApp</a></div>
+      </div>
+      <div><h4>Comprar</h4><ul><li><a href="#">Lançamentos</a></li><li><a href="#">Oversized</a></li><li><a href="#">Samurai</a></li><li><a href="#">Moletons</a></li><li><a href="#">Mousepads</a></li><li><a href="#">Combos</a></li></ul></div>
+      <div><h4>Ajuda</h4><ul><li><a href="#">Trocas e devoluções</a></li><li><a href="#">Envio e frete</a></li><li><a href="#">Rastrear pedido</a></li><li><a href="#">Tabela de medidas</a></li><li><a href="#">Fale no WhatsApp</a></li></ul></div>
+      <div>
+        <h4>NBG</h4><ul><li><a href="#">Nossa história</a></li><li><a href="#">Nova Iguaçu · RJ</a></li></ul>
+        <h4 style="margin-top:22px">Pagamento</h4>
+        <div class="pay"><span class="pix">Pix</span><span>Visa</span><span>Master</span><span>Elo</span><span>Hiper</span><span>Amex</span><span>Boleto</span></div>
+      </div>
+    </div>
+    <div class="foot-bottom"><span>NBGStore · CNPJ 48.369.900/0001-37 · nbgstore.com.br</span><span>Sua loja noob &lt;3</span></div>
+  </div>
+</footer>
+  
+<script>
+function pickSize(btn){
+  btn.parentElement.querySelectorAll('.sz').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function quickAdd(btn){
+  const badge=document.getElementById('cartBadge');
+  if(badge) badge.textContent=String(Number(badge.textContent||0)+1);
+  const orig=btn.textContent;
+  btn.textContent='Adicionado ✓';
+  btn.style.background='#0E7A4F'; btn.style.color='#fff';
+  setTimeout(()=>{btn.textContent=orig; btn.style.background=''; btn.style.color='';},1200);
+}
+
+  function fmt(n){return 'R$ '+n.toFixed(2).replace('.',',');}
+  function recalc(){
+    let qty=0, sub=0;
+    document.querySelectorAll('.citem').forEach(el=>{
+      const q=Number(el.dataset.qty||0); qty+=q; sub+=q*Number(el.dataset.price||125);
+    });
+    const disc = qty>=2 ? sub*0.10 : 0;
+    const net = sub - disc;
+    const ship = net>=250 ? 0 : 14.90;
+    document.getElementById('sumQty').textContent=String(qty);
+    document.getElementById('cartBadge').textContent=String(qty);
+    document.getElementById('sumSub').textContent=fmt(sub);
+    document.getElementById('sumDisc').textContent=disc>0?('− '+fmt(disc)):'R$ 0,00';
+    document.getElementById('sumShip').textContent=ship===0?'GRÁTIS':fmt(ship);
+    document.getElementById('sumTot').textContent=fmt(net+ship);
+    document.getElementById('sumPix').textContent=fmt(net*0.95+ship);
+    const faltaSE=Math.max(0,250-net), faltaNE=Math.max(0,350-net);
+    document.getElementById('shipSEText').textContent=faltaSE===0?'DESBLOQUEADO ✓':'Faltam '+fmt(faltaSE);
+    document.getElementById('shipSEBar').style.width=Math.min(100,(net/250)*100)+'%';
+    document.getElementById('shipNEText').textContent=faltaNE===0?'R$ 0,00 ✓':fmt(faltaNE);
+  }
+  function chgItem(btn,d){
+    const el=btn.closest('.citem');
+    const q=Math.max(1,Number(el.dataset.qty)+d);
+    el.dataset.qty=String(q); el.querySelector('.qval').textContent=String(q);
+    recalc();
+  }
+  function remItem(btn){btn.closest('.citem').remove(); recalc();}
+  </script>
+</body>
+</html>

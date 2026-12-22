@@ -1,0 +1,11 @@
+{
+  "sections": {
+    "conta": {
+      "type": "nbg-conta",
+      "settings": {}
+    }
+  },
+  "order": [
+    "conta"
+  ]
+}

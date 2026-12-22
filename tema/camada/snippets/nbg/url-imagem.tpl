@@ -1,0 +1,1 @@
+{# Imagem escolhida no editor ou, na falta dela, a que vem com o tema. Parâmetros: escolhida, arquivo #}{% if escolhida %}{{ (escolhida | resolve_media).sourceUrl }}{% else %}{{ ('images/nbg/' ~ arquivo) | static_url }}{% endif %}

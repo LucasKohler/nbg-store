@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NBG v5 — Home Desktop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800..900&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#140A17; --purple:#2A0F2C; --paper:#F7F4EE; --white:#fff; --orange:#FF6600; --cyan:#00B1CE;
+  --yellow:#F5B800; --pix:#0E7A4F; --line:#E3DDE6; --muted:#5E5266;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border-radius:0}
+html{background:var(--paper);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body{width:1440px;margin:0 auto;background:var(--paper);overflow-x:hidden}
+img{display:block;max-width:100%}
+button,input,a{font-family:inherit;color:inherit}
+a{text-decoration:none}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.tabular{font-variant-numeric:tabular-nums}
+.display{font-family:'Anybody',sans-serif;font-weight:900;text-transform:uppercase;line-height:.86;letter-spacing:-.01em}
+.pixel-step{clip-path:polygon(12px 0,calc(100% - 12px) 0,calc(100% - 12px) 6px,calc(100% - 6px) 6px,calc(100% - 6px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 6px) calc(100% - 12px),calc(100% - 6px) calc(100% - 6px),calc(100% - 12px) calc(100% - 6px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 6px),6px calc(100% - 6px),6px calc(100% - 12px),0 calc(100% - 12px),0 12px,6px 12px,6px 6px,12px 6px)}
+.micro{font-family:'Space Mono',monospace;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.wrap{max-width:1312px;margin:0 auto;padding:0 64px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 30px;font-size:17px;font-weight:800;border:none;white-space:nowrap}
+.btn-buy{background:var(--orange);color:var(--ink)}
+.btn-ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.btn-ghost-light{background:transparent;color:#fff;border:2px solid #fff}
+
+/* 1 announcement */
+.topbar{background:var(--ink);color:var(--paper);height:38px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:14px;font-weight:600}
+.topbar .sep{width:5px;height:5px;background:var(--cyan);display:inline-block}
+.topbar b{color:var(--yellow);font-weight:800}
+
+/* 2 header */
+.header{position:sticky;top:0;z-index:50;background:#fff;height:80px;border-bottom:1px solid var(--line)}
+.header .wrap{height:100%;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:36px;max-width:1440px;padding:0 48px}
+.brand img{height:46px;width:auto}
+.nav{display:flex;gap:28px;justify-content:center}
+.nav a{font-size:15px;font-weight:700;min-height:44px;display:inline-flex;align-items:center;border-bottom:3px solid transparent}
+.nav a:hover,.nav a.active{border-bottom-color:var(--cyan)}
+.actions{display:flex;align-items:center;gap:10px}
+.search{display:flex;align-items:center;gap:10px;background:var(--paper);border:1.5px solid #CFC6D4;height:46px;padding:0 14px;width:300px}
+.search input{border:none;background:transparent;outline:none;font-size:15px;width:100%}
+.iconbtn{width:46px;height:46px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;position:relative}
+.cart-count{position:absolute;top:4px;right:2px;background:var(--orange);color:var(--ink);font-size:12px;font-weight:800;min-width:20px;height:20px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+
+/* 3 hero */
+.hero{display:grid;grid-template-columns:560px 1fr;min-height:720px;background:var(--purple);isolation:isolate}
+.hero-copy{background:var(--purple);color:#fff;padding:56px 40px 56px 64px;display:flex;flex-direction:column;justify-content:center;position:relative;z-index:5}
+.hero-copy::after{content:"";position:absolute;top:0;right:-70px;width:72px;height:100%;background:var(--purple);clip-path:polygon(0 0,0 100%,100% 100%);z-index:3}
+.hero-tags{display:flex;gap:8px;margin-bottom:22px}
+.tag{display:inline-flex;align-items:center;height:26px;padding:0 9px;background:var(--yellow);color:var(--ink)}
+.tag.cyan{background:var(--cyan)}
+.hero h1{font-size:80px;font-variation-settings:'wdth' 110;color:#fff}
+.hero h1 span{display:block;font-size:30px;max-width:440px;color:var(--cyan);font-variation-settings:'wdth' 125;margin-bottom:6px;letter-spacing:.02em}
+.hero-sub{margin-top:18px;font-size:18px;color:#E6DDEA;max-width:420px}
+.price-block{margin-top:26px;display:flex;align-items:flex-end;gap:22px}
+.price-main{font-size:44px;font-weight:800;line-height:1}
+.price-pix{border-left:2px solid rgba(255,255,255,.25);padding-left:22px}
+.price-pix .v{font-size:26px;font-weight:800;color:#5BE3A5;line-height:1.1}
+.price-pix .l{font-size:14px;font-weight:700;color:#BFF3DA}
+.installments{margin-top:8px;font-size:16px;color:#E6DDEA}
+.hero-sizes{margin-top:24px}
+.hero-sizes .lbl{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;font-size:14px;font-weight:700;color:#E6DDEA}
+.hero-sizes .lbl a{color:#fff;text-decoration:underline;font-weight:600}
+.sizes{display:flex;gap:8px;flex-wrap:wrap}
+.size{min-width:52px;height:46px;padding:0 10px;background:transparent;border:1.5px solid rgba(255,255,255,.55);color:#fff;font-weight:800;font-size:15px}
+.size:hover,.size[aria-pressed="true"]{background:var(--cyan);border-color:var(--cyan);color:var(--ink)}
+.hero-cta{margin-top:22px;display:flex;gap:14px;align-items:center}
+.hero-cta .btn{min-width:260px}
+.hero-ship{margin-top:18px;display:flex;gap:18px;font-size:14px;font-weight:600;color:#E6DDEA}
+.hero-ship span{display:inline-flex;align-items:center;gap:7px}
+.hero-visual{position:relative;background:var(--yellow);overflow:hidden;z-index:1}
+.hero-giant{position:absolute;left:0;right:0;top:150px;text-align:center;font-size:236px;font-variation-settings:'wdth' 86;color:var(--ink);white-space:nowrap;z-index:1;line-height:.8}
+.hero-giant.small{font-size:176px}
+.hero-cutout{position:absolute;left:50%;transform:translateX(-50%);top:0;height:800px;z-index:2}
+.hero-chip{position:absolute;right:28px;bottom:150px;z-index:4;background:var(--paper);color:var(--ink);padding:10px 14px;display:flex;flex-direction:column;gap:2px;border-left:6px solid var(--cyan)}
+.hero-chip b{font-size:15px}
+.hero-chip span{font-size:13px;color:var(--muted);font-weight:600}
+
+/* 4 roster */
+.roster{background:var(--ink);padding:22px 0 0}
+.roster-head{max-width:1440px;margin:0 auto;padding:0 48px 14px;display:flex;justify-content:space-between;align-items:baseline;color:#fff}
+.roster-head h2{font-size:26px}
+.roster-head p{font-size:15px;color:#CFC3D4;font-weight:600}
+.roster-bar{display:flex;height:190px;max-width:1440px;margin:0 auto;overflow:hidden}
+.fighter{flex:1;position:relative;border:none;overflow:hidden;background:var(--c);clip-path:polygon(22px 0,100% 0,calc(100% - 22px) 100%,0 100%);margin-left:-11px;margin-right:-11px;transition:flex .25s ease}
+.fighter:first-child{clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%);margin-left:0}
+.fighter:last-child{clip-path:polygon(22px 0,100% 0,100% 100%,0 100%);margin-right:0}
+.fighter img{position:absolute;left:50%;top:0;transform:translateX(-50%);height:250px;width:auto;max-width:none}
+.fighter .nm{position:absolute;left:0;right:0;bottom:0;height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(20,10,23,.0);color:var(--fg);font-family:'Anybody',sans-serif;font-weight:900;font-size:20px;text-transform:uppercase;line-height:1}
+.fighter .nm small{font-family:'Hanken Grotesk';font-weight:700;font-size:12px;text-transform:none;opacity:.9}
+.fighter .nm{background:linear-gradient(to top,var(--c) 60%,transparent)}
+.fighter[aria-selected="true"]{outline:5px solid var(--cyan);outline-offset:-5px;flex:1.25}
+
+/* sections generic */
+.sec{padding:84px 0}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:32px}
+.sec-head h2{font-size:64px}
+.sec-head .link{font-weight:800;font-size:16px;border-bottom:3px solid var(--cyan);padding-bottom:2px}
+.kicker{display:inline-block;background:var(--ink);color:var(--yellow);padding:4px 8px;margin-bottom:12px}
+
+/* 5 launches */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.card{background:#fff;border:1px solid var(--line);display:flex;flex-direction:column}
+.card-img{position:relative;aspect-ratio:4/5;overflow:hidden;background:#eee}
+.card-img img{width:100%;height:100%;object-fit:cover}
+.badge{position:absolute;top:12px;left:12px;background:var(--yellow);color:var(--ink);padding:4px 8px}
+.badge.dark{background:var(--ink);color:#fff}
+.card-body{padding:16px 16px 18px;display:flex;flex-direction:column;gap:4px;flex:1}
+.card-cat{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.card-name{font-size:20px;font-weight:800;line-height:1.15;min-height:46px}
+.card-price{margin-top:8px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card-price .p{font-size:24px;font-weight:800}
+.card-price .pix{font-size:15px;font-weight:800;color:var(--pix)}
+.card-inst{font-size:14px;color:var(--muted);font-weight:600}
+.card .sizes{margin-top:12px;gap:5px}
+.card .size{min-width:0;flex:1;height:38px;padding:0;border-color:#CFC6D4;color:var(--ink);font-size:13px;background:#fff}
+.card .size:hover{background:var(--cyan);border-color:var(--cyan)}
+.card .btn{margin-top:12px;min-height:46px;font-size:15px;width:100%}
+.card-ship{margin-top:10px;font-size:13px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:6px}
+
+/* 6 craft strip */
+.craft{background:var(--ink);color:#fff;border-top:6px solid var(--cyan)}
+.craft .wrap{display:grid;grid-template-columns:repeat(4,1fr);padding-top:0;padding-bottom:0}
+.craft-item{padding:34px 26px;display:flex;gap:16px;align-items:flex-start;border-left:1px solid rgba(255,255,255,.12)}
+.craft-item:first-child{border-left:none;padding-left:0}
+.craft-item .ic{width:44px;height:44px;flex:none;background:var(--purple);display:flex;align-items:center;justify-content:center;color:var(--cyan)}
+.craft-item b{display:block;font-size:18px;font-weight:800;line-height:1.2}
+.craft-item span{display:block;font-size:14px;color:#CFC3D4;margin-top:4px}
+
+/* 7 combo */
+.combo{background:#fff}
+.combo-grid{display:grid;grid-template-columns:1fr 560px;gap:64px;align-items:center}
+.combo h2{font-size:72px}
+.combo .lead{margin-top:18px;font-size:18px;color:var(--muted);max-width:520px}
+.combo-rule{margin-top:22px;display:inline-flex;align-items:center;gap:10px;background:var(--yellow);padding:8px 14px;font-weight:800;font-size:17px}
+.combo-panel{border:2px solid var(--ink);padding:28px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.step{border:2px solid var(--ink);padding:14px 10px;text-align:center;background:#fff}
+.step b{display:block;font-family:'Anybody';font-weight:900;font-size:30px;line-height:1}
+.step span{display:block;font-size:14px;font-weight:800;margin-top:4px}
+.step.on{background:var(--orange)}
+.step.next{background:var(--paper);border-style:dashed}
+.progress{margin-top:18px;height:14px;background:var(--paper);border:2px solid var(--ink);position:relative}
+.progress i{position:absolute;left:0;top:0;bottom:0;width:50%;background:var(--orange);display:block}
+.progress-lbl{margin-top:10px;font-size:15px;font-weight:700;display:flex;justify-content:space-between}
+.combo-total{margin-top:20px;padding-top:18px;border-top:1px solid var(--line);display:flex;align-items:baseline;gap:12px}
+.combo-total .t{font-size:36px;font-weight:800}
+.combo-total .o{font-size:17px;color:var(--muted);text-decoration:line-through;font-weight:600}
+.combo-pix{font-size:15px;font-weight:800;color:var(--pix);margin-top:2px}
+.ship-meter{margin-top:16px;background:var(--paper);padding:12px 14px;font-size:14px;font-weight:700;display:flex;flex-direction:column;gap:8px}
+.ship-meter .bar{height:8px;background:#E3DDE6;position:relative}
+.ship-meter .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--cyan);display:block}
+.ship-meter .rows{display:flex;flex-direction:column;gap:2px}
+.combo-panel .btn{width:100%;margin-top:18px}
+
+/* 8 universes */
+.universos{background:var(--paper)}
+.uni-grid{display:flex;height:520px;overflow:hidden}
+.uni{flex:1;position:relative;overflow:hidden;background:var(--c);clip-path:polygon(48px 0,100% 0,calc(100% - 48px) 100%,0 100%);margin:0 -24px;color:var(--fg)}
+.uni:first-child{clip-path:polygon(0 0,100% 0,calc(100% - 48px) 100%,0 100%);margin-left:0}
+.uni:last-child{clip-path:polygon(48px 0,100% 0,100% 100%,0 100%);margin-right:0}
+.uni img{position:absolute;left:50%;top:-10px;transform:translateX(-50%);height:560px;width:auto;max-width:none}
+.uni .cap{position:absolute;left:0;right:0;bottom:0;padding:70px 56px 26px;background:linear-gradient(to top,var(--c) 55%,transparent)}
+.uni .cap h3{font-size:34px}
+.uni .cap p{font-size:15px;font-weight:700;margin-top:6px}
+.uni-photo img{top:0;height:100%;width:100%;object-fit:cover;object-position:center 30%}
+.uni .cap h3::after{content:' →';font-family:'Hanken Grotesk';font-weight:800}
+
+/* 9 kit + destaque */
+.kit{background:var(--purple);color:#fff}
+.kit .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center}
+.kit-img{position:relative;border:4px solid var(--orange)}
+.kit-img img{width:100%;aspect-ratio:4/3.4;object-fit:cover;object-position:center}
+.kit h2{font-size:76px}
+.kit p{margin-top:18px;font-size:18px;color:#E6DDEA}
+.kit .price-block .price-main{color:#fff}
+.kit .btn{margin-top:26px}
+
+/* 10 story */
+.story{background:var(--cyan);color:var(--ink);position:relative;overflow:hidden}
+.story .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:60px;align-items:center;position:relative;z-index:2}
+.story h2{font-size:84px}
+.story p{font-size:19px;font-weight:600;max-width:520px}
+.story a{display:inline-block;margin-top:18px;font-weight:800;border-bottom:3px solid var(--ink)}
+.wave{display:block;width:100%;height:70px;background:var(--orange)}
+
+/* 11 trust */
+.trust{background:#fff;border-bottom:1px solid var(--line)}
+.trust .wrap{display:grid;grid-template-columns:repeat(4,1fr);padding-top:26px;padding-bottom:26px}
+.trust-item{display:flex;align-items:center;gap:14px;font-weight:800;font-size:16px;padding:0 18px;border-left:1px solid var(--line)}
+.trust-item:first-child{border-left:none;padding-left:0}
+.trust-item .ic{width:42px;height:42px;background:var(--paper);display:flex;align-items:center;justify-content:center;color:var(--ink);flex:none}
+.trust-item small{display:block;font-weight:600;color:var(--muted);font-size:13px}
+
+/* 12 footer */
+.footer{background:var(--purple);color:#E6DDEA;padding:60px 0 28px}
+.foot-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr;gap:40px}
+.foot-grid img{height:52px;width:auto;margin-bottom:16px}
+.footer h4{color:#fff;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px}
+.footer ul{list-style:none;display:flex;flex-direction:column;gap:9px}
+.footer li a{font-size:15px;font-weight:600}
+.footer li a:hover{color:#fff;text-decoration:underline}
+.foot-brand p{font-size:15px;max-width:300px}
+.social{display:flex;gap:10px;margin-top:16px}
+.social a{border:1.5px solid rgba(255,255,255,.4);padding:8px 12px;font-weight:800;font-size:14px;color:#fff}
+.pay{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pay span{background:#fff;color:var(--ink);font-size:12px;font-weight:800;padding:5px 8px;min-width:46px;text-align:center}
+.pay span.pix{background:#32BCAD;color:#062b27}
+.news{margin-top:18px;display:flex;gap:0}
+.news input{flex:1;height:44px;border:none;padding:0 12px;font-size:14px;background:#fff;min-width:0}
+.news button{height:44px;background:var(--orange);border:none;font-weight:800;padding:0 14px;color:var(--ink)}
+.foot-bottom{margin-top:40px;padding-top:20px;border-top:1px solid rgba(255,255,255,.15);display:flex;justify-content:space-between;font-size:14px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span>Frete grátis <b>Sul/Sudeste</b> acima de R$ 250</span><i class="sep"></i>
+  <span>Demais regiões acima de R$ 350</span><i class="sep"></i>
+  <span><b>5% OFF no Pix</b></span><i class="sep"></i>
+  <span>3x sem juros · 1ª troca grátis</span>
+</div>
+
+<header class="header">
+  <div class="wrap">
+    <a href="#" class="brand" aria-label="NBG Store — início"><img src="../../../tema/camada/static/images/nbg/logo.png" alt="Noobs Games Store"></a>
+    <nav class="nav" aria-label="Navegação principal">
+      <a href="#lancamentos" class="active">Lançamentos</a>
+      <a href="#lancamentos">Oversized</a>
+      <a href="#universos">Samurai</a>
+      <a href="#universos">Universos</a>
+      <a href="#combo">Combos</a>
+    </nav>
+    <div class="actions">
+      <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><input type="search" placeholder="Busque personagem ou série" aria-label="Buscar"></label>
+      <button class="iconbtn" aria-label="Minha conta"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg></button>
+      <button class="iconbtn" aria-label="Carrinho"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg><span class="cart-count tabular">2</span></button>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="hero" id="hero" aria-label="Destaque">
+  <div class="hero-copy">
+    <div class="hero-tags"><span class="tag micro">Drop 01</span><span class="tag cyan micro">Estampa A2</span></div>
+    <h1 class="display"><span id="heroSeries">Mortal Kombat · Oversized</span><b id="heroName" style="font-weight:900">Scorpion</b></h1>
+    <p class="hero-sub">Camiseta oversized em algodão encorpado com estampa gigante A2 nas costas.</p>
+    <div class="price-block">
+      <div class="price-main tabular" id="heroPrice">R$ 125,00</div>
+      <div class="price-pix"><div class="v tabular" id="heroPix">R$ 118,75 no Pix</div><div class="l">5% OFF no Pix</div></div>
+    </div>
+    <div class="installments tabular" id="heroInst">ou 3x de R$ 41,67 sem juros no cartão</div>
+    <div class="hero-sizes">
+      <div class="lbl"><span>Tamanho</span><a href="#">Ver tabela de medidas</a></div>
+      <div class="sizes" role="group" aria-label="Tamanhos">
+        <button class="size">P</button><button class="size">M</button><button class="size">G</button><button class="size">GG</button><button class="size">G1</button><button class="size">G2</button><button class="size">G3</button>
+      </div>
+    </div>
+    <div class="hero-cta"><button class="btn btn-buy pixel-step">Escolher tamanho →</button></div>
+    <div class="hero-ship"><span>✓ 1ª troca grátis</span><span>✓ Envio rastreado</span><span>✓ Frete grátis Sul/Sudeste acima de R$ 250</span></div>
+  </div>
+  <div class="hero-visual" id="heroVisual">
+    <div class="hero-giant display" id="heroGiant">SCORPION</div>
+    <img class="hero-cutout" id="heroImg" src="../../../tema/camada/static/images/nbg/recorte-scorpion.webp" alt="Camiseta oversized Scorpion, vista de costas">
+    <div class="hero-chip"><b>Estampa gigante A2</b><span>Arte nas costas · confecção própria</span></div>
+  </div>
+</section>
+
+<section class="roster" aria-label="Escolha seu lutador">
+  <div class="roster-head"><h2 class="display">Escolha seu lutador</h2><p>Clique no personagem para ver a peça em destaque</p></div>
+  <div class="roster-bar" role="tablist" id="rosterBar"></div>
+</section>
+
+<section class="sec" id="lancamentos">
+  <div class="wrap">
+    <div class="sec-head"><div><span class="kicker micro">New · Lançamentos</span><h2 class="display">Lançamentos</h2></div><a class="link" href="#">Ver todos os lançamentos →</a></div>
+    <div class="grid4" id="launchGrid"></div>
+  </div>
+</section>
+
+<section class="craft" aria-label="Diferenciais">
+  <div class="wrap">
+    <div class="craft-item"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c3 4 6 6 6 10a6 6 0 0 1-12 0c0-4 3-6 6-10z"/></svg></div><div><b>Algodão 100% encorpado</b><span>Alta gramatura, toque firme e feito para durar.</span></div></div>
+    <div class="craft-item"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div><div><b>Estampa gigante A2</b><span>Arte monumental nas costas, em alta definição.</span></div></div>
+    <div class="craft-item"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z"/></svg></div><div><b>Modelagem Oversized real</b><span>Corte amplo de streetwear, do P ao G3.</span></div></div>
+    <div class="craft-item"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div><div><b>Confecção própria RJ</b><span>Produzida pela NBG, nascida na comunidade em 2015.</span></div></div>
+  </div>
+</section>
+
+<section class="sec combo" id="combo">
+  <div class="wrap combo-grid">
+    <div>
+      <span class="kicker micro">Combo</span>
+      <h2 class="display">Monte seu<br>combo</h2>
+      <p class="lead">Misture personagens e tamanhos à vontade. O desconto entra sozinho no carrinho.</p>
+      <div class="combo-rule">10% OFF a partir de 2 peças</div>
+    </div>
+    <div class="combo-panel">
+      <div class="steps">
+        <div class="step on"><b>1</b><span>peça adicionada</span></div>
+        <div class="step next"><b>2</b><span>peças · 10% OFF</span></div>
+        <div class="step next"><b>3+</b><span>peças · 10% OFF</span></div>
+      </div>
+      <div class="progress"><i></i></div>
+      <div class="progress-lbl"><span>Você tem 1 peça no combo</span><span>Falta 1 para 10% OFF</span></div>
+      <div class="combo-total"><span style="font-weight:700">2 oversized com 10% OFF:</span><span class="t tabular">R$ 225,00</span><span class="o tabular">R$ 250,00</span></div>
+      <div class="combo-pix tabular">ou R$ 213,75 no Pix</div>
+      <div class="ship-meter">
+        <div class="rows"><span>Frete grátis Sul/Sudeste a partir de R$ 250</span><span>Demais regiões a partir de R$ 350</span></div>
+        <div class="bar"><i style="width:50%"></i></div>
+      </div>
+      <button class="btn btn-buy pixel-step">Montar combo</button>
+    </div>
+  </div>
+</section>
+
+<section class="sec universos" id="universos">
+  <div class="wrap">
+    <div class="sec-head"><div><span class="kicker micro">Universos</span><h2 class="display">Escolha seu universo</h2></div><a class="link" href="#">Ver todos →</a></div>
+  </div>
+  <div class="uni-grid">
+    <a class="uni uni-photo" href="#" style="--c:#2A0F2C;--fg:#fff"><img src="../../../tema/camada/static/images/nbg/foto-yusuke.webp" alt="Yusuke Urameshi — Yu Yu Hakusho, animes clássicos"><div class="cap"><h3 class="display">Animes clássicos</h3><p>Yu Yu Hakusho · Berserk · Shurato · Gárgulas</p></div></a>
+    <a class="uni" href="#" style="--c:#08775A;--fg:#fff"><img src="../../../tema/camada/static/images/nbg/recorte-tanjiro.webp" alt="Animes atuais"><div class="cap"><h3 class="display">Animes atuais</h3><p>Demon Slayer · Jujutsu Kaisen · Chainsaw Man</p></div></a>
+    <a class="uni" href="#" style="--c:#FFD21F;--fg:#140A17"><img src="../../../tema/camada/static/images/nbg/recorte-wolverine.webp" alt="Cultura pop e heróis"><div class="cap"><h3 class="display">Cultura pop<br>e heróis</h3><p>X-Men · Avengers · Tartarugas Ninja</p></div></a>
+    <a class="uni" href="#" style="--c:#7A35D8;--fg:#fff"><img src="../../../tema/camada/static/images/nbg/recorte-iori.webp" alt="Jogos de luta"><div class="cap"><h3 class="display">Jogos de luta<br>e games</h3><p>Mortal Kombat · KOF · Street Fighter</p></div></a>
+  </div>
+</section>
+
+<section class="sec kit" id="kit">
+  <div class="wrap">
+    <div class="kit-img"><img src="../../../tema/camada/static/images/nbg/foto-kit.webp" alt="Kit Ultimate Geek: 3 camisetas oversized e 2 shorts 2 em 1"></div>
+    <div>
+      <span class="kicker micro" style="background:var(--yellow);color:var(--ink)">Kit</span>
+      <h2 class="display">Kit Ultimate<br>Geek</h2>
+      <p>3 camisetas oversized e 2 shorts 2 em 1. Você escolhe as estampas e os tamanhos.</p>
+      <div class="price-block"><div class="price-main tabular">R$ 530,00</div><div class="price-pix"><div class="v tabular">R$ 503,50 no Pix</div><div class="l">5% OFF no Pix</div></div></div>
+      <div class="installments tabular">ou 3x de R$ 176,67 sem juros</div>
+      <button class="btn btn-buy pixel-step">Escolher as peças do kit</button>
+    </div>
+  </div>
+</section>
+
+<section class="story">
+  <div class="wrap">
+    <h2 class="display">Nascidos na comunidade em 2015</h2>
+    <div><p>Começamos em lives de League of Legends e juntamos centenas de pessoas no Rio para assistir à final do CBLOL. Desde 2024, essa turma veste a nossa própria confecção.</p><a href="#">Conheça a nossa história →</a></div>
+  </div>
+</section>
+<svg class="wave" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h1440v30c-240 40-480 40-720 10S240 0 0 40z" fill="#00B1CE"/></svg>
+
+<section class="trust" aria-label="Garantias">
+  <div class="wrap">
+    <div class="trust-item"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg></div><div>1ª troca grátis<small>Troque o tamanho sem custo</small></div></div>
+    <div class="trust-item"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12"/><path d="M3 10h18"/></svg></div><div>3x sem juros<small>No cartão de crédito</small></div></div>
+    <div class="trust-item"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></div><div>5% OFF no Pix<small>Aprovação na hora</small></div></div>
+    <div class="trust-item"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg></div><div>Rastreio no WhatsApp<small>Acompanhe seu pedido</small></div></div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <img src="../../../tema/camada/static/images/nbg/logo.png" alt="Noobs Games Store">
+        <p>Streetwear oversized com estampa A2 de animes, games e cultura pop. Confecção própria no Rio de Janeiro.</p>
+        <div class="social"><a href="https://instagram.com/nbghouse">Instagram @nbghouse</a><a href="#">WhatsApp</a></div>
+      </div>
+      <div><h4>Comprar</h4><ul><li><a href="#">Lançamentos</a></li><li><a href="#">Oversized</a></li><li><a href="#">Samurai</a></li><li><a href="#">Moletons</a></li><li><a href="#">Mousepads</a></li><li><a href="#">Combos</a></li></ul></div>
+      <div><h4>Ajuda</h4><ul><li><a href="#">Trocas e devoluções</a></li><li><a href="#">Envio e frete</a></li><li><a href="#">Rastrear pedido</a></li><li><a href="#">Tabela de medidas</a></li><li><a href="#">Fale no WhatsApp</a></li></ul></div>
+      <div>
+        <h4>NBG</h4><ul><li><a href="#">Nossa história</a></li><li><a href="#">Nova Iguaçu · RJ</a></li></ul>
+        <h4 style="margin-top:22px">Pagamento</h4>
+        <div class="pay"><span class="pix">Pix</span><span>Visa</span><span>Master</span><span>Elo</span><span>Hiper</span><span>Amex</span><span>Boleto</span></div>
+      </div>
+    </div>
+    <div class="foot-bottom"><span>NBGStore · CNPJ 48.369.900/0001-37 · nbgstore.com.br</span><span>Sua loja noob &lt;3</span></div>
+  </div>
+</footer>
+
+<script>
+const ROSTER=[
+ {name:'Scorpion',series:'Mortal Kombat',price:125,color:'#F5B800',fg:'#140A17',img:'../../../tema/camada/static/images/nbg/recorte-scorpion.webp'},
+ {name:'Terry',series:'The King of Fighters',price:125,color:'#E0281E',fg:'#fff',img:'../../../tema/camada/static/images/nbg/recorte-terry.webp'},
+ {name:'Tanjiro',series:'Demon Slayer',price:125,color:'#08775A',fg:'#fff',img:'../../../tema/camada/static/images/nbg/recorte-tanjiro.webp'},
+ {name:'Akaza',series:'Demon Slayer',price:125,color:'#F0528F',fg:'#140A17',img:'../../../tema/camada/static/images/nbg/recorte-akaza.webp'},
+ {name:'Wolverine',series:'X-Men',price:125,color:'#FFD21F',fg:'#140A17',img:'../../../tema/camada/static/images/nbg/recorte-wolverine.webp'},
+ {name:'Sub-Zero',series:'Mortal Kombat',price:125,color:'#1766C2',fg:'#fff',img:'../../../tema/camada/static/images/nbg/recorte-subzero.webp'},
+ {name:'Iori',series:'The King of Fighters',price:125,color:'#7A35D8',fg:'#fff',img:'../../../tema/camada/static/images/nbg/recorte-iori.webp'}
+];
+const brl=v=>'R$ '+v.toFixed(2).replace('.',',');
+const bar=document.getElementById('rosterBar');
+ROSTER.forEach((f,i)=>{
+  const b=document.createElement('button');
+  b.className='fighter';b.setAttribute('role','tab');b.setAttribute('aria-selected',i===0?'true':'false');
+  b.style.setProperty('--c',f.color);b.style.setProperty('--fg',f.fg);
+  b.innerHTML='<img src="'+f.img+'" alt="'+f.name+'"><span class="nm">'+f.name+'<small>'+f.series+'</small></span>';
+  b.addEventListener('click',()=>select(i));
+  bar.appendChild(b);
+});
+function select(i){
+  const f=ROSTER[i];
+  [...bar.children].forEach((c,j)=>c.setAttribute('aria-selected',j===i?'true':'false'));
+  const v=document.getElementById('heroVisual');v.style.background=f.color;
+  const g=document.getElementById('heroGiant');g.textContent=f.name.toUpperCase();g.style.color=f.fg;g.classList.toggle('small',f.name.length>7);
+  const im=document.getElementById('heroImg');im.src=f.img;im.alt='Camiseta oversized '+f.name+', vista de costas';
+  document.getElementById('heroName').textContent=f.name;
+  document.getElementById('heroSeries').textContent=f.series+' · Oversized';
+  document.getElementById('heroPrice').textContent=brl(f.price);
+  document.getElementById('heroPix').textContent=brl(f.price*0.95)+' no Pix';
+  document.getElementById('heroInst').textContent='ou 3x de '+brl(f.price/3)+' sem juros no cartão';
+}
+const PRODUCTS=[
+ {name:'Shurato',cat:'Oversized',img:'../../../tema/camada/static/images/nbg/foto-shurato.webp',price:125,badge:'Lançamento'},
+ {name:'Gárgulas',cat:'Oversized',img:'../../../tema/camada/static/images/nbg/foto-gargulas.webp',price:125,badge:''},
+ {name:'Wolverine X Homem-Aranha',cat:'Oversized · coleção Avengers',img:'../../../tema/camada/static/images/nbg/foto-wxa.webp',price:125,badge:''},
+ {name:'Ciclope',cat:'Oversized · coleção Avengers',img:'../../../tema/camada/static/images/nbg/foto-ciclope.webp',price:125,badge:'Coleção Avengers'}
+];
+const SIZES=['P','M','G','GG','G1','G2','G3'];
+document.getElementById('launchGrid').innerHTML=PRODUCTS.map(p=>'<article class="card"><div class="card-img"><img src="'+p.img+'" alt="Camiseta Oversized '+p.name+'">'+(p.badge?'<span class="badge micro'+(p.badge==='Coleção Avengers'?' dark':'')+'">'+p.badge+'</span>':'')+'</div><div class="card-body"><span class="card-cat">'+p.cat+'</span><h3 class="card-name">'+p.name+'</h3><div class="card-price"><span class="p tabular">'+brl(p.price)+'</span><span class="pix tabular">'+brl(p.price*0.95)+' no Pix</span></div><div class="card-inst tabular">3x de '+brl(p.price/3)+' sem juros</div><div class="sizes" role="group" aria-label="Tamanhos '+p.name+'">'+SIZES.map(s=>'<button class="size">'+s+'</button>').join('')+'</div><button class="btn btn-buy pixel-step">Escolher tamanho</button><div class="card-ship">Frete grátis Sul/Sudeste acima de R$ 250</div></div></article>').join('');
+document.querySelectorAll('.sizes').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('.size');if(!b)return;[...g.children].forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');}));
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+{# Preço no formato do v5: "R$ 125,00". Parâmetro: valor (centavos) #}{{ valor | money | split('R$') | join('R$ ') | trim }}

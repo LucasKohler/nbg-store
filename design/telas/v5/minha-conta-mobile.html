@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NBG v5 — Minha Conta Mobile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800..900&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#140A17;--purple:#2A0F2C;--paper:#F7F4EE;--white:#fff;--orange:#FF6600;--cyan:#00B1CE;--yellow:#F5B800;--pix:#0E7A4F;--line:#E3DDE6;--muted:#5E5266}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border-radius:0}
+html{background:var(--paper);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body{width:390px;margin:0 auto;background:var(--paper);overflow-x:hidden}
+img{display:block;max-width:100%}
+button,input,select,textarea,a{font-family:inherit;color:inherit}
+a{text-decoration:none}
+button{cursor:pointer}
+.tabular{font-variant-numeric:tabular-nums}
+.display{font-family:'Anybody',sans-serif;font-weight:900;text-transform:uppercase;line-height:.88;letter-spacing:-.01em}
+.pixel-step{clip-path:polygon(10px 0,calc(100% - 10px) 0,calc(100% - 10px) 5px,calc(100% - 5px) 5px,calc(100% - 5px) 10px,100% 10px,100% calc(100% - 10px),calc(100% - 5px) calc(100% - 10px),calc(100% - 5px) calc(100% - 5px),calc(100% - 10px) calc(100% - 5px),calc(100% - 10px) 100%,10px 100%,10px calc(100% - 5px),5px calc(100% - 5px),5px calc(100% - 10px),0 calc(100% - 10px),0 10px,5px 10px,5px 5px,10px 5px)}
+.micro{font-family:'Space Mono',monospace;font-weight:700;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 18px;font-size:15px;font-weight:800;border:none;white-space:nowrap}
+.btn-buy{background:var(--orange);color:var(--ink)}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 7px;background:var(--yellow);color:var(--ink)}
+.tag.cyan{background:var(--cyan)}
+.tag.ink{background:var(--ink);color:var(--yellow)}
+.tag.pix{background:#D9F6EA;color:var(--pix)}
+
+.topbar{background:var(--ink);color:var(--paper);padding:7px 14px;text-align:center;font-size:12px;font-weight:700;line-height:1.35}
+.topbar b{color:var(--yellow);font-weight:800}
+.topbar .l2{color:#D8CFDD;font-weight:600}
+
+.header{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line)}
+.hrow{height:58px;display:grid;grid-template-columns:44px 1fr auto;align-items:center;padding:0 8px}
+.iconbtn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;position:relative}
+.brand{justify-self:center}
+.brand img{height:36px;width:auto}
+.hacts{display:flex}
+.cart-count{position:absolute;top:3px;right:1px;background:var(--orange);color:var(--ink);font-size:11px;font-weight:800;min-width:18px;height:18px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.search{margin:0 14px 10px;display:flex;align-items:center;gap:8px;background:var(--paper);border:1.5px solid #CFC6D4;height:42px;padding:0 12px}
+.search input{border:none;background:transparent;outline:none;font-size:14px;width:100%}
+
+.crumb{background:#fff;border-bottom:1px solid var(--line);padding:9px 16px;font-size:12.5px;color:var(--muted);font-weight:600}
+.crumb b{color:var(--ink)}
+.page-banner{background:var(--purple);color:#fff;padding:24px 16px}
+.page-banner h1{font-size:38px;margin-top:8px}
+.page-banner p{color:#DDD3E3;font-size:14px;margin-top:8px}
+
+.pcard{background:#fff;border:1.5px solid var(--line);display:flex;flex-direction:column}
+.pcard-media{position:relative;aspect-ratio:4/5;overflow:hidden;background:#EAE4DC;display:flex;align-items:center;justify-content:center}
+.pcard-media.cutout img{height:92%;width:auto;object-fit:contain}
+.pcard-media.photo img{width:100%;height:100%;object-fit:cover;object-position:center top}
+.pcard-tags{position:absolute;top:6px;left:6px;display:flex;gap:4px;z-index:2}
+.pcard-body{padding:10px;display:flex;flex-direction:column;gap:5px;flex:1}
+.pcard-series{color:var(--muted);font-size:11px;font-weight:800;text-transform:uppercase}
+.pcard-name{font-size:14px;font-weight:800;line-height:1.2}
+.pcard-price strong{font-size:17px;font-weight:800}
+.pcard-pix{font-size:12px;font-weight:800;color:var(--pix)}
+.pcard-sizes{display:flex;gap:3px;flex-wrap:wrap;margin-top:2px}
+.sz{min-width:24px;height:24px;padding:0 4px;border:1px solid #CFC6D4;background:#fff;font-size:10.5px;font-weight:800}
+.sz.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pcard-cta{margin-top:auto;padding-top:6px}
+.pcard-cta .btn{width:100%;min-height:38px;font-size:12.5px;padding:6px 8px}
+
+.footer{background:var(--purple);color:#E6DDEA;padding:34px 16px 22px}
+.footer img.logo{height:44px;width:auto;margin-bottom:10px}
+.foot-brand p{font-size:13.5px}
+.social{display:flex;gap:8px;margin-top:12px}
+.social a{border:1.5px solid rgba(255,255,255,.4);padding:7px 10px;font-weight:800;font-size:13px;color:#fff}
+.foot-cols{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:24px}
+.footer h4{color:#fff;font-size:13.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin-bottom:9px}
+.footer ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+.footer li a{font-size:14px;font-weight:600}
+.pay{display:flex;flex-wrap:wrap;gap:5px}
+.pay span{background:#fff;color:var(--ink);font-size:11.5px;font-weight:800;padding:4px 7px;min-width:44px;text-align:center}
+.pay span.pix{background:#32BCAD;color:#062b27}
+.foot-bottom{margin-top:24px;padding-top:14px;border-top:1px solid rgba(255,255,255,.15);font-size:12.5px;display:flex;flex-direction:column;gap:4px}
+
+  .mwrap{padding:16px 14px 30px;display:flex;flex-direction:column;gap:16px}
+  .panel{background:#fff;border:2px solid var(--ink);padding:16px}
+  .atabs{display:flex;border-bottom:2px solid var(--ink);margin-bottom:14px}
+  .atab{flex:1;padding:10px;background:var(--paper);border:none;font-size:14px;font-weight:800}
+  .atab.on{background:var(--purple);color:#fff}
+  .fld{margin-bottom:11px}
+  .fld label{display:block;font-size:13px;font-weight:800;margin-bottom:4px}
+  .fld input{width:100%;height:42px;border:1.5px solid var(--ink);padding:0 10px;font-size:14px;background:var(--paper)}
+  .tsteps{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:10px}
+  .tstep{background:#fff;border:1.5px solid var(--line);padding:8px;text-align:center;font-size:12px;font-weight:800}
+  .tstep.done{background:var(--pix);color:#fff;border-color:var(--pix)}
+  .tstep.now{background:var(--yellow);color:var(--ink);border-color:var(--ink)}
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+  <div>Frete grátis <b>Sul/Sudeste</b> acima de R$ 250 · <b>5% OFF no Pix</b></div>
+  <div class="l2">Demais regiões acima de R$ 350 · 3x sem juros · 1ª troca grátis</div>
+</div>
+<header class="header">
+  <div class="hrow">
+    <button class="iconbtn" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a href="#" class="brand" aria-label="NBG Store — início"><img src="../../../tema/camada/static/images/nbg/logo.png" alt="Noobs Games Store"></a>
+    <div class="hacts">
+      <button class="iconbtn" aria-label="Minha conta"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg></button>
+      <button class="iconbtn" aria-label="Carrinho"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg><span id="cartBadge" class="cart-count tabular">2</span></button>
+    </div>
+  </div>
+  <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><input id="globalSearch" type="search" value="" placeholder="Busque personagem ou série" aria-label="Buscar"></label>
+</header>
+  <div class="crumb"><a href="#">Início</a> / <b>Minha conta</b></div>
+  <section class="page-banner">
+    <span class="tag cyan micro">ÁREA DO CLIENTE</span>
+    <h1 class="display">MINHA CONTA</h1>
+    <p>Acesse seus pedidos ou acompanhe o rastreio da entrega.</p>
+  </section>
+  <main class="mwrap">
+    <div class="panel">
+      <div class="atabs">
+        <button class="atab on" onclick="swAcc('login',this)">Entrar</button>
+        <button class="atab" onclick="swAcc('reg',this)">Criar conta</button>
+      </div>
+      <form id="fLogin" onsubmit="event.preventDefault()">
+        <div class="fld"><label>E-mail</label><input type="email" placeholder="voce@email.com"></div>
+        <div class="fld"><label>Senha</label><input type="password" placeholder="••••••••"></div>
+        <button class="btn btn-buy pixel-step" style="width:100%;margin-top:6px">Entrar na conta</button>
+      </form>
+      <form id="fReg" style="display:none" onsubmit="event.preventDefault()">
+        <div class="fld"><label>Nome completo</label><input type="text" placeholder="Seu nome"></div>
+        <div class="fld"><label>E-mail</label><input type="email" placeholder="voce@email.com"></div>
+        <div class="fld"><label>WhatsApp</label><input type="tel" placeholder="(21) 99999-9999"></div>
+        <button class="btn btn-buy pixel-step" style="width:100%;margin-top:6px">Criar conta</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <span class="tag micro">RASTREIO RÁPIDO</span>
+      <h2 class="display" style="font-size:24px;margin-top:8px">PEDIDO #NBG-1042</h2>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px">Em transporte · Loggi · Previsão 23/12</div>
+      <div class="tsteps">
+        <div class="tstep done">1. Pago ✓</div>
+        <div class="tstep done">2. Produção ✓</div>
+        <div class="tstep now">3. Em rota</div>
+        <div class="tstep">4. Entregue</div>
+      </div>
+    </div>
+  </main>
+  <footer class="footer">
+  <div class="foot-brand">
+    <img class="logo" src="../../../tema/camada/static/images/nbg/logo.png" alt="Noobs Games Store">
+    <p>Streetwear oversized com estampa A2 de animes, games e cultura pop. Confecção própria no Rio de Janeiro.</p>
+    <div class="social"><a href="https://instagram.com/nbghouse">Instagram @nbghouse</a><a href="#">WhatsApp</a></div>
+  </div>
+  <div class="foot-cols">
+    <div><h4>Comprar</h4><ul><li><a href="#">Lançamentos</a></li><li><a href="#">Oversized</a></li><li><a href="#">Samurai</a></li><li><a href="#">Moletons</a></li><li><a href="#">Mousepads</a></li><li><a href="#">Combos</a></li></ul></div>
+    <div><h4>Ajuda</h4><ul><li><a href="#">Trocas e devoluções</a></li><li><a href="#">Envio e frete</a></li><li><a href="#">Rastrear pedido</a></li><li><a href="#">Tabela de medidas</a></li><li><a href="#">Fale no WhatsApp</a></li></ul></div>
+    <div><h4>NBG</h4><ul><li><a href="#">Nossa história</a></li><li><a href="#">Nova Iguaçu · RJ</a></li></ul></div>
+    <div><h4>Pagamento</h4><div class="pay"><span class="pix">Pix</span><span>Visa</span><span>Master</span><span>Elo</span><span>Hiper</span><span>Amex</span><span>Boleto</span></div></div>
+  </div>
+  <div class="foot-bottom"><span>NBGStore · CNPJ 48.369.900/0001-37</span><span>nbgstore.com.br · Sua loja noob &lt;3</span></div>
+</footer>
+  
+<script>
+function pickSize(btn){
+  btn.parentElement.querySelectorAll('.sz').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function quickAdd(btn){
+  const badge=document.getElementById('cartBadge');
+  if(badge) badge.textContent=String(Number(badge.textContent||0)+1);
+  const orig=btn.textContent;
+  btn.textContent='Adicionado ✓';
+  btn.style.background='#0E7A4F'; btn.style.color='#fff';
+  setTimeout(()=>{btn.textContent=orig; btn.style.background=''; btn.style.color='';},1200);
+}
+
+  function swAcc(mode, btn){
+    document.querySelectorAll('.atab').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById('fLogin').style.display = mode==='login' ? '' : 'none';
+    document.getElementById('fReg').style.display = mode==='reg' ? '' : 'none';
+  }
+  </script>
+</body>
+</html>

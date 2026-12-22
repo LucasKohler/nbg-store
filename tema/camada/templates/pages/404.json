@@ -1,0 +1,22 @@
+{
+  "sections": {
+    "nao_achou": {
+      "type": "nbg-404",
+      "settings": {}
+    },
+    "relacionados": {
+      "type": "nbg-relacionados",
+      "settings": {
+        "titulo": "Enquanto isso, na arena",
+        "produtos": {
+          "kind": "collection",
+          "id": "primary"
+        }
+      }
+    }
+  },
+  "order": [
+    "nao_achou",
+    "relacionados"
+  ]
+}

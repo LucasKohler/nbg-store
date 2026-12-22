@@ -1,0 +1,16 @@
+{
+  "sections": {
+    "produto": {
+      "type": "nbg-produto",
+      "settings": {}
+    },
+    "relacionados": {
+      "type": "nbg-relacionados",
+      "settings": {}
+    }
+  },
+  "order": [
+    "produto",
+    "relacionados"
+  ]
+}
