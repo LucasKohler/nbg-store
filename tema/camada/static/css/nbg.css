@@ -78,7 +78,7 @@ body:has(.nbg){background:var(--paper);overflow-x:clip}
   .n-hero-visual{position:relative;background:var(--yellow);overflow:hidden;z-index:1}
   .n-hero-giant{position:absolute;left:0;right:0;top:150px;text-align:center;font-size:236px;font-variation-settings:'wdth' 86;color:var(--ink);white-space:nowrap;z-index:1;line-height:.8}
   .n-hero-giant.n-small{font-size:176px}
-  .n-hero-cutout{position:absolute;left:50%;transform:translateX(-50%);top:0;height:800px;z-index:2}
+  .n-hero-cutout{position:absolute;left:50%;transform:translateX(-50%);top:0;height:800px;width:auto;max-width:none;z-index:2}
   .n-hero-chip{position:absolute;right:28px;bottom:150px;z-index:4;background:var(--paper);color:var(--ink);padding:10px 14px;display:flex;flex-direction:column;gap:2px;border-left:6px solid var(--cyan)}
   .n-hero-chip b{font-size:15px}
   .n-hero-chip span{font-size:13px;color:var(--muted);font-weight:600}
