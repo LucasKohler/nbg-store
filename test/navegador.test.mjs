@@ -49,6 +49,16 @@ for (const [nome, tela] of [['desktop', { width: 1440, height: 900 }], ['celular
       await p.goto(B + c)
       assert.ok(await p.locator('h1').first().isVisible(), `${c} sem título`)
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${c} rola de lado`)
+      assert.deepEqual(await p.evaluate(async () => {
+        const esticadas = []
+        for (const i of document.images) {
+          i.loading = 'eager'
+          await i.decode().catch(() => {})
+          if (!i.offsetHeight || !i.naturalWidth || getComputedStyle(i).objectFit !== 'fill') continue
+          if (Math.abs(i.offsetWidth / i.offsetHeight / (i.naturalWidth / i.naturalHeight) - 1) > 0.02) esticadas.push(`${i.src} ${i.offsetWidth}x${i.offsetHeight}`)
+        }
+        return esticadas
+      }), [], `${c} com foto esticada`)
     }
   })
 }
