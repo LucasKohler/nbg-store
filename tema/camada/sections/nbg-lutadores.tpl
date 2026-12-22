@@ -3,7 +3,9 @@
 {% set primeiro = section.blocks | first %}
 {% set f = primeiro.settings %}
 {% set destaque = null %}
-{% for p in produtos %}{% if f.link and (f.link in p.url or p.url in f.link) %}{% set destaque = p %}{% endif %}{% endfor %}
+{# O endereço é comparado inteiro, entre barras: scorpion não pode casar com scorpion-premium #}
+{% set barra = '/' %}
+{% for p in produtos %}{% if f.link and ((barra ~ (f.link | trim('/')) ~ '/') in (p.url ~ '/') or (barra ~ (p.url | trim('/')) ~ '/') in (f.link ~ '/')) %}{% set destaque = p %}{% endif %}{% endfor %}
 <div class="nbg n-home-lutadores" data-nbg-lutadores>
   <section class="n-hero" id="n-lutador-{{ section.id }}" role="tabpanel" aria-label="Peça em destaque">
     <div class="n-hero-tags n-so-cel">{% if s.selo1 %}<span class="n-tag n-micro">{{ s.selo1 }}</span>{% endif %}{% if s.selo2 %}<span class="n-tag n-cyan n-micro">{{ s.selo2 }}</span>{% endif %}</div>
@@ -12,11 +14,11 @@
       <h1 class="n-display"><span class="n-hero-series" data-hero="serie">{{ f.serie }} · Oversized</span><b data-hero="nome" style="--l:{{ f.nome | length > 7 ? f.nome | length : 7 }}">{{ f.nome }}</b></h1>
       <p class="n-hero-sub">{{ s.texto }}</p>
       <div data-hero="precos"{% if not destaque %} hidden{% endif %}>
-        <div class="n-price-block">
+        <div class="n-price-block" data-hero-valor{% if destaque and not destaque.display_price %} hidden{% endif %}>
           <div class="n-price-main n-tabular" data-preco>{% if destaque %}{% include 'snippets/nbg/dinheiro.tpl' with { valor: destaque.price } %}{% endif %}</div>
           <div class="n-price-pix"><div class="n-v n-tabular"><span data-pix>{% if destaque %}{% include 'snippets/nbg/dinheiro.tpl' with { valor: (destaque.price * (100 - (settings.nbg_pix | default(5))) / 100) | round } %}{% endif %}</span> no Pix</div><div class="n-l">{{ settings.nbg_pix | default(5) }}% OFF no Pix</div></div>
         </div>
-        <div class="n-installments n-tabular">ou {{ settings.nbg_parcelas | default(3) }}x de <span data-parcela>{% if destaque %}{% include 'snippets/nbg/dinheiro.tpl' with { valor: (destaque.price / (settings.nbg_parcelas | default(3))) | round } %}{% endif %}</span> sem juros no cartão</div>
+        <div class="n-installments n-tabular" data-hero-valor{% if destaque and not destaque.display_price %} hidden{% endif %}>ou {{ settings.nbg_parcelas | default(3) }}x de <span data-parcela>{% if destaque %}{% include 'snippets/nbg/dinheiro.tpl' with { valor: (destaque.price / (settings.nbg_parcelas | default(3))) | round } %}{% endif %}</span> sem juros no cartão</div>
         <div class="n-hero-sizes">
           <div class="n-lbl"><span>Tamanho</span><a href="{{ s.link_medidas ? s.link_medidas : store.contact_url ~ '#medidas' }}">Ver tabela de medidas</a></div>
           <div class="n-sizes" role="group" aria-label="Tamanhos" data-hero="tamanhos">{% if destaque %}{% include 'snippets/nbg/tamanhos.tpl' with { produto: destaque, classe: 'n-size' } %}{% endif %}</div>
@@ -37,7 +39,7 @@
     <div class="n-roster-bar" role="tablist" aria-label="{{ s.titulo }}">
       {% for block in section.blocks %}
         {% set produto = null %}
-        {% for p in produtos %}{% if block.settings.link and (block.settings.link in p.url or p.url in block.settings.link) %}{% set produto = p %}{% endif %}{% endfor %}
+        {% for p in produtos %}{% if block.settings.link and ((barra ~ (block.settings.link | trim('/')) ~ '/') in (p.url ~ '/') or (barra ~ (p.url | trim('/')) ~ '/') in (block.settings.link ~ '/')) %}{% set produto = p %}{% endif %}{% endfor %}
         {% include 'blocks/' ~ block.type ~ '.tpl' with { block: block, produto: produto, ordem: loop.index0, secao: section.id } %}
       {% endfor %}
     </div>

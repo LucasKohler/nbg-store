@@ -18,3 +18,4 @@ Migração: nenhuma
 - `twig` e `playwright-core` são só de desenvolvimento: um monta a prévia, o outro abre o Chrome para conferir as telas.
 - Preço, estoque e desconto vêm sempre da Nuvemshop. Os números do painel "NBG" só alimentam textos e o simulador da home.
 - `product_list` e `paginate` não têm formato documentado. O instalador mostra as linhas do Ipanema que os usam, para conferir antes de enviar.
+- Revisão R1 (Codex, 9ea781e): 20 achados. Justificados: `LS.data.cart` e o formulário como elemento são o contrato real (`ls.js` da loja inicia e atualiza `LS.data.cart`, e `addToCartEnhanced` aceita `e.get ? e.get() : e`); trocar as seções das páginas do v5 é o pedido, e o instalador agora lista o que saiu; sacola única e página 2 igual são limites da prévia, que atende uma pessoa. Os demais foram corrigidos com teste.

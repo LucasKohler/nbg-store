@@ -33,7 +33,7 @@ const REGIOES = [
   { arquivo: 'templates/layout/header.json', nosso: 'nbg-topo', troca: ['header', 'announcement-bar', 'navigation-bar'] },
   { arquivo: 'templates/layout/footer.json', nosso: 'nbg-rodape', troca: ['footer'] }
 ]
-const PRECISA = ['layouts/layout.tpl', 'config/settings_schema.json', ...REGIOES.map((r) => r.arquivo)]
+const PRECISA = ['sections/main-product.tpl', 'static/js/store.js', 'layouts/layout.tpl', 'config/settings_schema.json', ...REGIOES.map((r) => r.arquivo)]
 
 const listar = (pasta) => readdirSync(pasta, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => statSync(join(pasta, f)).isFile())
 const padroes = (arquivo) => {
@@ -51,10 +51,12 @@ const preencher = (secoes) => {
 
 export function instalar(tema, { refazerPaginas = false } = {}) {
   const falta = PRECISA.filter((f) => !existsSync(join(tema, f)))
-  if (falta.length) throw new Error(`Não parece um tema Ipanema com fork. Falta: ${falta.join(', ')}`)
+  if (falta.length) throw new Error(`Não parece um tema Ipanema completo. Falta: ${falta.join(', ')}`)
   const ler = (f) => readFileSync(join(tema, f), 'utf8')
   const lerJson = (f) => { try { return JSON.parse(ler(f)) } catch (e) { throw new Error(`${f}: ${e.message}`) } }
+  for (const pasta of ['config', 'templates']) for (const f of listar(join(tema, pasta))) if (f.endsWith('.json')) lerJson(`${pasta}/${f}`)
   const mudancas = new Map()
+  const sairam = []
   const json = (f, v) => mudancas.set(f, `${JSON.stringify(v, null, 2)}\n`)
   const mantidas = []
 
@@ -89,6 +91,7 @@ export function instalar(tema, { refazerPaginas = false } = {}) {
     if (!refazerPaginas && Object.values(atual.sections).some((s) => s.type.startsWith('nbg-'))) { mantidas.push(f); continue }
     const nova = { ...atual, ...JSON.parse(readFileSync(join(CAMADA, f), 'utf8')) }
     preencher(nova.sections)
+    for (const s of Object.values(atual.sections)) if (!s.type.startsWith('nbg-') && s.type !== 'main-register') sairam.push(`${f}: ${s.type}`)
     if (f.endsWith('account/register.json')) {
       // O cadastro usa o formulário nativo, que já tem a proteção contra robôs.
       const [id, nativo] = Object.entries(atual.sections).find(([, s]) => s.type === 'main-register') || ['main_register', { type: 'main-register', settings: {} }]
@@ -98,20 +101,30 @@ export function instalar(tema, { refazerPaginas = false } = {}) {
     json(f, nova)
   }
 
+  // Só grava o que muda, e nada que será trocado fica sem cópia.
+  const igual = (arquivo, corpo) => existsSync(arquivo) && readFileSync(arquivo).equals(Buffer.from(corpo))
+  const gravar = [...copiar.map((f) => [f, readFileSync(join(CAMADA, f))]), ...mudancas].filter(([f, corpo]) => {
+    if (existsSync(join(tema, f)) && !statSync(join(tema, f)).isFile()) throw new Error(`${f} deveria ser um arquivo`)
+    return !igual(join(tema, f), corpo)
+  })
   const guardar = (f) => {
-    const copia = join(tema, '.nbg-original', f)
-    if (!existsSync(join(tema, f)) || existsSync(copia)) return
+    if (!existsSync(join(tema, f))) return
+    let copia = join(tema, '.nbg-original', f)
+    for (let n = 2; existsSync(copia); n++) {
+      if (igual(copia, readFileSync(join(tema, f)))) return
+      copia = join(tema, '.nbg-original', `${f}.${n}`)
+    }
     mkdirSync(dirname(copia), { recursive: true })
     cpSync(join(tema, f), copia)
   }
-  for (const f of mudancas.keys()) guardar(f)
-  for (const f of copiar) {
-    mkdirSync(dirname(join(tema, f)), { recursive: true })
-    cpSync(join(CAMADA, f), join(tema, f))
-  }
-  for (const [f, corpo] of mudancas) {
-    mkdirSync(dirname(join(tema, f)), { recursive: true })
-    writeFileSync(join(tema, f), corpo)
+  try {
+    for (const [f] of gravar) guardar(f)
+    for (const [f, corpo] of gravar) {
+      mkdirSync(dirname(join(tema, f)), { recursive: true })
+      writeFileSync(join(tema, f), corpo)
+    }
+  } catch (e) {
+    throw Object.assign(new Error(`Parou no meio da gravação: ${e.message}\nParte dos arquivos pode ter mudado; os originais estão em .nbg-original. Corrija e rode de novo.`), { noMeio: true })
   }
 
   // A documentação não diz como o Ipanema lê listas de produtos e páginas; estas linhas mostram.
@@ -120,7 +133,7 @@ export function instalar(tema, { refazerPaginas = false } = {}) {
     if (!existsSync(join(tema, f))) { conferir.push(`${f}: não existe neste tema`); continue }
     ler(f).split('\n').forEach((linha, n) => { if (linha.includes(termo)) conferir.push(`${f}:${n + 1}: ${linha.trim()}`) })
   }
-  return { copiados: copiar.length, alterados: [...mudancas.keys()], mantidas, conferir }
+  return { gravados: gravar.map(([f]) => f), mantidas, sairam, conferir }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -128,8 +141,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!pasta) { console.error('Uso: node tema/instalar.mjs <pasta do tema baixado> [--refazer-paginas]'); process.exit(1) }
   try {
     const r = instalar(pasta, { refazerPaginas: process.argv.includes('--refazer-paginas') })
-    console.log(`${r.copiados} arquivos copiados.\nAlterados (originais em .nbg-original):\n  ${r.alterados.join('\n  ')}`)
+    console.log(`${r.gravados.length} arquivos gravados. O que existia antes está em .nbg-original.`)
     if (r.mantidas.length) console.log(`Páginas mantidas como estão no editor (use --refazer-paginas para voltar ao padrão):\n  ${r.mantidas.join('\n  ')}`)
+    if (r.sairam.length) console.log(`Seções do tema que saíram destas páginas, trocadas pelo v5. Para manter alguma, adicione de novo no editor:\n  ${r.sairam.join('\n  ')}`)
     console.log(`\nCONFERIR antes de enviar (veja tema/README.md):\n  ${r.conferir.join('\n  ')}`)
-  } catch (e) { console.error(`Nada foi alterado. ${e.message}`); process.exit(1) }
+  } catch (e) { console.error(e.noMeio ? e.message : `Nada foi alterado. ${e.message}`); process.exit(1) }
 }

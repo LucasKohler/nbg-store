@@ -117,7 +117,7 @@
   /* ---------- produto: variações ---------- */
   const ler = (caixa) => {
     try {
-      return { id: caixa.dataset.produto, nome: caixa.dataset.nome, url: caixa.dataset.url, variacoes: JSON.parse(caixa.dataset.variacoes || '[]'), variantes: Object.values(JSON.parse(caixa.dataset.variantes || '[]')) }
+      return { id: caixa.dataset.produto, nome: caixa.dataset.nome, url: caixa.dataset.url, variacoes: JSON.parse(caixa.dataset.variacoes || '[]'), semPreco: 'semPreco' in caixa.dataset, variantes: Object.values(JSON.parse(caixa.dataset.variantes || '[]')) }
     } catch { return null }
   }
   const centavos = (v) => Number(v.price_number_raw ?? Math.round(v.price_number * 100))
@@ -154,6 +154,11 @@
     poe('[data-pix]', Math.round(valor * (100 - PIX) / 100))
     poe('[data-parcela]', Math.round(valor / PARCELAS))
     poe('[data-combo-peca]', Math.round(valor * (100 - COMBO_PCT) / 100))
+  }
+
+  const pintarVariante = (caixa, produto) => {
+    const variante = achar(caixa, produto)
+    if (variante && !produto.semPreco) pintarPreco(caixa, centavos(variante))
   }
 
   /* ---------- pôr na sacola ---------- */
@@ -243,7 +248,6 @@
       if (acabou) return
       acabou = true
       clearTimeout(limite)
-      document.removeEventListener('cart.updated', chegou)
       botao.removeAttribute('aria-busy')
       const recado = um('.alert', form)?.textContent.trim()
       setTimeout(() => form.remove(), 0)
@@ -261,10 +265,9 @@
       voar(img).then(pulsar)
       avisar(`${produto.nome} na sacola`, true)
     }
-    const chegou = () => terminar(true)
     const limite = setTimeout(() => terminar(false), 15000)
-    document.addEventListener('cart.updated', chegou)
-    window.LS.addToCartEnhanced(form, 'Adicionado', 'Adicionando', 'Sem estoque', true, chegou, () => terminar(false))
+    // Só a resposta deste pedido conta: cart.updated também dispara pelos pedidos de outros botões
+    window.LS.addToCartEnhanced(form, 'Adicionado', 'Adicionando', 'Sem estoque', true, () => terminar(true), () => terminar(false))
   }
 
   /* folha com todas as variações, para quando o card não mostra todas */
@@ -282,6 +285,11 @@
     fechar.setAttribute('aria-label', 'Fechar')
     cabeca.append(criar('h2', 'n-display', produto.nome), fechar)
     folha.append(cabeca)
+    if (!produto.semPreco) {
+      const preco = criar('strong', 'n-folha-preco n-tabular')
+      preco.dataset.preco = ''
+      folha.append(preco)
+    }
     produto.variacoes.forEach((v, i) => {
       if (v.opcoes.length < 2) return
       const grupo = criar('div', 'n-variacao')
@@ -310,6 +318,8 @@
     folha.append(ok)
     solto.append(folha)
     pintarEscolha(folha, produto)
+    pintarVariante(folha, produto)
+    folha.addEventListener('nbg:variacao', () => pintarVariante(folha, produto))
     folha.addEventListener('click', (e) => {
       const opcao = e.target.closest('[data-opcao]')
       if (opcao) escolher(folha, produto, opcao)
@@ -319,6 +329,7 @@
       if (falta.length) { tremer(um(`[data-variacao="${falta[0]}"]`, folha)); return }
       origem.nEscolhas = { ...folha.nEscolhas }
       pintarEscolha(origem, produto)
+      pintarVariante(origem, produto)
       folha.close()
       comprar(origem, produto, um('[data-nbg-add]', origem), { img })
     })
@@ -337,6 +348,8 @@
   for (const caixa of todos('[data-nbg-compra]')) {
     let produto = caixa.dataset.produto ? ler(caixa) : null
     if (produto) pintarEscolha(caixa, produto)
+    // A página da peça tem mais o que pintar e cuida do próprio preço
+    if (!caixa.hasAttribute('data-nbg-produto')) caixa.addEventListener('nbg:variacao', () => { if (produto) pintarVariante(caixa, produto) })
     caixa.addEventListener('nbg:produto', () => { produto = caixa.dataset.produto ? ler(caixa) : null; caixa.nEscolhas = {}; if (produto) pintarEscolha(caixa, produto) })
     caixa.addEventListener('click', (e) => {
       if (!produto) return
@@ -388,11 +401,12 @@
       h('serie').textContent = `${d.serie} · Oversized`
       letras(d.lutador)
       const tem = Boolean(d.produto)
-      for (const k of ['produto', 'nome', 'url', 'variacoes', 'variantes']) {
-        if (tem) copia.dataset[k] = d[k] ?? ''
+      for (const k of ['produto', 'nome', 'url', 'variacoes', 'variantes', 'semPreco']) {
+        if (tem && k in d) copia.dataset[k] = d[k]
         else delete copia.dataset[k]
       }
       h('precos').hidden = !tem
+      todos('[data-hero-valor]', copia).forEach((el) => { el.hidden = 'semPreco' in d })
       const botao = h('botao')
       botao.href = d.link
       botao.toggleAttribute('data-nbg-add', tem)
@@ -579,7 +593,7 @@
       if (!variante) return
       if (um('[data-preco]', pagina)) pintarPreco(pagina, centavos(variante))
       const fixo = um('[data-preco-fixo]')
-      if (fixo) fixo.textContent = real(centavos(variante))
+      if (fixo && !produto.semPreco) fixo.textContent = real(centavos(variante))
       const antes = um('[data-preco-antes]', pagina)
       if (antes) {
         const cheio = Number(variante.compare_at_price_number_raw ?? Math.round((variante.compare_at_price_number || 0) * 100))
@@ -589,7 +603,15 @@
       const sku = um('[data-sku]', pagina)
       if (sku && variante.sku) sku.textContent = variante.sku
       const idFrete = um('#shipping-variant-id')
-      if (idFrete && !falta.length) idFrete.value = variante.id
+      if (idFrete && !falta.length && idFrete.value !== String(variante.id)) {
+        idFrete.value = variante.id
+        // Peso e medida mudam com a variação: o frete já mostrado é calculado de novo
+        const frete = um('.js-shipping-calculator-response', pagina)
+        if (frete?.offsetParent) {
+          frete.style.display = 'none'
+          um('.js-calculate-shipping', pagina).click()
+        }
+      }
       if (variante.image && pagina.nEscolhas[tam] == null) verFoto(minis.findIndex((m) => m.dataset.id === String(variante.image)))
       if (!falta.length && !botao.nOcupado) {
         botao.disabled = !variante.available
@@ -618,6 +640,7 @@
   document.addEventListener('cart.updated', (e) => setTimeout(() => {
     const c = window.LS?.data?.cart
     if (c && meta) pintarMeta((c.subtotal || 0) - (c.discount || 0))
+    if (c) todos('[data-combo-selo]').forEach((el) => { el.textContent = c.discount > 0 ? el.dataset.ativo : el.dataset.inativo })
     pulsar()
     // Sacola esvaziada: recarrega para mostrar o convite no lugar da lista
     if (tinhaItens && e.detail && c && !c.subtotal) location.reload()

@@ -53,6 +53,13 @@ test('campos usados no Twig existem no painel e nenhum arquivo está vazio', () 
   new vm.Script(ler(CAMADA, 'static/js/nbg.js'))
 })
 
+test('lutador com endereço parecido não pega a peça errada', () => {
+  const [scorpion] = dados.produtos
+  const html = pagina('home', { lutadores: [scorpion, dados.semPreco], links: ['/produtos/oversized-scorpion'] })
+  assert.match(html, /data-hero-compra data-produto="101"/)
+  assert.match(html, /data-lutador="Scorpion"[^>]*data-produto="101"/)
+})
+
 const ipanema = () => {
   const pasta = mkdtempSync(join(tmpdir(), 'nbg-'))
   const por = (f, v) => { mkdirSync(dirname(join(pasta, f)), { recursive: true }); writeFileSync(join(pasta, f), typeof v === 'string' ? v : JSON.stringify(v)) }
@@ -62,6 +69,10 @@ const ipanema = () => {
   por('templates/layout/footer.json', { type: 'footer', name: 'Footer', sections: { f: { type: 'footer' } }, order: ['f'] })
   por('templates/pages/account/register.json', { sections: { form: { type: 'main-register', settings: { x: 1 } } }, order: ['form'] })
   por('templates/pages/blog.json', { sections: {}, order: [] })
+  por('sections/main-product.tpl', 'x')
+  por('static/js/store.js', 'x')
+  por('static/js/nbg.js', 'arquivo de outra pessoa')
+  por('templates/pages/home.json', { sections: { n: { type: 'newsletter' } }, order: ['n'] })
   por('blocks/products.tpl', 'a\n{% set p = block.settings.products_source %}')
   return pasta
 }
@@ -86,6 +97,9 @@ test('instalador monta sobre o tema e pode rodar de novo', (t) => {
   assert.equal(ler(pasta, '.nbg-original/layouts/layout.tpl'), antes[join('layouts', 'layout.tpl')])
   assert.ok(r.conferir.includes('blocks/products.tpl:2: {% set p = block.settings.products_source %}'))
 
+  assert.equal(ler(pasta, '.nbg-original/static/js/nbg.js'), 'arquivo de outra pessoa')
+  assert.ok(r.sairam.includes('templates/pages/home.json: newsletter'))
+
   const home = join(pasta, 'templates/pages/home.json')
   const editada = JSON.parse(readFileSync(home, 'utf8'))
   editada.sections.lutadores.settings.editado = 'no painel'
@@ -93,7 +107,10 @@ test('instalador monta sobre o tema e pode rodar de novo', (t) => {
   const primeira = foto(pasta)
   instalar(pasta)
   assert.deepEqual(foto(pasta), primeira, 'a segunda vez não muda nada')
+  writeFileSync(join(pasta, 'static/js/nbg.js'), 'minha edição')
   instalar(pasta, { refazerPaginas: true })
+  assert.equal(ler(pasta, '.nbg-original/static/js/nbg.js.2'), 'minha edição')
+  assert.match(ler(pasta, '.nbg-original/templates/pages/home.json.2'), /no painel/)
   assert.doesNotMatch(readFileSync(home, 'utf8'), /no painel/)
   assert.deepEqual(JSON.parse(ler(pasta, 'templates/pages/account/register.json')).order, ['conta', 'form'])
 })
@@ -102,9 +119,16 @@ test('instalador recusa pasta errada sem gravar nada', (t) => {
   const pasta = ipanema()
   t.after(() => rmSync(pasta, { recursive: true }))
   writeFileSync(join(pasta, 'templates/layout/footer.json'), '{ quebrado')
-  const antes = foto(pasta)
-  assert.throws(() => instalar(pasta), /footer\.json/)
-  assert.deepEqual(foto(pasta), antes)
+  const recusa = (motivo) => { const antes = foto(pasta); assert.throws(() => instalar(pasta), motivo); assert.deepEqual(foto(pasta), antes) }
+  recusa(/footer\.json/)
+  writeFileSync(join(pasta, 'templates/layout/footer.json'), '{"sections":{},"order":[]}')
+  writeFileSync(join(pasta, 'templates/pages/blog.json'), '{ quebrado')
+  recusa(/blog\.json/)
+  writeFileSync(join(pasta, 'templates/pages/blog.json'), '{"sections":{},"order":[]}')
+  mkdirSync(join(pasta, 'static/css/nbg.css'), { recursive: true })
+  recusa(/nbg\.css deveria ser um arquivo/)
+  rmSync(join(pasta, 'static/js/store.js'))
+  recusa(/store\.js/)
   rmSync(join(pasta, 'layouts'), { recursive: true })
   assert.throws(() => instalar(pasta), /layouts\/layout\.tpl/)
 })

@@ -10,11 +10,11 @@
     <div class="n-wrap">
       <div>
         <span class="n-tag n-micro n-so-desk" data-rev>Checkout rápido · Nuvem Pago</span>
-        <span class="n-tag n-micro n-so-cel" data-combo-selo>⚡ {{ promocoes ? 'Desconto ativo' : pct ~ '% OFF a partir de ' ~ minimo ~ ' peças' }}</span>
+        <span class="n-tag n-micro n-so-cel" data-combo-selo data-ativo="⚡ Desconto ativo" data-inativo="⚡ {{ pct }}% OFF a partir de {{ minimo }} peças">⚡ {{ promocoes ? 'Desconto ativo' : pct ~ '% OFF a partir de ' ~ minimo ~ ' peças' }}</span>
         <h1 class="n-display" data-rev="titulo">Sua sacola</h1>
         <p class="n-so-desk" data-rev>Desconto de {{ pct }}% aplicado automaticamente a partir de {{ minimo }} peças.</p>
       </div>
-      {% if itens > 0 %}<div class="n-selo-combo n-so-desk" data-combo-selo>⚡ {{ promocoes ? 'Desconto ativo' : pct ~ '% OFF a partir de ' ~ minimo ~ ' peças' }}</div>{% endif %}
+      {% if itens > 0 %}<div class="n-selo-combo n-so-desk" data-combo-selo data-ativo="⚡ Desconto ativo" data-inativo="⚡ {{ pct }}% OFF a partir de {{ minimo }} peças">⚡ {{ promocoes ? 'Desconto ativo' : pct ~ '% OFF a partir de ' ~ minimo ~ ' peças' }}</div>{% endif %}
     </div>
   </section>
   <div class="n-cart-wrap">

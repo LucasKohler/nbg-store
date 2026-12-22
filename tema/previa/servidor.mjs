@@ -7,7 +7,7 @@ import { pagina, dados, somar, CAMADA } from './render.mjs'
 
 const aqui = dirname(fileURLToPath(import.meta.url))
 const tipos = { '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png' }
-const tudo = [...dados.produtos, dados.kit, dados.esgotado]
+const tudo = [...dados.produtos, dados.kit, dados.esgotado, dados.semPreco]
 let itens = []
 
 const mudar = (f) => {
@@ -27,12 +27,12 @@ const mudar = (f) => {
 
 const servidor = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
-  const caminho = decodeURIComponent(url.pathname)
   const html = (nome, op, codigo = 200) => { res.writeHead(codigo, { 'content-type': 'text/html; charset=utf-8' }); res.end(pagina(nome, { itens, ...op })) }
   try {
+    const caminho = decodeURIComponent(url.pathname)
     if (caminho === '/loja-falsa.js' || caminho.startsWith('/static/')) {
-      const raiz = caminho === '/loja-falsa.js' ? aqui : CAMADA
-      const arquivo = normalize(join(raiz, caminho))
+      const raiz = caminho === '/loja-falsa.js' ? aqui : join(CAMADA, 'static')
+      const arquivo = normalize(join(raiz, caminho.replace(/^\/static/, '')))
       if (!arquivo.startsWith(normalize(raiz) + sep)) throw new Error('fora da pasta')
       const corpo = await readFile(arquivo)
       res.writeHead(200, { 'content-type': tipos[extname(arquivo)] || 'application/octet-stream', 'cache-control': 'no-store' })
@@ -66,5 +66,5 @@ const servidor = createServer(async (req, res) => {
     res.end(String(erro.stack || erro))
   }
 })
-const porta = Number(process.env.PORT || 4173)
-servidor.listen(porta, '127.0.0.1', () => console.log(`Prévia em http://localhost:${porta}`))
+const porta = Number(process.env.PORT ?? 4173)
+servidor.listen(porta, '127.0.0.1', () => console.log(`Prévia em http://localhost:${servidor.address().port}`))

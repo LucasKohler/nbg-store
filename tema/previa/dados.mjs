@@ -19,17 +19,18 @@ const imagem = (arquivo, id, alt) => ({ id, alt, arquivo: `${arquivo}.webp` })
 const criar = ([nome, serie, arquivo, cor, selo], n, extra = {}) => {
   const url = `/produtos/${nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '').replace(/[\u0300-\u036f]/g, '')}/`
   const preco = extra.preco ?? 12500
+  const mais = extra.mais ?? (() => 0)
   const variations = extra.variations ?? [{ id: 1, name: 'Tamanho', options: TAM.map((t) => ({ id: t, name: t })) }]
   let combos = [[]]
   for (const v of variations) combos = combos.flatMap((c) => v.options.map((o) => [...c, o.name]))
   const imagens = [imagem(arquivo, n * 10 + 1, nome), imagem('foto-frente', n * 10 + 2, 'Frente'), imagem('foto-gola', n * 10 + 3, 'Gola canelada')]
   const variants_object = combos.map((c, i) => ({
     id: n * 1000 + i, option0: c[0] ?? null, option1: c[1] ?? null, option2: c[2] ?? null,
-    price_number: preco / 100, price_number_raw: preco, compare_at_price_number: null, compare_at_price_number_raw: null,
+    price_number: (preco + mais(c)) / 100, price_number_raw: preco + mais(c), compare_at_price_number: null, compare_at_price_number_raw: null,
     available: extra.esgotado ? false : !(n === 2 && c[0] === 'P'), stock: 9, sku: `NBG-${n}${c.join('')}`, image: null
   }))
   return {
-    id: 100 + n, name: nome, url, price: preco, compare_at_price: extra.antes ?? 0, display_price: true, available: !extra.esgotado,
+    id: 100 + n, name: nome, url, price: preco, compare_at_price: extra.antes ?? 0, display_price: !extra.semPreco, available: !extra.esgotado,
     category: { name: serie, url: '/camisetas/' }, sku: `NBG-OV-${String(n).padStart(2, '0')}`,
     tags: [cor && `cor-${cor}`, `serie-${serie}`, selo && `selo-${selo}`].filter(Boolean),
     images: imagens, other_images: imagens.slice(1), images_count: imagens.length, featured_image: imagens[0],
@@ -42,6 +43,7 @@ export const produtos = ficha.map((f, i) => criar(f, i + 1))
 // Uma peça como as da loja real: tamanho, cor e local da estampa
 produtos.push(criar(['Camiseta Oversized Ciclope Preta', 'X-Men', 'foto-ciclope', '', ''], 13, {
   antes: 14900,
+  mais: (c) => (c[2] === 'Frente e costas' ? 2000 : 0),
   variations: [
     { id: 1, name: 'Tamanho', options: TAM.slice(0, 4).map((t) => ({ id: t, name: t })) },
     { id: 2, name: 'Cor', options: ['Preto', 'Off-white'].map((t) => ({ id: t, name: t })) },
@@ -50,6 +52,7 @@ produtos.push(criar(['Camiseta Oversized Ciclope Preta', 'X-Men', 'foto-ciclope'
 }))
 export const kit = criar(['Kit Ultimate Geek', 'Kits', 'foto-kit', '', ''], 20, { preco: 53000 })
 export const esgotado = criar(['Camiseta Oversized Gárgulas Azul', 'Desenhos clássicos', 'foto-gargulas', '', ''], 21, { esgotado: true })
+export const semPreco = criar(['Oversized Scorpion Premium', 'Mortal Kombat', 'recorte-scorpion', 'F5B800', ''], 22, { semPreco: true })
 
 const subs = ['Mortal Kombat', 'X-Men', 'Demon Slayer', 'Yu Yu Hakusho'].map((name) => ({ name, url: `/camisetas/${name.toLowerCase().replaceAll(' ', '-')}/` }))
 export const categoria = { name: 'Camisetas Oversized', url: '/camisetas/', description: '', products_count: 0, subcategories: subs }

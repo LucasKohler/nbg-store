@@ -14,8 +14,8 @@
     <h3 class="n-card-name"><a href="{{ produto.url }}">{{ produto.name }}</a></h3>
     {{ component('nubesdk-slot', { type: 'after_product_grid_item_name' }) }}{{ component('nubesdk-slot', { type: 'before_product_grid_item_price' }) }}
     {% if produto.display_price %}
-      <div class="n-card-price"><span class="n-p n-tabular">{% include 'snippets/nbg/dinheiro.tpl' with { valor: produto.price } %}</span><span class="n-pix n-tabular">{% include 'snippets/nbg/dinheiro.tpl' with { valor: (produto.price * (100 - (settings.nbg_pix | default(5))) / 100) | round } %} no Pix</span></div>
-      <div class="n-card-inst n-tabular">{{ settings.nbg_parcelas | default(3) }}x de {% include 'snippets/nbg/dinheiro.tpl' with { valor: (produto.price / (settings.nbg_parcelas | default(3))) | round } %} sem juros</div>
+      <div class="n-card-price"><span class="n-p n-tabular" data-preco>{% include 'snippets/nbg/dinheiro.tpl' with { valor: produto.price } %}</span><span class="n-pix n-tabular"><i data-pix>{% include 'snippets/nbg/dinheiro.tpl' with { valor: (produto.price * (100 - (settings.nbg_pix | default(5))) / 100) | round } %}</i> no Pix</span></div>
+      <div class="n-card-inst n-tabular">{{ settings.nbg_parcelas | default(3) }}x de <span data-parcela>{% include 'snippets/nbg/dinheiro.tpl' with { valor: (produto.price / (settings.nbg_parcelas | default(3))) | round } %}</span> sem juros</div>
     {% endif %}
     {{ component('nubesdk-slot', { type: 'after_product_grid_item_price' }) }}
     <div class="n-sizes" role="group" aria-label="Tamanhos de {{ produto.name }}">{% include 'snippets/nbg/tamanhos.tpl' with { produto: produto, classe: 'n-size' } %}</div>

@@ -74,11 +74,11 @@ export const somar = (itens) => {
   return { items: linhas, items_count: pecas, subtotal, desconto, total: subtotal - desconto, currency: 'BRL', checkout_enabled: true, promotional_discount: { promotions_applied: desconto ? [{ name: '10% OFF' }] : [] } }
 }
 
-/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar } */
+/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar, lutadores, links } */
 export function pagina(nome, op = {}) {
   const template = nome.replace('/', '.')
   const carrinho = somar(op.itens || [])
-  const lut = dados.produtos.slice(0, 7)
+  const lut = op.lutadores || dados.produtos.slice(0, 7)
   atual = { carrinho, listas: { 'nbg-lutadores': op.casar === false ? [] : lut, 'nbg-kit': [dados.kit], 'nbg-sacola': [dados.produtos[4], dados.produtos[7]] } }
   const products = op.products || dados.produtos.slice(0, 9)
   const ctx = {
@@ -95,7 +95,7 @@ export function pagina(nome, op = {}) {
   const modelo = JSON.parse(readFileSync(arquivo, 'utf8'))
   if (nome === 'home' && op.casar !== false) {
     const l = modelo.sections.lutadores
-    l.block_order.forEach((b, i) => { l.blocks[b].settings.link = lut[i].url })
+    l.block_order.forEach((b, i) => { l.blocks[b].settings.link = op.links ? op.links[i] || '' : lut[i].url })
   }
   // o topo é montado por último para o atual.secao não vazar; a ordem na página é a normal
   const corpo = modelo.order.map((id) => secao(id, modelo.sections[id], ctx)).join('\n')

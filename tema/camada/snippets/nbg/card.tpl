@@ -28,8 +28,8 @@
     <h3 class="n-pcard-name"><a href="{{ produto.url }}">{{ produto.name }}</a></h3>
     {{ component('nubesdk-slot', { type: 'after_product_grid_item_name' }) }}{{ component('nubesdk-slot', { type: 'before_product_grid_item_price' }) }}
     {% if produto.display_price %}
-      <div class="n-pcard-price n-tabular"><strong>{% include 'snippets/nbg/dinheiro.tpl' with { valor: produto.price } %}</strong>{% if produto.compare_at_price > produto.price %}<s>{% include 'snippets/nbg/dinheiro.tpl' with { valor: produto.compare_at_price } %}</s>{% endif %}<span class="n-so-desk">{{ settings.nbg_parcelas | default(3) }}x {% include 'snippets/nbg/dinheiro.tpl' with { valor: (produto.price / (settings.nbg_parcelas | default(3))) | round } %}</span></div>
-      <div class="n-pcard-pix n-tabular">{% include 'snippets/nbg/dinheiro.tpl' with { valor: (produto.price * (100 - (settings.nbg_pix | default(5))) / 100) | round } %} no Pix · {{ settings.nbg_pix | default(5) }}% OFF</div>
+      <div class="n-pcard-price n-tabular"><strong data-preco>{% include 'snippets/nbg/dinheiro.tpl' with { valor: produto.price } %}</strong>{% if produto.compare_at_price > produto.price %}<s>{% include 'snippets/nbg/dinheiro.tpl' with { valor: produto.compare_at_price } %}</s>{% endif %}<span class="n-so-desk">{{ settings.nbg_parcelas | default(3) }}x <span data-parcela>{% include 'snippets/nbg/dinheiro.tpl' with { valor: (produto.price / (settings.nbg_parcelas | default(3))) | round } %}</span></span></div>
+      <div class="n-pcard-pix n-tabular"><span data-pix>{% include 'snippets/nbg/dinheiro.tpl' with { valor: (produto.price * (100 - (settings.nbg_pix | default(5))) / 100) | round } %}</span> no Pix · {{ settings.nbg_pix | default(5) }}% OFF</div>
     {% endif %}
     {{ component('nubesdk-slot', { type: 'after_product_grid_item_price' }) }}
     <div class="n-pcard-sizes" role="group" aria-label="Tamanhos de {{ produto.name }}">{% include 'snippets/nbg/tamanhos.tpl' with { produto: produto, classe: 'n-sz' } %}</div>

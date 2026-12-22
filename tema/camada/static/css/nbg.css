@@ -1053,3 +1053,5 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
 }
 @media (max-width:385px){.n-citem .n-citem-preco{grid-column:2/-1;align-items:flex-start}}
 @media (max-width:359.98px){.n-sec-head{flex-wrap:wrap;gap:8px 16px}}
+.n-folha-preco{display:block;margin-top:12px;font-size:24px;font-weight:800;margin-bottom:6px}
+.n-card-price .n-pix i{font-style:normal}
