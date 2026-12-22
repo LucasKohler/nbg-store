@@ -12,8 +12,6 @@
 {% set primeira = faixas[0] | split(':') %}
 {% set minimo = primeira[0] * 1 %}{% set pct = primeira[1] * 1 %}
 {% set preco = peca.price %}
-{% set cheio = preco * minimo %}
-{% set total = (cheio * (100 - pct) / 100) | round %}
 {% set tipo = 'oversized' in peca.name | lower ? 'oversized' : 'peças' %}
 <div class="nbg">
   <section class="n-sec n-combo" id="combo">
@@ -31,8 +29,8 @@
         </div>
         <div class="n-progress"><i data-combo="barra" style="width:{{ (100 / (faixas | length + 1)) | round }}%"></i></div>
         <div class="n-progress-lbl" aria-live="polite"><span data-combo="tem">Com 1 peça no combo</span><span data-combo="falta">{{ minimo == 2 ? 'Falta 1' : 'Faltam ' ~ (minimo - 1) }} para {{ pct }}% OFF</span></div>
-        <div class="n-combo-total"><span class="n-combo-frase" data-combo="frase">{{ minimo }} {{ tipo }} com {{ pct }}% OFF:</span><span class="n-t n-tabular" data-combo="total">{% include 'snippets/nbg/dinheiro.tpl' with { valor: total } %}</span><span class="n-o n-tabular" data-combo="cheio">{% include 'snippets/nbg/dinheiro.tpl' with { valor: cheio } %}</span></div>
-        {% if pix > 0 %}<div class="n-combo-pix n-tabular">ou <span data-combo="pix">{% include 'snippets/nbg/dinheiro.tpl' with { valor: (total * (100 - pix) / 100) | round } %}</span> no Pix</div>{% endif %}
+        <div class="n-combo-total"><span class="n-combo-frase" data-combo="frase">1 {{ tipo == 'peças' ? 'peça' : tipo }}:</span><span class="n-t n-tabular" data-combo="total">{% include 'snippets/nbg/dinheiro.tpl' with { valor: preco } %}</span><span class="n-o n-tabular" data-combo="cheio" hidden>{% include 'snippets/nbg/dinheiro.tpl' with { valor: preco } %}</span></div>
+        {% if pix > 0 %}<div class="n-combo-pix n-tabular">ou <span data-combo="pix">{% include 'snippets/nbg/dinheiro.tpl' with { valor: (preco * (100 - pix) / 100) | round } %}</span> no Pix</div>{% endif %}
         {% if frete > 0 %}<div class="n-ship-meter">
           <div class="n-rows"><span>Frete grátis a partir de {{ frete_valor }}</span></div>
           <div class="n-bar"><i data-combo="frete" style="width:{{ preco < frete ? (preco * 100 / frete) | round : 100 }}%"></i></div>

@@ -545,11 +545,9 @@
       const atual = COMBO.filter(([min]) => n >= min).pop()
       const proxima = COMBO.find(([min]) => n < min)
       const ganhou = Boolean(atual)
-      const [minimo, pct] = atual || COMBO[0]
-      const mostra = Math.max(n, minimo)
-      const cheio = preco * mostra
-      const total = Math.round(cheio * (100 - pct) / 100)
-      const paga = ganhou ? total : preco * n
+      const pct = ganhou ? atual[1] : 0
+      const cheio = preco * n
+      const total = cheio - Math.round(cheio * pct / 100)
       passos.forEach((p) => {
         const dentro = Number(p.dataset.pecas) <= n
         p.classList.toggle('n-on', dentro)
@@ -559,12 +557,13 @@
       c('barra').style.width = `${passos.filter((p) => Number(p.dataset.pecas) <= n).length / passos.length * 100}%`
       c('tem').textContent = `Com ${n}${proxima ? '' : '+'} ${n === 1 ? 'peça' : 'peças'} no combo`
       c('falta').textContent = proxima ? `${ganhou ? `${pct}% ativo · ` : ''}${proxima[0] - n === 1 ? 'Falta 1' : `Faltam ${proxima[0] - n}`} para ${proxima[1]}% OFF` : `${pct}% OFF ativado!`
-      c('frase').textContent = `${mostra} ${painel.dataset.tipo} com ${pct}% OFF:`
+      c('frase').textContent = `${n} ${n === 1 ? painel.dataset.tipo.replace('peças', 'peça') : painel.dataset.tipo}${ganhou ? ` com ${pct}% OFF` : ''}:`
       const antes = Number(c('total').textContent.replace(/\D/g, ''))
       contar(c('total'), antes, total, (v) => real(Math.round(v)))
       c('cheio').textContent = real(cheio)
+      c('cheio').hidden = !ganhou
       if (c('pix')) c('pix').textContent = real(Math.round(total * (100 - PIX) / 100))
-      if (c('frete')) c('frete').style.width = `${Math.min(100, paga / FRETE * 100)}%`
+      if (c('frete')) c('frete').style.width = `${Math.min(100, total / FRETE * 100)}%`
       if (ganhou) animar(c('falta'), [{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 420, easing: SOCO })
     }
     passos.forEach((p) => p.addEventListener('click', () => marcar(Number(p.dataset.pecas))))
