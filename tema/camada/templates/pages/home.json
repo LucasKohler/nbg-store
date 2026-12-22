@@ -1,0 +1,196 @@
+{
+  "sections": {
+    "lutadores": {
+      "type": "nbg-lutadores",
+      "settings": {
+        "produtos": {
+          "kind": "collection",
+          "id": "primary"
+        }
+      },
+      "blocks": {
+        "lutador_1": {
+          "type": "nbg-lutador",
+          "settings": {
+            "nome": "Scorpion",
+            "serie": "Mortal Kombat",
+            "link": "",
+            "arquivo": "recorte-scorpion.webp",
+            "cor": "#F5B800",
+            "letra": "#140A17"
+          }
+        },
+        "lutador_2": {
+          "type": "nbg-lutador",
+          "settings": {
+            "nome": "Terry",
+            "serie": "The King of Fighters",
+            "link": "",
+            "arquivo": "recorte-terry.webp",
+            "cor": "#E0281E",
+            "letra": "#FFFFFF"
+          }
+        },
+        "lutador_3": {
+          "type": "nbg-lutador",
+          "settings": {
+            "nome": "Tanjiro",
+            "serie": "Demon Slayer",
+            "link": "",
+            "arquivo": "recorte-tanjiro.webp",
+            "cor": "#08775A",
+            "letra": "#FFFFFF"
+          }
+        },
+        "lutador_4": {
+          "type": "nbg-lutador",
+          "settings": {
+            "nome": "Akaza",
+            "serie": "Demon Slayer",
+            "link": "",
+            "arquivo": "recorte-akaza.webp",
+            "cor": "#F0528F",
+            "letra": "#140A17"
+          }
+        },
+        "lutador_5": {
+          "type": "nbg-lutador",
+          "settings": {
+            "nome": "Wolverine",
+            "serie": "X-Men",
+            "link": "",
+            "arquivo": "recorte-wolverine.webp",
+            "cor": "#FFD21F",
+            "letra": "#140A17"
+          }
+        },
+        "lutador_6": {
+          "type": "nbg-lutador",
+          "settings": {
+            "nome": "Sub-Zero",
+            "serie": "Mortal Kombat",
+            "link": "",
+            "arquivo": "recorte-subzero.webp",
+            "cor": "#1766C2",
+            "letra": "#FFFFFF"
+          }
+        },
+        "lutador_7": {
+          "type": "nbg-lutador",
+          "settings": {
+            "nome": "Iori",
+            "serie": "The King of Fighters",
+            "link": "",
+            "arquivo": "recorte-iori.webp",
+            "cor": "#7A35D8",
+            "letra": "#FFFFFF"
+          }
+        }
+      },
+      "block_order": [
+        "lutador_1",
+        "lutador_2",
+        "lutador_3",
+        "lutador_4",
+        "lutador_5",
+        "lutador_6",
+        "lutador_7"
+      ]
+    },
+    "lancamentos": {
+      "type": "nbg-lancamentos",
+      "settings": {
+        "produtos": {
+          "kind": "collection",
+          "id": "primary"
+        }
+      }
+    },
+    "diferenciais": {
+      "type": "nbg-diferenciais",
+      "settings": {}
+    },
+    "combo": {
+      "type": "nbg-combo",
+      "settings": {}
+    },
+    "universos": {
+      "type": "nbg-universos",
+      "settings": {},
+      "blocks": {
+        "universo_1": {
+          "type": "nbg-universo",
+          "settings": {
+            "titulo": "Animes clássicos",
+            "texto": "Yu Yu Hakusho · Berserk · Shurato · Gárgulas",
+            "arquivo": "foto-yusuke.webp",
+            "foto": true,
+            "cor": "#2A0F2C",
+            "letra": "#FFFFFF"
+          }
+        },
+        "universo_2": {
+          "type": "nbg-universo",
+          "settings": {
+            "titulo": "Animes atuais",
+            "texto": "Demon Slayer · Jujutsu Kaisen · Chainsaw Man",
+            "arquivo": "recorte-tanjiro.webp",
+            "foto": false,
+            "cor": "#08775A",
+            "letra": "#FFFFFF"
+          }
+        },
+        "universo_3": {
+          "type": "nbg-universo",
+          "settings": {
+            "titulo": "Cultura pop e heróis",
+            "texto": "X-Men · Avengers · Tartarugas Ninja",
+            "arquivo": "recorte-wolverine.webp",
+            "foto": false,
+            "cor": "#FFD21F",
+            "letra": "#140A17"
+          }
+        },
+        "universo_4": {
+          "type": "nbg-universo",
+          "settings": {
+            "titulo": "Jogos de luta e games",
+            "texto": "Mortal Kombat · KOF · Street Fighter",
+            "arquivo": "recorte-iori.webp",
+            "foto": false,
+            "cor": "#7A35D8",
+            "letra": "#FFFFFF"
+          }
+        }
+      },
+      "block_order": [
+        "universo_1",
+        "universo_2",
+        "universo_3",
+        "universo_4"
+      ]
+    },
+    "kit": {
+      "type": "nbg-kit",
+      "settings": {}
+    },
+    "historia": {
+      "type": "nbg-historia",
+      "settings": {}
+    },
+    "garantias": {
+      "type": "nbg-garantias",
+      "settings": {}
+    }
+  },
+  "order": [
+    "lutadores",
+    "lancamentos",
+    "diferenciais",
+    "combo",
+    "universos",
+    "kit",
+    "historia",
+    "garantias"
+  ]
+}

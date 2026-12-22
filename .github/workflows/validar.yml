@@ -30,7 +30,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >-
           bash .github/ci/escopo.sh
-          'codigo=^(src|tests?)/'
+          'codigo=^(src|tests?|tema|blocos)/|^package(-lock)?\.json$'
           'nada=^(openspec|docs|\.agents|\.claude|\.codex|\.commandcode)/|^(AGENTS|CLAUDE|README)\.md$|^opencode\.jsonc?$|^\.mcp\.json$'
       - name: Segredos
         if: steps.escopo.outputs.pulado != 'true'

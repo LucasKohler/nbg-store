@@ -2,6 +2,11 @@
   "name": "nbg-store",
   "private": true,
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "previa": "node tema/previa/servidor.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "twig": "3.0.0"
   }
 }

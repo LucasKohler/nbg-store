@@ -1,0 +1,673 @@
+/* NBG Store · comportamento do design v5.
+   A compra passa pelo LS.addToCartEnhanced da Nuvemshop; aqui só escolhemos a variação e animamos.
+   Sem este arquivo a loja continua funcionando: os botões viram links para a peça. */
+(() => {
+  'use strict'
+  const um = (s, raiz = document) => raiz.querySelector(s)
+  const todos = (s, raiz = document) => [...raiz.querySelectorAll(s)]
+  const topo = um('[data-nbg-topo]')
+  const regra = (nome, padrao) => Number(topo?.dataset[nome] ?? padrao)
+  const PIX = regra('pix', 5)
+  const PARCELAS = regra('parcelas', 3)
+  const COMBO_MIN = regra('comboMin', 2)
+  const COMBO_PCT = regra('comboPct', 10)
+  const FRETE_PERTO = regra('fretePerto', 250) * 100
+  const FRETE_LONGE = regra('freteLonge', 350) * 100
+  const SACOLA = topo?.dataset.sacolaUrl || '/comprar/'
+  const parado = matchMedia('(prefers-reduced-motion: reduce)')
+  const celular = matchMedia('(max-width: 899.98px)')
+  const real = (centavos) => (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ')
+  const animar = (el, quadros, opcoes) => (el && !parado.matches && el.animate ? el.animate(quadros, opcoes) : null)
+  const SAI = 'cubic-bezier(.16,1,.3,1)'
+  const SOCO = 'cubic-bezier(.34,1.56,.64,1)'
+  const criar = (tag, classe, texto) => {
+    const el = document.createElement(tag)
+    if (classe) el.className = classe
+    if (texto != null) el.textContent = texto
+    return el
+  }
+  // Área solta no fim da página para o que fica por cima de tudo
+  const solto = criar('div', 'nbg n-in')
+  solto.style.background = 'none'
+  document.body.append(solto)
+
+  /* ---------- topo e menu ---------- */
+  const avisos = um('[data-nbg-avisos]')
+  const medirTopo = () => avisos && document.documentElement.style.setProperty('--n-topo', `${avisos.offsetHeight}px`)
+  medirTopo()
+  addEventListener('resize', medirTopo, { passive: true })
+  todos('.n-gaveta nav > *').forEach((el, i) => el.style.setProperty('--d', i))
+  document.addEventListener('click', (e) => {
+    const abre = e.target.closest('[data-nbg-abre]')
+    if (abre) document.getElementById(abre.dataset.nbgAbre)?.showModal()
+    if (e.target.closest('[data-nbg-fecha]') || e.target.tagName === 'DIALOG') e.target.closest('dialog')?.close()
+    if (e.target.closest('[data-nbg-filtros]')) {
+      const painel = um('#n-filtros')
+      const aberto = painel.classList.toggle('n-aberto')
+      document.body.style.overflow = aberto ? 'hidden' : ''
+      todos('[data-nbg-filtros][aria-expanded]').forEach((b) => b.setAttribute('aria-expanded', aberto))
+      um(aberto ? '#n-filtros [data-nbg-filtros]' : '.n-m-bar [data-nbg-filtros]')?.focus()
+    }
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && um('#n-filtros.n-aberto')) um('#n-filtros [data-nbg-filtros]').click()
+  })
+
+  /* ---------- aparecer ao rolar ---------- */
+  todos('.n-hero-copy > *').forEach((el, i) => el.style.setProperty('--d', i))
+  const revelar = todos('[data-rev]')
+  if (!parado.matches && 'IntersectionObserver' in window) {
+    const mostrar = (el) => {
+      el.classList.remove('n-espera')
+      const espera = Number(el.style.getPropertyValue('--d') || 0) * 80 + 1000
+      setTimeout(() => el.classList.add('n-pronto'), espera)
+    }
+    const olho = new IntersectionObserver((entradas) => {
+      for (const { isIntersecting, target } of entradas) {
+        if (!isIntersecting) continue
+        olho.unobserve(target)
+        const alvos = target.nReveal || [target]
+        alvos.forEach(mostrar)
+      }
+    }, { rootMargin: '0px 0px -8% 0px' })
+    for (const el of revelar) {
+      const irmaos = [...el.parentElement.children].filter((x) => x.dataset.rev === el.dataset.rev)
+      el.style.setProperty('--d', irmaos.indexOf(el) % 4)
+      if (el.getBoundingClientRect().top < innerHeight * 0.92) { el.classList.add('n-pronto'); continue }
+      el.classList.add('n-espera')
+      // Fatias e títulos ficam recortados fora do lugar; quem é observado é um vizinho que não se mexe
+      if (el.dataset.rev === 'fatia') {
+        const pai = el.parentElement
+        pai.nReveal ||= []
+        pai.nReveal.push(el)
+        olho.observe(pai)
+      } else if (el.dataset.rev === 'titulo') {
+        const guarda = criar('span')
+        guarda.style.cssText = 'position:absolute;width:1px;height:1px;pointer-events:none'
+        guarda.setAttribute('aria-hidden', 'true')
+        el.before(guarda)
+        guarda.nReveal = [el]
+        olho.observe(guarda)
+      } else olho.observe(el)
+    }
+    addEventListener('beforeprint', () => revelar.forEach(mostrar))
+  }
+
+  /* ---------- números que sobem ---------- */
+  const contar = (el, de, para, formato = Math.round, ms = 600) => {
+    if (parado.matches || de === para) { el.textContent = formato(para); return }
+    const inicio = performance.now()
+    el.nConta = inicio
+    const passo = (agora) => {
+      if (el.nConta !== inicio) return
+      const t = Math.min(1, (agora - inicio) / ms)
+      el.textContent = formato(de + (para - de) * (1 - (1 - t) ** 4))
+      if (t < 1) requestAnimationFrame(passo)
+    }
+    requestAnimationFrame(passo)
+  }
+  todos('[data-conta]').forEach((el) => {
+    new IntersectionObserver(([e], o) => {
+      if (!e.isIntersecting) return
+      o.disconnect()
+      contar(el, Number(el.dataset.conta) - 40, Number(el.dataset.conta), Math.round, 1100)
+    }).observe(el)
+  })
+
+  /* ---------- produto: variações ---------- */
+  const ler = (caixa) => {
+    try {
+      return { id: caixa.dataset.produto, nome: caixa.dataset.nome, url: caixa.dataset.url, variacoes: JSON.parse(caixa.dataset.variacoes || '[]'), variantes: Object.values(JSON.parse(caixa.dataset.variantes || '[]')) }
+    } catch { return null }
+  }
+  const centavos = (v) => Number(v.price_number_raw ?? Math.round(v.price_number * 100))
+  // Escolhas da caixa, por posição da variação; o que tem uma opção só já vem resolvido
+  const escolhas = (caixa, produto) => {
+    caixa.nEscolhas ||= {}
+    produto.variacoes.forEach((v, i) => { if (v.opcoes.length === 1) caixa.nEscolhas[i] = v.opcoes[0] })
+    return caixa.nEscolhas
+  }
+  const combina = (variante, escolha, menos) => Object.entries(escolha).every(([i, valor]) => Number(i) === menos || variante[`option${i}`] === valor)
+  const faltam = (caixa, produto) => {
+    const escolha = escolhas(caixa, produto)
+    return produto.variacoes.map((v, i) => i).filter((i) => escolha[i] == null)
+  }
+  const achar = (caixa, produto) => produto.variantes.find((v) => combina(v, escolhas(caixa, produto)))
+  const pintarEscolha = (caixa, produto) => {
+    const escolha = escolhas(caixa, produto)
+    for (const b of todos('[data-opcao]', caixa)) {
+      const i = Number(b.dataset.v)
+      const ligado = escolha[i] === b.dataset.opcao
+      b.setAttribute('aria-pressed', ligado)
+      b.disabled = !ligado && !produto.variantes.some((v) => v.available && v[`option${i}`] === b.dataset.opcao && combina(v, escolha, i))
+    }
+    for (const g of todos('[data-variacao]', caixa)) um('[data-escolhido]', g).textContent = escolha[g.dataset.variacao] ?? 'escolha'
+    const botao = um('[data-pede-tamanho][data-nbg-add]', caixa)
+    if (botao && !botao.nOcupado) botao.textContent = faltam(caixa, produto).length === produto.variacoes.filter((v) => v.opcoes.length > 1).length && faltam(caixa, produto).length ? `Escolher tamanho${caixa.hasAttribute('data-hero-compra') ? ' →' : ''}` : 'Adicionar à sacola'
+  }
+  const pintarPreco = (caixa, valor) => {
+    const poe = (sel, novo) => todos(sel, caixa).forEach((el) => {
+      const antes = Number(el.textContent.replace(/\D/g, '')) || novo
+      contar(el, antes, novo, (n) => real(Math.round(n)), 450)
+    })
+    poe('[data-preco]', valor)
+    poe('[data-pix]', Math.round(valor * (100 - PIX) / 100))
+    poe('[data-parcela]', Math.round(valor / PARCELAS))
+    poe('[data-combo-peca]', Math.round(valor * (100 - COMBO_PCT) / 100))
+  }
+
+  /* ---------- pôr na sacola ---------- */
+  const alvoSacola = um('[data-nbg-sacola]')
+  const contador = um('[data-nbg-contador]')
+  const pulsar = () => {
+    if (!contador) return
+    contador.classList.remove('n-pulsa')
+    void contador.offsetWidth
+    contador.classList.add('n-pulsa')
+  }
+  const voar = (img) => {
+    if (!img || !alvoSacola || parado.matches) return Promise.resolve()
+    const a = img.getBoundingClientRect()
+    const b = alvoSacola.getBoundingClientRect()
+    const lado = Math.min(a.width, a.height, 300)
+    const x0 = Math.min(Math.max(a.left + a.width / 2, lado / 2), innerWidth - lado / 2) - lado / 2
+    const y0 = Math.min(Math.max(a.top + a.height / 2, lado / 2), innerHeight - lado / 2) - lado / 2
+    const copia = criar('img', 'n-voa')
+    copia.src = img.currentSrc || img.src
+    copia.alt = ''
+    copia.style.cssText = `left:${x0}px;top:${y0}px;width:${lado}px;height:${lado}px`
+    solto.append(copia)
+    const dx = b.left + b.width / 2 - (x0 + lado / 2)
+    const dy = b.top + b.height / 2 - (y0 + lado / 2)
+    const fim = copia.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: `translate(${dx * 0.35}px,${Math.min(dy, 0) * 0.6 - 60}px) rotate(-14deg) scale(.75)`, opacity: 1, offset: 0.4 },
+      { transform: `translate(${dx}px,${dy}px) rotate(200deg) scale(.06)`, opacity: 0.7 }
+    ], { duration: 780, easing: 'cubic-bezier(.5,0,.3,1)' }).finished
+    return fim.catch(() => {}).then(() => copia.remove())
+  }
+  let toast
+  const avisar = (texto, comLink) => {
+    if (!toast) {
+      toast = criar('div', 'n-toast')
+      toast.setAttribute('role', 'status')
+      solto.append(toast)
+      void toast.offsetWidth
+    }
+    toast.replaceChildren(criar('span', '', texto))
+    if (comLink) {
+      const link = criar('a', '', 'Ver sacola →')
+      link.href = SACOLA
+      toast.append(link)
+    }
+    requestAnimationFrame(() => toast.classList.add('n-vem'))
+    clearTimeout(toast.nTempo)
+    toast.nTempo = setTimeout(() => toast.classList.remove('n-vem'), 5000)
+  }
+  const tremer = (el) => {
+    if (!el) return
+    el.classList.remove('n-treme')
+    void el.offsetWidth
+    el.classList.add('n-treme')
+  }
+
+  const comprar = (caixa, produto, botao, { quantidade = 1, img } = {}) => {
+    if (botao.nOcupado) return
+    const escolha = escolhas(caixa, produto)
+    const form = criar('form')
+    form.method = 'post'
+    form.action = SACOLA
+    form.hidden = true
+    const campo = (nome, valor) => {
+      const c = criar('input')
+      c.type = 'hidden'
+      c.name = nome
+      c.value = valor
+      form.append(c)
+    }
+    campo('add_to_cart', produto.id)
+    produto.variacoes.forEach((_, i) => campo(`variation[${i}]`, escolha[i]))
+    campo('quantity', quantidade)
+    const enviar = criar('input', 'js-addtocart')
+    enviar.type = 'submit'
+    form.append(enviar)
+    solto.append(form)
+    if (typeof window.LS?.addToCartEnhanced !== 'function') { form.submit(); return }
+
+    const rotulo = botao.innerHTML
+    botao.nOcupado = true
+    botao.setAttribute('aria-busy', 'true')
+    botao.textContent = 'Adicionando…'
+    let acabou = false
+    const terminar = (certo) => {
+      if (acabou) return
+      acabou = true
+      clearTimeout(limite)
+      document.removeEventListener('cart.updated', chegou)
+      botao.removeAttribute('aria-busy')
+      const recado = um('.alert', form)?.textContent.trim()
+      setTimeout(() => form.remove(), 0)
+      const voltar = () => { botao.nOcupado = false; botao.classList.remove('n-feito'); botao.innerHTML = rotulo }
+      if (!certo) {
+        voltar()
+        tremer(botao)
+        avisar(recado || 'Não deu para adicionar. Essa variação pode ter esgotado.')
+        return
+      }
+      botao.classList.add('n-feito')
+      botao.textContent = 'Adicionado ✓'
+      setTimeout(voltar, 1900)
+      if (um('[data-nbg-carrinho]')) { location.reload(); return }
+      voar(img).then(pulsar)
+      avisar(`${produto.nome} na sacola`, true)
+    }
+    const chegou = () => terminar(true)
+    const limite = setTimeout(() => terminar(false), 15000)
+    document.addEventListener('cart.updated', chegou)
+    window.LS.addToCartEnhanced(form, 'Adicionado', 'Adicionando', 'Sem estoque', true, chegou, () => terminar(false))
+  }
+
+  /* folha com todas as variações, para quando o card não mostra todas */
+  let folha
+  const abrirFolha = (origem, produto, img) => {
+    folha?.remove()
+    folha = criar('dialog', 'n-folha')
+    folha.setAttribute('aria-label', `Escolher opções de ${produto.nome}`)
+    folha.nEscolhas = { ...escolhas(origem, produto) }
+    const cabeca = criar('div', 'n-folha-topo')
+    if (img) { const mini = criar('img'); mini.src = img.currentSrc || img.src; mini.alt = ''; cabeca.append(mini) }
+    const fechar = criar('button', 'n-iconbtn', '✕')
+    fechar.type = 'button'
+    fechar.dataset.nbgFecha = ''
+    fechar.setAttribute('aria-label', 'Fechar')
+    cabeca.append(criar('h2', 'n-display', produto.nome), fechar)
+    folha.append(cabeca)
+    produto.variacoes.forEach((v, i) => {
+      if (v.opcoes.length < 2) return
+      const grupo = criar('div', 'n-variacao')
+      grupo.dataset.variacao = i
+      const linha = criar('div', 'n-size-head')
+      const nome = criar('span', 'n-rotulo', `${v.nome}: `)
+      const valor = criar('b')
+      valor.dataset.escolhido = ''
+      nome.append(valor)
+      linha.append(nome)
+      const grade = criar('div', `n-size-grid${/tamanho/i.test(v.nome) ? '' : ' n-livre'}`)
+      grade.setAttribute('role', 'group')
+      grade.setAttribute('aria-label', v.nome)
+      for (const o of v.opcoes) {
+        const b = criar('button', 'n-szb', o)
+        b.type = 'button'
+        b.dataset.v = i
+        b.dataset.opcao = o
+        grade.append(b)
+      }
+      grupo.append(linha, grade)
+      folha.append(grupo)
+    })
+    const ok = criar('button', 'n-btn n-btn-buy n-pixel-step', 'Adicionar à sacola')
+    ok.type = 'button'
+    folha.append(ok)
+    solto.append(folha)
+    pintarEscolha(folha, produto)
+    folha.addEventListener('click', (e) => {
+      const opcao = e.target.closest('[data-opcao]')
+      if (opcao) escolher(folha, produto, opcao)
+    })
+    ok.addEventListener('click', () => {
+      const falta = faltam(folha, produto)
+      if (falta.length) { tremer(um(`[data-variacao="${falta[0]}"]`, folha)); return }
+      origem.nEscolhas = { ...folha.nEscolhas }
+      pintarEscolha(origem, produto)
+      folha.close()
+      comprar(origem, produto, um('[data-nbg-add]', origem), { img })
+    })
+    folha.showModal()
+  }
+  const escolher = (caixa, produto, botao) => {
+    const i = Number(botao.dataset.v)
+    const escolha = escolhas(caixa, produto)
+    if (escolha[i] === botao.dataset.opcao) delete escolha[i]
+    else escolha[i] = botao.dataset.opcao
+    pintarEscolha(caixa, produto)
+    animar(botao, [{ transform: 'scale(.8)' }, { transform: 'scale(1)' }], { duration: 320, easing: SOCO })
+    caixa.dispatchEvent(new CustomEvent('nbg:variacao'))
+  }
+
+  for (const caixa of todos('[data-nbg-compra]')) {
+    let produto = caixa.dataset.produto ? ler(caixa) : null
+    if (produto) pintarEscolha(caixa, produto)
+    caixa.addEventListener('nbg:produto', () => { produto = caixa.dataset.produto ? ler(caixa) : null; caixa.nEscolhas = {}; if (produto) pintarEscolha(caixa, produto) })
+    caixa.addEventListener('click', (e) => {
+      if (!produto) return
+      const opcao = e.target.closest('[data-opcao]')
+      if (opcao) { escolher(caixa, produto, opcao); return }
+      const botao = e.target.closest('[data-nbg-add]')
+      if (!botao || e.ctrlKey || e.metaKey) return
+      e.preventDefault()
+      const img = um('[data-nbg-peca] img, [data-nbg-foto]', caixa) || (caixa.hasAttribute('data-hero-compra') ? um('[data-hero="img"]') : null)
+      const falta = faltam(caixa, produto)
+      if (!falta.length) { comprar(caixa, produto, botao, { img, quantidade: Number(um('[data-qtd-valor]', caixa)?.textContent || 1) }); return }
+      if (caixa.hasAttribute('data-nbg-produto')) {
+        const grupo = um(`[data-variacao="${falta[0]}"]`, caixa)
+        const aviso = um('[data-nbg-aviso]', caixa)
+        aviso.hidden = false
+        aviso.textContent = `Escolha: ${falta.map((i) => produto.variacoes[i].nome.toLowerCase()).join(', ')}.`
+        grupo.scrollIntoView({ block: 'center', behavior: parado.matches ? 'auto' : 'smooth' })
+        tremer(grupo)
+        return
+      }
+      abrirFolha(caixa, produto, img)
+    })
+    caixa.addEventListener('keydown', (e) => {
+      if (e.key === ' ' && e.target.matches('a[data-nbg-add]')) { e.preventDefault(); e.target.click() }
+    })
+  }
+
+  /* ---------- escolha seu lutador ---------- */
+  for (const palco of todos('[data-nbg-lutadores]')) {
+    const abas = todos('[role="tab"]', palco)
+    const h = (nome) => um(`[data-hero="${nome}"]`, palco)
+    const copia = um('[data-hero-compra]', palco)
+    const visual = h('visual')
+    let atual = 0
+    let vez = 0
+    const letras = (texto) => {
+      const b = h('nome')
+      b.replaceChildren()
+      b.style.setProperty('--l', Math.max(texto.length, 7))
+      b.setAttribute('aria-label', texto)
+      ;[...texto].forEach((l, i) => {
+        const el = criar('i', '', l === ' ' ? '\u00a0' : l)
+        el.setAttribute('aria-hidden', 'true')
+        b.append(el)
+        animar(el, [{ transform: 'translateY(90%) skewX(-14deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: i * 28, easing: SAI, fill: 'backwards' })
+      })
+    }
+    const mostrar = (d) => {
+      h('serie').textContent = `${d.serie} · Oversized`
+      letras(d.lutador)
+      const tem = Boolean(d.produto)
+      for (const k of ['produto', 'nome', 'url', 'variacoes', 'variantes']) {
+        if (tem) copia.dataset[k] = d[k] ?? ''
+        else delete copia.dataset[k]
+      }
+      h('precos').hidden = !tem
+      const botao = h('botao')
+      botao.href = d.link
+      botao.toggleAttribute('data-nbg-add', tem)
+      const lugar = h('tamanhos')
+      lugar.replaceChildren()
+      if (tem) {
+        const i = JSON.parse(d.variacoes).findIndex((v) => /tamanho/i.test(v.nome))
+        if (i >= 0) for (const o of JSON.parse(d.variacoes)[i].opcoes) {
+          const b = criar('button', 'n-size', o)
+          b.type = 'button'
+          b.dataset.v = i
+          b.dataset.opcao = o
+          lugar.append(b)
+        }
+        pintarPreco(copia, Number(d.centavos))
+      } else botao.textContent = 'Ver a peça →'
+      copia.dispatchEvent(new CustomEvent('nbg:produto'))
+    }
+    const trocar = async (n, foco) => {
+      if (n === atual) return
+      const lado = n > atual ? 1 : -1
+      const minha = ++vez
+      atual = n
+      const aba = abas[n]
+      const d = aba.dataset
+      abas.forEach((a, i) => { a.setAttribute('aria-selected', i === n); a.tabIndex = i === n ? 0 : -1 })
+      if (foco) aba.focus({ preventScroll: true })
+      const barra = aba.parentElement
+      barra.scrollTo({ left: aba.offsetLeft - (barra.clientWidth - aba.offsetWidth) / 2, behavior: parado.matches ? 'auto' : 'smooth' })
+      mostrar(d)
+      const img = h('img')
+      const gigante = h('gigante')
+      const golpe = h('golpe')
+      const nova = new Image()
+      nova.src = d.img
+      animar(img, [{ transform: 'translateX(-50%)' }, { transform: `translateX(${-50 - 90 * lado}%) rotate(${-12 * lado}deg)`, opacity: 0 }], { duration: 230, easing: 'ease-in', fill: 'forwards' })
+      animar(gigante, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${60 * lado}%)`, opacity: 0 }], { duration: 230, easing: 'ease-in', fill: 'forwards' })
+      golpe.style.background = d.cor
+      const de = lado > 0 ? 'polygon(130% 0,130% 0,100% 100%,100% 100%)' : 'polygon(0 0,0 0,-30% 100%,-30% 100%)'
+      const ate = lado > 0 ? 'polygon(0 0,130% 0,100% 100%,-30% 100%)' : 'polygon(0 0,130% 0,100% 100%,-30% 100%)'
+      await Promise.all([
+        nova.decode?.().catch(() => {}),
+        animar(golpe, [{ clipPath: de }, { clipPath: ate }], { duration: 380, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' })?.finished.catch(() => {})
+      ])
+      if (minha !== vez) return
+      visual.style.background = d.cor
+      img.src = d.img
+      img.alt = `Camiseta oversized ${d.lutador}, vista de costas`
+      gigante.textContent = d.lutador
+      gigante.style.color = d.letra
+      gigante.classList.toggle('n-small', d.lutador.length > 7)
+      for (const el of [golpe, img, gigante]) el.getAnimations().forEach((a) => a.cancel())
+      img.style.animation = gigante.style.animation = 'none'
+      animar(gigante, [{ transform: `translateX(${-45 * lado}%) scale(1.25)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: SAI })
+      animar(img, [{ transform: `translateX(${-50 + 80 * lado}%) rotate(${10 * lado}deg) scale(.9)`, opacity: 0 }, { transform: 'translateX(-50%)', opacity: 1 }], { duration: 620, easing: SAI })
+    }
+    abas.forEach((aba, i) => {
+      aba.addEventListener('click', () => trocar(i))
+      aba.addEventListener('pointerenter', () => { new Image().src = aba.dataset.img }, { once: true })
+    })
+    abas[0]?.parentElement.addEventListener('keydown', (e) => {
+      const n = { ArrowRight: atual + 1, ArrowLeft: atual - 1, Home: 0, End: abas.length - 1 }[e.key]
+      if (n == null) return
+      e.preventDefault()
+      trocar((n + abas.length) % abas.length, true)
+    })
+    // Deslizar o dedo sobre a peça troca de lutador
+    let x0 = null
+    visual.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX }, { passive: true })
+    visual.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - x0
+      if (Math.abs(dx) > 50) trocar((atual + (dx < 0 ? 1 : -1) + abas.length) % abas.length)
+    }, { passive: true })
+    // Profundidade: nome e peça andam em velocidades diferentes com o mouse e a rolagem
+    if (!parado.matches) {
+      const peca = h('peca')
+      const gigante = h('gigante')
+      let mx = 0
+      let my = 0
+      let pedido = 0
+      const pintar = () => {
+        pedido = 0
+        const rola = Math.min(scrollY, 900)
+        peca.style.transform = `translate(${mx * 14}px,${my * 10 + rola * 0.06}px)`
+        gigante.style.translate = `${mx * -26}px ${my * -12 + rola * 0.16}px`
+      }
+      const pedir = () => { pedido ||= requestAnimationFrame(pintar) }
+      visual.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return
+        const r = visual.getBoundingClientRect()
+        mx = (e.clientX - r.left) / r.width - 0.5
+        my = (e.clientY - r.top) / r.height - 0.5
+        pedir()
+      })
+      visual.addEventListener('pointerleave', () => { mx = my = 0; pedir() })
+      addEventListener('scroll', pedir, { passive: true })
+    }
+  }
+
+  /* ---------- simulador do combo ---------- */
+  for (const painel of todos('[data-nbg-combo]')) {
+    const c = (nome) => um(`[data-combo="${nome}"]`, painel)
+    const preco = Number(painel.dataset.precoPeca)
+    const passos = todos('[data-pecas]', painel)
+    const marcar = (n) => {
+      const ganhou = n >= COMBO_MIN
+      const mostra = Math.max(n, COMBO_MIN)
+      const cheio = preco * mostra
+      const total = Math.round(cheio * (100 - COMBO_PCT) / 100)
+      const paga = ganhou ? total : preco * n
+      passos.forEach((p) => {
+        const dentro = Number(p.dataset.pecas) <= n
+        p.classList.toggle('n-on', dentro)
+        p.classList.toggle('n-next', !dentro)
+        p.setAttribute('aria-pressed', Number(p.dataset.pecas) === n)
+      })
+      c('barra').style.width = `${Math.min(100, n / COMBO_MIN * 50 + (ganhou ? 50 : 0))}%`
+      c('tem').textContent = `Com ${n}${n >= 3 ? '+' : ''} ${n === 1 ? 'peça' : 'peças'} no combo`
+      c('falta').textContent = ganhou ? `${COMBO_PCT}% OFF ativado!` : `${COMBO_MIN - n === 1 ? 'Falta 1' : `Faltam ${COMBO_MIN - n}`} para ${COMBO_PCT}% OFF`
+      c('frase').textContent = `${mostra} oversized com ${COMBO_PCT}% OFF:`
+      const antes = Number(c('total').textContent.replace(/\D/g, ''))
+      contar(c('total'), antes, total, (v) => real(Math.round(v)))
+      c('cheio').textContent = real(cheio)
+      c('pix').textContent = real(Math.round(total * (100 - PIX) / 100))
+      c('frete').style.width = `${Math.min(100, paga / FRETE_PERTO * 100)}%`
+      if (ganhou) animar(c('falta'), [{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 420, easing: SOCO })
+    }
+    passos.forEach((p) => p.addEventListener('click', () => marcar(Number(p.dataset.pecas))))
+  }
+
+  /* ---------- página da peça ---------- */
+  const pagina = um('[data-nbg-produto]')
+  if (pagina) {
+    const produto = ler(pagina)
+    const palco = um('[data-nbg-palco]', pagina)
+    const foto = um('[data-nbg-foto]', pagina)
+    const minis = todos('.n-thumb', pagina)
+    palco.style.viewTransitionName = 'n-peca'
+    let naFoto = 0
+    const verFoto = (n) => {
+      const mini = minis[n]
+      if (!mini || n === naFoto) return
+      const lado = n > naFoto ? 1 : -1
+      naFoto = n
+      minis.forEach((m, i) => { m.classList.toggle('n-on', i === n); if (i === n) m.setAttribute('aria-current', 'true'); else m.removeAttribute('aria-current') })
+      const recorte = mini.dataset.recorte === '1'
+      palco.classList.toggle('n-photo', !recorte)
+      palco.style.background = recorte ? palco.dataset.cor : ''
+      foto.src = mini.dataset.img
+      foto.alt = um('img', mini).alt || produto.nome
+      animar(foto, [{ transform: `translateX(${40 * lado}%) scale(1.06)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: SAI })
+    }
+    minis.forEach((m, i) => m.addEventListener('click', () => verFoto(i)))
+    let x0 = 0
+    palco.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX }, { passive: true })
+    palco.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - x0
+      if (Math.abs(dx) > 50 && minis.length) verFoto((naFoto + (dx < 0 ? 1 : -1) + minis.length) % minis.length)
+    }, { passive: true })
+    // Lupa: a peça cresce em volta do cursor
+    if (matchMedia('(hover: hover)').matches && !parado.matches) {
+      palco.addEventListener('pointermove', (e) => {
+        const r = palco.getBoundingClientRect()
+        foto.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`
+        foto.style.scale = 1.7
+      })
+      foto.style.transition = 'scale .35s cubic-bezier(.16,1,.3,1)'
+      palco.addEventListener('pointerleave', () => { foto.style.scale = '' })
+    }
+    const qtd = um('[data-qtd-valor]', pagina)
+    todos('[data-qtd]', pagina).forEach((b) => b.addEventListener('click', () => {
+      const n = Math.max(1, Math.min(99, Number(qtd.textContent) + Number(b.dataset.qtd)))
+      qtd.textContent = n
+      animar(qtd, [{ transform: `translateY(${-60 * Number(b.dataset.qtd)}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: SAI })
+    }))
+    const botao = um('[data-nbg-linha-compra] [data-nbg-add]', pagina)
+    pagina.addEventListener('nbg:variacao', () => {
+      const falta = faltam(pagina, produto)
+      if (!falta.length) um('[data-nbg-aviso]', pagina).hidden = true
+      const tam = produto.variacoes.findIndex((v) => /tamanho/i.test(v.nome))
+      const meu = pagina.nEscolhas[tam]
+      todos('.n-tabela [data-tamanho]').forEach((l) => l.classList.toggle('n-meu', l.dataset.tamanho === meu))
+      const variante = achar(pagina, produto)
+      if (!variante) return
+      if (um('[data-preco]', pagina)) pintarPreco(pagina, centavos(variante))
+      const fixo = um('[data-preco-fixo]')
+      if (fixo) fixo.textContent = real(centavos(variante))
+      const antes = um('[data-preco-antes]', pagina)
+      if (antes) {
+        const cheio = Number(variante.compare_at_price_number_raw ?? Math.round((variante.compare_at_price_number || 0) * 100))
+        antes.hidden = !(cheio > centavos(variante))
+        if (!antes.hidden) antes.textContent = real(cheio)
+      }
+      const sku = um('[data-sku]', pagina)
+      if (sku && variante.sku) sku.textContent = variante.sku
+      const idFrete = um('#shipping-variant-id')
+      if (idFrete && !falta.length) idFrete.value = variante.id
+      if (variante.image && pagina.nEscolhas[tam] == null) verFoto(minis.findIndex((m) => m.dataset.id === String(variante.image)))
+      if (!falta.length && !botao.nOcupado) {
+        botao.disabled = !variante.available
+        botao.textContent = variante.available ? 'Adicionar à sacola' : 'Esgotado'
+      }
+    })
+    const fixa = um('[data-nbg-fixa]')
+    if (fixa) {
+      um('button', fixa).addEventListener('click', () => botao.click())
+      new IntersectionObserver(([e]) => { fixa.hidden = e.isIntersecting || !celular.matches }, { rootMargin: '0px 0px 100000px 0px' }).observe(um('[data-nbg-linha-compra]', pagina))
+    }
+  }
+
+  /* ---------- sacola ---------- */
+  const meta = um('[data-nbg-frete-meta]')
+  const pintarMeta = (valor) => {
+    if (!meta) return
+    const resta = (alvo) => Math.max(0, alvo - valor)
+    um('[data-falta-perto]', meta).classList.toggle('n-livre-frete', !resta(FRETE_PERTO))
+    um('[data-falta-perto]', meta).textContent = resta(FRETE_PERTO) ? `Faltam ${real(resta(FRETE_PERTO))}` : 'Liberado!'
+    um('[data-falta-longe]', meta).textContent = resta(FRETE_LONGE) ? `(faltam ${real(resta(FRETE_LONGE))})` : '(liberado!)'
+    um('[data-barra-perto]', meta).style.width = `${Math.min(100, valor / FRETE_PERTO * 100)}%`
+  }
+  if (meta) requestAnimationFrame(() => requestAnimationFrame(() => pintarMeta(Number(meta.dataset.centavos))))
+  const tinhaItens = Boolean(um('[data-nbg-carrinho] .n-citem'))
+  document.addEventListener('cart.updated', (e) => setTimeout(() => {
+    const c = window.LS?.data?.cart
+    if (c && meta) pintarMeta((c.subtotal || 0) - (c.discount || 0))
+    pulsar()
+    // Sacola esvaziada: recarrega para mostrar o convite no lugar da lista
+    if (tinhaItens && e.detail && c && !c.subtotal) location.reload()
+  }, 0))
+  um('[data-nbg-itens]')?.addEventListener('click', (e) => {
+    if (e.target.closest('.js-cart-quantity-plus,.js-cart-quantity-minus')) {
+      animar(um('input', e.target.closest('.n-qty')), [{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 300, easing: SOCO })
+    }
+  })
+
+  /* ---------- ajuda: aba acesa conforme a rolagem ---------- */
+  const abasAjuda = todos('[data-nbg-abas] .n-tab')
+  if (abasAjuda.length) {
+    const alvos = abasAjuda.map((a) => a.getAttribute('href').startsWith('#') && um(a.getAttribute('href')))
+    const acender = (i) => abasAjuda.forEach((a, n) => a.classList.toggle('n-on', n === i))
+    if (alvos.some(Boolean)) {
+      acender(Math.max(0, alvos.findIndex((a) => a && `#${a.id}` === location.hash)))
+      abasAjuda.forEach((a, i) => a.addEventListener('click', () => acender(i)))
+      const olho = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) acender(alvos.indexOf(e.target)) }), { rootMargin: '-35% 0px -55% 0px' })
+      alvos.forEach((a) => a && olho.observe(a))
+      addEventListener('scroll', () => { if (scrollY < 60) acender(0) }, { passive: true })
+    }
+  }
+
+  /* ---------- conta: etapas acendem uma a uma, como explicação ---------- */
+  for (const caixa of todos('[data-nbg-etapas]')) {
+    const etapas = todos('.n-tstep', caixa)
+    const pintar = (n) => etapas.forEach((el, i) => { el.classList.toggle('n-done', i < n); el.classList.toggle('n-now', i === n) })
+    if (parado.matches) continue
+    new IntersectionObserver(([e], o) => {
+      if (!e.isIntersecting) return
+      o.disconnect()
+      etapas.forEach((_, i) => setTimeout(() => pintar(i), 500 + i * 650))
+      setTimeout(() => pintar(-1), 500 + etapas.length * 650 + 900)
+    }, { threshold: 0.6 }).observe(caixa)
+  }
+
+  /* ---------- a foto do card vira a foto da página da peça ---------- */
+  let marcada
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('.n-pcard a[href], .n-card a[href]')
+    if (!link || link.hasAttribute('data-nbg-add')) return
+    if (marcada) marcada.style.viewTransitionName = ''
+    if (um('[data-nbg-palco]')) um('[data-nbg-palco]').style.viewTransitionName = 'none'
+    marcada = um('[data-nbg-peca]', link.closest('.n-pcard, .n-card'))
+    if (marcada) marcada.style.viewTransitionName = 'n-peca'
+  }, true)
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return
+    if (marcada) marcada.style.viewTransitionName = ''
+    if (um('[data-nbg-palco]')) um('[data-nbg-palco]').style.viewTransitionName = 'n-peca'
+  })
+})()

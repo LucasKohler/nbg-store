@@ -1,0 +1,39 @@
+{
+  "sections": {
+    "ajuda": {
+      "type": "nbg-ajuda",
+      "settings": {},
+      "blocks": {
+        "pergunta_1": {
+          "type": "nbg-pergunta",
+          "settings": {
+            "pergunta": "O desconto de 10% no combo precisa de cupom?",
+            "resposta": "Não! Ao adicionar 2 ou mais peças na sacola, os 10% OFF entram automaticamente."
+          }
+        },
+        "pergunta_2": {
+          "type": "nbg-pergunta",
+          "settings": {
+            "pergunta": "A camiseta encolhe ou a estampa racha?",
+            "resposta": "Usamos algodão 100% fio 30.1 penteado e estampa A2 de alta durabilidade. Lave do avesso e evite passar ferro direto sobre a arte."
+          }
+        },
+        "pergunta_3": {
+          "type": "nbg-pergunta",
+          "settings": {
+            "pergunta": "Como funciona a troca de tamanho?",
+            "resposta": "Chame no WhatsApp com o número do pedido em até 7 dias após receber. A primeira troca é por nossa conta."
+          }
+        }
+      },
+      "block_order": [
+        "pergunta_1",
+        "pergunta_2",
+        "pergunta_3"
+      ]
+    }
+  },
+  "order": [
+    "ajuda"
+  ]
+}

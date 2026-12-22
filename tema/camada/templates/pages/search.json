@@ -1,0 +1,11 @@
+{
+  "sections": {
+    "busca": {
+      "type": "nbg-busca",
+      "settings": {}
+    }
+  },
+  "order": [
+    "busca"
+  ]
+}
