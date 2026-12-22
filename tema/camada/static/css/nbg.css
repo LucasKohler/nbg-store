@@ -79,9 +79,6 @@ body:has(.nbg){background:var(--paper);overflow-x:clip}
   .n-hero-giant{position:absolute;left:0;right:0;top:150px;text-align:center;font-size:236px;font-variation-settings:'wdth' 86;color:var(--ink);white-space:nowrap;z-index:1;line-height:.8}
   .n-hero-giant.n-small{font-size:176px}
   .n-hero-cutout{position:absolute;left:50%;transform:translateX(-50%);top:0;height:800px;width:auto;max-width:none;z-index:2}
-  .n-hero-chip{position:absolute;right:28px;bottom:150px;z-index:4;background:var(--paper);color:var(--ink);padding:10px 14px;display:flex;flex-direction:column;gap:2px;border-left:6px solid var(--cyan)}
-  .n-hero-chip b{font-size:15px}
-  .n-hero-chip span{font-size:13px;color:var(--muted);font-weight:600}
   .n-roster{background:var(--ink);padding:22px 0 0}
   .n-roster-head{max-width:1440px;margin:0 auto;padding:0 48px 14px;display:flex;justify-content:space-between;align-items:baseline;color:#fff}
   .n-roster-head h2{font-size:26px}
@@ -391,8 +388,6 @@ body:has(.nbg){background:var(--paper);overflow-x:clip}
   .n-hero-tags{position:absolute;top:14px;left:16px;display:flex;gap:6px;z-index:4}
   .n-tag{display:inline-flex;align-items:center;height:24px;padding:0 8px;background:var(--ink);color:var(--yellow)}
   .n-tag.n-cyan{background:var(--cyan);color:var(--ink)}
-  .n-hero-chip{position:absolute;right:12px;bottom:34px;z-index:4;background:var(--paper);color:var(--ink);padding:7px 10px;border-left:5px solid var(--cyan);font-size:12px}
-  .n-hero-chip b{display:block;font-size:13px}
   .n-hero-copy{background:var(--purple);color:#fff;padding:26px 20px 26px;margin-top:-22px;position:relative;z-index:3;clip-path:polygon(0 22px,100% 0,100% 100%,0 100%)}
   .n-hero-copy h1{font-size:52px;color:#fff;margin-top:4px}
   .n-hero-sub{margin-top:10px;font-size:15px;color:#E6DDEA}
@@ -994,8 +989,6 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
   .n-hero-giant{animation:n-bate .7s var(--n-sai) .25s backwards}
   @keyframes n-bate{from{transform:scale(1.7);opacity:0}}
   .n-hero-copy > *{animation:n-entra-lado .7s var(--n-sai) backwards;animation-delay:calc(var(--d,0)*70ms)}
-  .n-hero-chip{animation:n-chip .5s var(--n-soco) .85s backwards}
-  @keyframes n-chip{from{transform:translateX(130%)}}
   .n-fighter{animation:n-fatia .6s var(--n-sai) backwards;animation-delay:calc(var(--i)*60ms + .3s);transition:flex .45s var(--n-sai),filter .3s}
   @keyframes n-fatia{from{transform:translateY(105%)}}
   .n-fighter img{transition:transform .5s var(--n-sai)}
