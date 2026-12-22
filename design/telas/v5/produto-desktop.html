@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NBG v5 — Produto Desktop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800..900&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#140A17; --purple:#2A0F2C; --paper:#F7F4EE; --white:#fff; --orange:#FF6600; --cyan:#00B1CE;
+  --yellow:#F5B800; --pix:#0E7A4F; --line:#E3DDE6; --muted:#5E5266;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border-radius:0}
+html{background:var(--paper);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body{width:1440px;margin:0 auto;background:var(--paper);overflow-x:hidden}
+img{display:block;max-width:100%}
+button,input,select,textarea,a{font-family:inherit;color:inherit}
+a{text-decoration:none}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.tabular{font-variant-numeric:tabular-nums}
+.display{font-family:'Anybody',sans-serif;font-weight:900;text-transform:uppercase;line-height:.88;letter-spacing:-.01em}
+.pixel-step{clip-path:polygon(12px 0,calc(100% - 12px) 0,calc(100% - 12px) 6px,calc(100% - 6px) 6px,calc(100% - 6px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 6px) calc(100% - 12px),calc(100% - 6px) calc(100% - 6px),calc(100% - 12px) calc(100% - 6px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 6px),6px calc(100% - 6px),6px calc(100% - 12px),0 calc(100% - 12px),0 12px,6px 12px,6px 6px,12px 6px)}
+.micro{font-family:'Space Mono',monospace;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.wrap{max-width:1312px;margin:0 auto;padding:0 64px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 28px;font-size:16px;font-weight:800;border:none;white-space:nowrap}
+.btn-buy{background:var(--orange);color:var(--ink)}
+.btn-buy:hover{background:#ff771c}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.btn-sm{min-height:40px;padding:8px 16px;font-size:14px}
+.tag{display:inline-flex;align-items:center;height:26px;padding:0 9px;background:var(--yellow);color:var(--ink)}
+.tag.cyan{background:var(--cyan)}
+.tag.ink{background:var(--ink);color:var(--yellow)}
+.tag.pix{background:#D9F6EA;color:var(--pix)}
+
+/* topbar */
+.topbar{background:var(--ink);color:var(--paper);height:38px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:14px;font-weight:600}
+.topbar .sep{width:5px;height:5px;background:var(--cyan);display:inline-block}
+.topbar b{color:var(--yellow);font-weight:800}
+
+/* header */
+.header{position:sticky;top:0;z-index:50;background:#fff;height:80px;border-bottom:1px solid var(--line)}
+.header .wrap{height:100%;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:36px;max-width:1440px;padding:0 48px}
+.brand img{height:46px;width:auto}
+.nav{display:flex;gap:28px;justify-content:center}
+.nav a{font-size:15px;font-weight:700;min-height:44px;display:inline-flex;align-items:center;border-bottom:3px solid transparent}
+.nav a:hover,.nav a.active{border-bottom-color:var(--cyan)}
+.actions{display:flex;align-items:center;gap:10px}
+.search{display:flex;align-items:center;gap:10px;background:var(--paper);border:1.5px solid #CFC6D4;height:46px;padding:0 14px;width:300px}
+.search input{border:none;background:transparent;outline:none;font-size:15px;width:100%}
+.iconbtn{width:46px;height:46px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;position:relative}
+.cart-count{position:absolute;top:4px;right:2px;background:var(--orange);color:var(--ink);font-size:12px;font-weight:800;min-width:20px;height:20px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+
+/* breadcrumb & page head */
+.crumb{background:#fff;border-bottom:1px solid var(--line);padding:12px 0;font-size:14px;color:var(--muted);font-weight:600}
+.crumb .wrap{display:flex;align-items:center;gap:10px}
+.crumb b{color:var(--ink)}
+.page-banner{background:var(--purple);color:#fff;padding:42px 0;position:relative;overflow:hidden}
+.page-banner::after{content:"";position:absolute;right:-40px;top:0;bottom:0;width:340px;background:var(--orange);clip-path:polygon(90px 0,100% 0,100% 100%,0 100%);opacity:.14;pointer-events:none}
+.page-banner .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;position:relative;z-index:2}
+.page-banner h1{font-size:64px;margin-top:10px}
+.page-banner p{color:#DDD3E3;font-size:17px;max-width:600px;margin-top:10px}
+
+/* product card */
+.pcard{background:#fff;border:1.5px solid var(--line);display:flex;flex-direction:column;transition:border-color .15s}
+.pcard:hover{border-color:var(--ink)}
+.pcard-media{position:relative;aspect-ratio:4/5;overflow:hidden;background:#EAE4DC;display:flex;align-items:center;justify-content:center}
+.pcard-media.cutout img{height:92%;width:auto;object-fit:contain}
+.pcard-media.photo img{width:100%;height:100%;object-fit:cover;object-position:center top}
+.pcard-tags{position:absolute;top:10px;left:10px;display:flex;gap:6px;z-index:2}
+.pcard-body{padding:16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.pcard-series{color:var(--muted);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.pcard-name{font-size:18px;font-weight:800;line-height:1.2}
+.pcard-price{display:flex;align-items:baseline;gap:10px;margin-top:2px}
+.pcard-price strong{font-size:22px;font-weight:800}
+.pcard-price span{font-size:13px;color:var(--muted);font-weight:600}
+.pcard-pix{font-size:14px;font-weight:800;color:var(--pix)}
+.pcard-sizes{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.sz{min-width:34px;height:30px;padding:0 6px;border:1.5px solid #CFC6D4;background:#fff;font-size:12px;font-weight:800}
+.sz.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pcard-cta{margin-top:auto;padding-top:10px}
+.pcard-cta .btn{width:100%;min-height:44px;font-size:14px;padding:10px 14px}
+
+/* trust & footer */
+.trust{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.trust .wrap{display:grid;grid-template-columns:repeat(4,1fr);padding-top:24px;padding-bottom:24px}
+.trust-item{display:flex;align-items:center;gap:14px;font-weight:800;font-size:15px;padding:0 16px;border-left:1px solid var(--line)}
+.trust-item:first-child{border-left:none;padding-left:0}
+.trust-item .ic{width:40px;height:40px;background:var(--paper);display:flex;align-items:center;justify-content:center;flex:none;font-weight:900}
+.trust-item small{display:block;font-weight:600;color:var(--muted);font-size:13px}
+
+.footer{background:var(--purple);color:#E6DDEA;padding:56px 0 28px}
+.foot-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr;gap:40px}
+.foot-grid img{height:50px;width:auto;margin-bottom:16px}
+.footer h4{color:#fff;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px}
+.footer ul{list-style:none;display:flex;flex-direction:column;gap:9px}
+.footer li a{font-size:15px;font-weight:600}
+.footer li a:hover{color:#fff;text-decoration:underline}
+.foot-brand p{font-size:15px;max-width:300px}
+.social{display:flex;gap:10px;margin-top:16px}
+.social a{border:1.5px solid rgba(255,255,255,.4);padding:8px 12px;font-weight:800;font-size:14px;color:#fff}
+.pay{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pay span{background:#fff;color:var(--ink);font-size:12px;font-weight:800;padding:5px 8px;min-width:46px;text-align:center}
+.pay span.pix{background:#32BCAD;color:#062b27}
+.foot-bottom{margin-top:36px;padding-top:20px;border-top:1px solid rgba(255,255,255,.15);display:flex;justify-content:space-between;font-size:14px}
+
+  .pdp{padding:36px 0 64px}
+  .pdp-grid{display:grid;grid-template-columns:1.1fr 520px;gap:48px;align-items:start}
+  .gal{display:grid;grid-template-columns:92px 1fr;gap:14px}
+  .thumbs{display:flex;flex-direction:column;gap:10px}
+  .thumb{border:2px solid var(--line);background:#EAE4DC;aspect-ratio:4/5;overflow:hidden;padding:0}
+  .thumb.on{border-color:var(--ink);box-shadow:3px 3px 0 var(--orange)}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .stage{position:relative;aspect-ratio:4/5;background:var(--yellow);border:2px solid var(--ink);overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .stage-giant{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:150px;color:rgba(20,10,23,.12);pointer-events:none}
+  .stage img{position:relative;z-index:2;max-height:92%;width:auto;object-fit:contain}
+  .stage.photo img{width:100%;height:100%;max-height:none;object-fit:cover}
+  .stage-tags{position:absolute;top:16px;left:16px;display:flex;gap:8px;z-index:4}
+  .buybox{background:#fff;border:2px solid var(--ink);padding:28px}
+  .pdp-title{font-size:44px;margin-top:8px}
+  .pdp-price-box{margin-top:18px;padding:16px;background:var(--paper);border-left:5px solid var(--pix);display:flex;align-items:flex-end;justify-content:space-between}
+  .pdp-price{font-size:38px;font-weight:800;line-height:1}
+  .pdp-pix{font-size:20px;font-weight:800;color:var(--pix);line-height:1.1}
+  .size-head{display:flex;justify-content:space-between;align-items:center;margin-top:22px;margin-bottom:10px}
+  .size-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+  .szb{height:46px;border:2px solid #CFC6D4;background:#fff;font-size:15px;font-weight:800}
+  .szb.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .qty-row{display:flex;gap:12px;margin-top:20px}
+  .qty{display:flex;border:2px solid var(--ink);background:#fff;height:52px}
+  .qty button{width:44px;border:none;background:transparent;font-size:20px;font-weight:800}
+  .qty span{width:42px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px}
+  .combo-alert{margin-top:14px;background:var(--yellow);padding:11px 14px;font-size:14px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+  .ship-box{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+  .cep-row{display:flex;gap:8px;margin-top:8px}
+  .cep-row input{flex:1;height:44px;border:1.5px solid var(--ink);padding:0 12px;font-size:15px;font-weight:600}
+  .ship-res{margin-top:12px;background:var(--paper);padding:12px 14px;font-size:13.5px;display:flex;flex-direction:column;gap:6px}
+  .ship-line{display:flex;justify-content:space-between;font-weight:700}
+  .specs{margin-top:52px;display:grid;grid-template-columns:1fr 1fr;gap:32px}
+  .spec-card{background:#fff;border:2px solid var(--ink);padding:26px}
+  .spec-card h2{font-size:28px;margin-bottom:14px}
+  .spec-list{list-style:none;display:flex;flex-direction:column;gap:10px;font-size:15px}
+  .spec-list li{display:flex;gap:10px}
+  .rel{padding:52px 0 64px;background:#fff;border-top:2px solid var(--ink)}
+  .rel h2{font-size:44px;margin-bottom:24px}
+  .rel-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+  <span>Frete grátis <b>Sul/Sudeste</b> acima de R$ 250</span><i class="sep"></i>
+  <span>Demais regiões acima de R$ 350</span><i class="sep"></i>
+  <span><b>5% OFF no Pix</b></span><i class="sep"></i>
+  <span>3x sem juros · 1ª troca grátis</span>
+</div>
+<header class="header">
+  <div class="wrap">
+    <a href="#" class="brand" aria-label="NBG Store — início"><img src="../../../tema/camada/static/images/nbg/logo.png" alt="Noobs Games Store"></a>
+    <nav class="nav" aria-label="Navegação principal">
+      <a href="#" class="">Lançamentos</a><a href="#" class="active">Oversized</a><a href="#" class="">Samurai</a><a href="#" class="">Universos</a><a href="#" class="">Combos</a>
+    </nav>
+    <div class="actions">
+      <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><input id="globalSearch" type="search" value="" placeholder="Busque personagem ou série" aria-label="Buscar"></label>
+      <button class="iconbtn" aria-label="Minha conta"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg></button>
+      <button class="iconbtn" aria-label="Carrinho"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg><span id="cartBadge" class="cart-count tabular">2</span></button>
+    </div>
+  </div>
+</header>
+  <div class="crumb"><div class="wrap"><a href="#">Início</a><span>/</span><a href="#">Oversized</a><span>/</span><a href="#">Mortal Kombat</a><span>/</span><b>Oversized Scorpion</b></div></div>
+  <main class="pdp">
+    <div class="wrap">
+      <div class="pdp-grid">
+        <div class="gal">
+          <div class="thumbs">
+            <button class="thumb on" onclick="setImg(0,this)"><img src="../../../tema/camada/static/images/nbg/recorte-scorpion.webp" alt="Costas Scorpion"></button>
+            <button class="thumb" onclick="setImg(1,this)"><img src="../../../tema/camada/static/images/nbg/foto-frente.webp" alt="Frente minimalista"></button>
+            <button class="thumb" onclick="setImg(2,this)"><img src="../../../tema/camada/static/images/nbg/foto-gola.webp" alt="Detalhe gola 3cm"></button>
+            <button class="thumb" onclick="setImg(3,this)"><img src="../../../tema/camada/static/images/nbg/foto-yusuke.webp" alt="Caimento oversized"></button>
+          </div>
+          <div class="stage" id="mainStage">
+            <div class="stage-tags"><span class="tag micro">DROP 01</span><span class="tag ink micro">ESTAMPA A2</span></div>
+            <div class="stage-giant display" id="stageWord">SCORPION</div>
+            <img id="mainImg" src="../../../tema/camada/static/images/nbg/recorte-scorpion.webp" alt="Oversized Scorpion">
+          </div>
+        </div>
+        <div class="buybox">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="micro" style="color:var(--cyan)">MORTAL KOMBAT · FIGHTER SERIES</span>
+            <span class="micro" style="color:var(--muted)">SKU NBG-OV-SCORP</span>
+          </div>
+          <h1 class="display pdp-title">OVERSIZED SCORPION</h1>
+          <p style="margin-top:8px;color:var(--muted);font-size:15px">Estampa gigante A2 nas costas com toque macio + frente minimalista. Algodão 100% encorpado de confecção própria no RJ.</p>
+          <div class="pdp-price-box tabular">
+            <div>
+              <div class="pdp-price">R$ 125,00</div>
+              <div style="font-size:13.5px;color:var(--muted);font-weight:700;margin-top:4px">em até 3x de R$ 41,67 sem juros</div>
+            </div>
+            <div style="text-align:right">
+              <div class="pdp-pix">R$ 118,75</div>
+              <div class="micro" style="color:var(--pix);font-size:11px">5% OFF NO PIX</div>
+            </div>
+          </div>
+          <div class="size-head">
+            <span style="font-weight:800;font-size:15px">Tamanho: <b id="pickedSz">G</b></span>
+            <a href="#guia-medidas" style="font-size:13.5px;font-weight:800;border-bottom:2px solid var(--ink)">Tabela de medidas (P ao G3)</a>
+          </div>
+          <div class="size-grid">
+            <button type="button" class="szb " onclick="pickPdpSize('P',this)">P</button><button type="button" class="szb " onclick="pickPdpSize('M',this)">M</button><button type="button" class="szb on" onclick="pickPdpSize('G',this)">G</button><button type="button" class="szb " onclick="pickPdpSize('GG',this)">GG</button><button type="button" class="szb " onclick="pickPdpSize('G1',this)">G1</button><button type="button" class="szb " onclick="pickPdpSize('G2',this)">G2</button><button type="button" class="szb " onclick="pickPdpSize('G3',this)">G3</button>
+          </div>
+          <div class="qty-row">
+            <div class="qty">
+              <button type="button" onclick="chgQty(-1)">−</button>
+              <span id="pdpQty" class="tabular">1</span>
+              <button type="button" onclick="chgQty(1)">+</button>
+            </div>
+            <button type="button" class="btn btn-buy pixel-step" style="flex:1" onclick="addPdp()">Adicionar à sacola</button>
+          </div>
+          <div class="combo-alert" id="comboNote">
+            <span>⚡ Leve 2+ peças e ganhe 10% OFF automático</span>
+            <span class="tabular">R$ 112,50/peça</span>
+          </div>
+          <div class="ship-box">
+            <div style="font-weight:800;font-size:14px">Calcular frete e prazo</div>
+            <div class="cep-row">
+              <input id="cepIn" type="text" value="26210-000" placeholder="00000-000" maxlength="9">
+              <button type="button" class="btn btn-dark btn-sm" onclick="calcCep()">Calcular</button>
+            </div>
+            <div class="ship-res tabular" id="shipRes">
+              <div class="ship-line"><span>Loggi / PAC Econômico (3–5 dias úteis)</span><span style="color:var(--pix)">R$ 14,90</span></div>
+              <div class="ship-line"><span>SEDEX Expresso (1–2 dias úteis)</span><span>R$ 26,40</span></div>
+              <div style="font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px;margin-top:2px">Frete grátis econômico: <b>Sul/Sudeste acima de R$ 250</b> · <b>Demais regiões acima de R$ 350</b>.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="specs" id="guia-medidas">
+        <div class="spec-card">
+          <span class="tag micro">DETALHES DA PEÇA</span>
+          <h2 class="display" style="margin-top:10px">FEITA PRA DURAR</h2>
+          <ul class="spec-list">
+            <li><b>•</b><span><b>Malha encorpada:</b> 100% algodão fio 30.1 penteado, toque macio e estrutura firme que não deforma.</span></li>
+            <li><b>•</b><span><b>Gola canelada 3cm:</b> acabamento reforçado ombro a ombro, sem esgarçar após lavagens.</span></li>
+            <li><b>•</b><span><b>Estampa gigante A2:</b> arte nas costas em alta definição + frente limpa com detalhe discreto.</span></li>
+            <li><b>•</b><span><b>Modelagem Oversized real:</b> ombro deslocado e caimento solto do P ao G3.</span></li>
+            <li><b>•</b><span><b>Produção própria no RJ:</b> cada peça passa por revisão manual em Nova Iguaçu antes do envio.</span></li>
+          </ul>
+        </div>
+        <div class="spec-card">
+          <span class="tag cyan micro">GUIA DE MEDIDAS</span>
+          <h2 class="display" style="margin-top:10px">TABELA OVERSIZED (P AO G3)</h2>
+          <p style="font-size:14px;color:var(--muted)">Compare com uma camiseta sua esticada em superfície plana. Variação de até 2 cm.</p>
+          
+<table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px" class="tabular">
+  <thead><tr style="background:var(--purple);color:#fff"><th style="padding:8px;text-align:left">Tamanho</th><th style="padding:8px;text-align:center">Largura (cm)</th><th style="padding:8px;text-align:center">Comprimento (cm)</th><th style="padding:8px;text-align:center">Manga (cm)</th></tr></thead>
+  <tbody>
+    <tr style="border-bottom:1px solid var(--line);background:#fff"><td style="padding:7px 8px;font-weight:800">P</td><td style="text-align:center">55</td><td style="text-align:center">73</td><td style="text-align:center">23</td></tr>
+    <tr style="border-bottom:1px solid var(--line);background:var(--paper)"><td style="padding:7px 8px;font-weight:800">M</td><td style="text-align:center">58</td><td style="text-align:center">75</td><td style="text-align:center">24</td></tr>
+    <tr style="border-bottom:1px solid var(--line);background:#fff"><td style="padding:7px 8px;font-weight:800">G</td><td style="text-align:center">61</td><td style="text-align:center">78</td><td style="text-align:center">25</td></tr>
+    <tr style="border-bottom:1px solid var(--line);background:var(--paper)"><td style="padding:7px 8px;font-weight:800">GG</td><td style="text-align:center">64</td><td style="text-align:center">80</td><td style="text-align:center">26</td></tr>
+    <tr style="border-bottom:1px solid var(--line);background:#fff"><td style="padding:7px 8px;font-weight:800">G1</td><td style="text-align:center">67</td><td style="text-align:center">83</td><td style="text-align:center">27</td></tr>
+    <tr style="border-bottom:1px solid var(--line);background:var(--paper)"><td style="padding:7px 8px;font-weight:800">G2</td><td style="text-align:center">70</td><td style="text-align:center">85</td><td style="text-align:center">28</td></tr>
+    <tr style="background:#fff"><td style="padding:7px 8px;font-weight:800">G3</td><td style="text-align:center">73</td><td style="text-align:center">88</td><td style="text-align:center">29</td></tr>
+  </tbody>
+</table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <section class="rel">
+    <div class="wrap">
+      <span class="tag micro">COMPLETE SEU COMBO · 10% OFF NA 2ª PEÇA</span>
+      <h2 class="display" style="margin-top:10px">QUEM LEVOU SCORPION TAMBÉM LEVOU</h2>
+      <div class="rel-grid">
+        <article class="pcard" data-universe="Games" data-model="Oversized" data-name="oversized sub-zero mortal kombat games fighter series">
+    <div class="pcard-media cutout" style="background:#00B1CE">
+      <div class="pcard-tags">
+        <span class="tag micro">DESTAQUE</span>
+        <span class="tag ink micro">ESTAMPA A2</span>
+      </div>
+      <img src="../../../tema/camada/static/images/nbg/recorte-subzero.webp" alt="Oversized Sub-Zero">
+    </div>
+    <div class="pcard-body">
+      <div class="pcard-series">Mortal Kombat</div>
+      <h3 class="pcard-name">Oversized Sub-Zero</h3>
+      <div class="pcard-price tabular"><strong>R$ 125,00</strong><span>3x R$ 41,67</span></div>
+      <div class="pcard-pix tabular">R$ 118,75 no Pix · 5% OFF</div>
+      <div class="pcard-sizes">
+        <button type="button" class="sz " onclick="pickSize(this)">P</button><button type="button" class="sz " onclick="pickSize(this)">M</button><button type="button" class="sz on" onclick="pickSize(this)">G</button><button type="button" class="sz " onclick="pickSize(this)">GG</button><button type="button" class="sz " onclick="pickSize(this)">G1</button><button type="button" class="sz " onclick="pickSize(this)">G2</button><button type="button" class="sz " onclick="pickSize(this)">G3</button>
+      </div>
+      <div class="pcard-cta"><button type="button" class="btn btn-buy pixel-step" onclick="quickAdd(this)">Adicionar à sacola</button></div>
+    </div>
+  </article><article class="pcard" data-universe="Heróis" data-model="Oversized" data-name="oversized wolverine x-men heróis ">
+    <div class="pcard-media cutout" style="background:#F5B800">
+      <div class="pcard-tags">
+        <span class="tag micro">NEW</span>
+        <span class="tag ink micro">ESTAMPA A2</span>
+      </div>
+      <img src="../../../tema/camada/static/images/nbg/recorte-wolverine.webp" alt="Oversized Wolverine">
+    </div>
+    <div class="pcard-body">
+      <div class="pcard-series">X-Men</div>
+      <h3 class="pcard-name">Oversized Wolverine</h3>
+      <div class="pcard-price tabular"><strong>R$ 125,00</strong><span>3x R$ 41,67</span></div>
+      <div class="pcard-pix tabular">R$ 118,75 no Pix · 5% OFF</div>
+      <div class="pcard-sizes">
+        <button type="button" class="sz " onclick="pickSize(this)">P</button><button type="button" class="sz " onclick="pickSize(this)">M</button><button type="button" class="sz on" onclick="pickSize(this)">G</button><button type="button" class="sz " onclick="pickSize(this)">GG</button><button type="button" class="sz " onclick="pickSize(this)">G1</button><button type="button" class="sz " onclick="pickSize(this)">G2</button><button type="button" class="sz " onclick="pickSize(this)">G3</button>
+      </div>
+      <div class="pcard-cta"><button type="button" class="btn btn-buy pixel-step" onclick="quickAdd(this)">Adicionar à sacola</button></div>
+    </div>
+  </article><article class="pcard" data-universe="Games" data-model="Oversized" data-name="oversized terry bogard the king of fighters games fighter series">
+    <div class="pcard-media cutout" style="background:#FF6600">
+      <div class="pcard-tags">
+        <span class="tag micro">FIGHTER</span>
+        <span class="tag ink micro">ESTAMPA A2</span>
+      </div>
+      <img src="../../../tema/camada/static/images/nbg/recorte-terry.webp" alt="Oversized Terry Bogard">
+    </div>
+    <div class="pcard-body">
+      <div class="pcard-series">The King of Fighters</div>
+      <h3 class="pcard-name">Oversized Terry Bogard</h3>
+      <div class="pcard-price tabular"><strong>R$ 125,00</strong><span>3x R$ 41,67</span></div>
+      <div class="pcard-pix tabular">R$ 118,75 no Pix · 5% OFF</div>
+      <div class="pcard-sizes">
+        <button type="button" class="sz " onclick="pickSize(this)">P</button><button type="button" class="sz " onclick="pickSize(this)">M</button><button type="button" class="sz on" onclick="pickSize(this)">G</button><button type="button" class="sz " onclick="pickSize(this)">GG</button><button type="button" class="sz " onclick="pickSize(this)">G1</button><button type="button" class="sz " onclick="pickSize(this)">G2</button><button type="button" class="sz " onclick="pickSize(this)">G3</button>
+      </div>
+      <div class="pcard-cta"><button type="button" class="btn btn-buy pixel-step" onclick="quickAdd(this)">Adicionar à sacola</button></div>
+    </div>
+  </article><article class="pcard" data-universe="Games" data-model="Oversized" data-name="oversized iori yagami the king of fighters games fighter series">
+    <div class="pcard-media cutout" style="background:#2A0F2C">
+      <div class="pcard-tags">
+        <span class="tag micro">FIGHTER</span>
+        <span class="tag ink micro">ESTAMPA A2</span>
+      </div>
+      <img src="../../../tema/camada/static/images/nbg/recorte-iori.webp" alt="Oversized Iori Yagami">
+    </div>
+    <div class="pcard-body">
+      <div class="pcard-series">The King of Fighters</div>
+      <h3 class="pcard-name">Oversized Iori Yagami</h3>
+      <div class="pcard-price tabular"><strong>R$ 125,00</strong><span>3x R$ 41,67</span></div>
+      <div class="pcard-pix tabular">R$ 118,75 no Pix · 5% OFF</div>
+      <div class="pcard-sizes">
+        <button type="button" class="sz " onclick="pickSize(this)">P</button><button type="button" class="sz " onclick="pickSize(this)">M</button><button type="button" class="sz on" onclick="pickSize(this)">G</button><button type="button" class="sz " onclick="pickSize(this)">GG</button><button type="button" class="sz " onclick="pickSize(this)">G1</button><button type="button" class="sz " onclick="pickSize(this)">G2</button><button type="button" class="sz " onclick="pickSize(this)">G3</button>
+      </div>
+      <div class="pcard-cta"><button type="button" class="btn btn-buy pixel-step" onclick="quickAdd(this)">Adicionar à sacola</button></div>
+    </div>
+  </article>
+      </div>
+    </div>
+  </section>
+  <section class="trust">
+  <div class="wrap">
+    <div class="trust-item"><span class="ic">A2</span><div>Estampa gigante A2<small>Algodão 100% encorpado</small></div></div>
+    <div class="trust-item"><span class="ic">5%</span><div>5% OFF no Pix<small>Ou 3x sem juros no cartão</small></div></div>
+    <div class="trust-item"><span class="ic">RJ</span><div>Confecção própria<small>Nova Iguaçu · RJ desde 2015</small></div></div>
+    <div class="trust-item"><span class="ic">1ª</span><div>1ª troca grátis<small>Rastreio e suporte no WhatsApp</small></div></div>
+  </div>
+</section>
+  <footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <img src="../../../tema/camada/static/images/nbg/logo.png" alt="Noobs Games Store">
+        <p>Streetwear oversized com estampa A2 de animes, games e cultura pop. Confecção própria no Rio de Janeiro.</p>
+        <div class="social"><a href="https://instagram.com/nbghouse">Instagram @nbghouse</a><a href="#">WhatsApp</a></div>
+      </div>
+      <div><h4>Comprar</h4><ul><li><a href="#">Lançamentos</a></li><li><a href="#">Oversized</a></li><li><a href="#">Samurai</a></li><li><a href="#">Moletons</a></li><li><a href="#">Mousepads</a></li><li><a href="#">Combos</a></li></ul></div>
+      <div><h4>Ajuda</h4><ul><li><a href="#">Trocas e devoluções</a></li><li><a href="#">Envio e frete</a></li><li><a href="#">Rastrear pedido</a></li><li><a href="#">Tabela de medidas</a></li><li><a href="#">Fale no WhatsApp</a></li></ul></div>
+      <div>
+        <h4>NBG</h4><ul><li><a href="#">Nossa história</a></li><li><a href="#">Nova Iguaçu · RJ</a></li></ul>
+        <h4 style="margin-top:22px">Pagamento</h4>
+        <div class="pay"><span class="pix">Pix</span><span>Visa</span><span>Master</span><span>Elo</span><span>Hiper</span><span>Amex</span><span>Boleto</span></div>
+      </div>
+    </div>
+    <div class="foot-bottom"><span>NBGStore · CNPJ 48.369.900/0001-37 · nbgstore.com.br</span><span>Sua loja noob &lt;3</span></div>
+  </div>
+</footer>
+  
+<script>
+function pickSize(btn){
+  btn.parentElement.querySelectorAll('.sz').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function quickAdd(btn){
+  const badge=document.getElementById('cartBadge');
+  if(badge) badge.textContent=String(Number(badge.textContent||0)+1);
+  const orig=btn.textContent;
+  btn.textContent='Adicionado ✓';
+  btn.style.background='#0E7A4F'; btn.style.color='#fff';
+  setTimeout(()=>{btn.textContent=orig; btn.style.background=''; btn.style.color='';},1200);
+}
+
+  const IMGS = [
+    {src:'../../../tema/camada/static/images/nbg/recorte-scorpion.webp', photo:false, bg:'#F5B800', word:'SCORPION'},
+    {src:'../../../tema/camada/static/images/nbg/foto-frente.webp', photo:true, bg:'#EAE4DC', word:''},
+    {src:'../../../tema/camada/static/images/nbg/foto-gola.webp', photo:true, bg:'#EAE4DC', word:''},
+    {src:'../../../tema/camada/static/images/nbg/foto-yusuke.webp', photo:true, bg:'#EAE4DC', word:''}
+  ];
+  function setImg(i, btn){
+    document.querySelectorAll('.thumb').forEach(t=>t.classList.remove('on'));
+    btn.classList.add('on');
+    const st=document.getElementById('mainStage');
+    const im=document.getElementById('mainImg');
+    const wd=document.getElementById('stageWord');
+    im.src=IMGS[i].src; st.style.background=IMGS[i].bg;
+    st.classList.toggle('photo', IMGS[i].photo);
+    wd.textContent=IMGS[i].word;
+  }
+  function pickPdpSize(s, btn){
+    document.querySelectorAll('.szb').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById('pickedSz').textContent=s;
+  }
+  let q=1;
+  function chgQty(d){
+    q=Math.max(1,q+d);
+    document.getElementById('pdpQty').textContent=String(q);
+    document.getElementById('comboNote').innerHTML = q>=2
+      ? '<span>✓ 10% OFF progressivo aplicado ('+q+' peças)</span><span class="tabular">R$ '+(q*112.5).toFixed(2).replace('.',',')+'</span>'
+      : '<span>⚡ Leve 2+ peças e ganhe 10% OFF automático</span><span class="tabular">R$ 112,50/peça</span>';
+  }
+  function addPdp(){
+    const b=document.getElementById('cartBadge');
+    b.textContent=String(Number(b.textContent||0)+q);
+  }
+  function calcCep(){
+    const v=(document.getElementById('cepIn').value||'').replace(/\D/g,'');
+    const isNE = v.startsWith('4')||v.startsWith('5')||v.startsWith('6');
+    document.getElementById('shipRes').innerHTML = isNE
+      ? '<div class="ship-line"><span>PAC / Loggi Econômico (6–9 dias úteis)</span><span style="color:var(--pix)">R$ 24,90</span></div><div class="ship-line"><span>SEDEX Expresso (3–4 dias úteis)</span><span>R$ 68,50</span></div><div style="font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px">Norte/Nordeste/CO: <b>frete grátis econômico acima de R$ 350</b>.</div>'
+      : '<div class="ship-line"><span>Loggi / PAC Econômico (3–5 dias úteis)</span><span style="color:var(--pix)">R$ 14,90</span></div><div class="ship-line"><span>SEDEX Expresso (1–2 dias úteis)</span><span>R$ 26,40</span></div><div style="font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px">Sul/Sudeste: <b>frete grátis econômico acima de R$ 250</b>.</div>';
+  }
+  </script>
+</body>
+</html>

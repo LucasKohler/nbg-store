@@ -1,0 +1,11 @@
+{
+  "sections": {
+    "catalogo": {
+      "type": "nbg-catalogo",
+      "settings": {}
+    }
+  },
+  "order": [
+    "catalogo"
+  ]
+}

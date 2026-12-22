@@ -1,0 +1,16 @@
+{
+  "sections": {
+    "sacola": {
+      "type": "nbg-sacola",
+      "settings": {
+        "produtos": {
+          "kind": "collection",
+          "id": "primary"
+        }
+      }
+    }
+  },
+  "order": [
+    "sacola"
+  ]
+}
