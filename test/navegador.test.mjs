@@ -168,6 +168,30 @@ test('frete: vale a última variação, mesmo com respostas fora de ordem', asyn
   assert.equal(await resposta.textContent(), `frete ${atual}`)
 })
 
+test('frete: voltar ao mesmo tamanho com outro CEP não traz a resposta do CEP antigo', async (t) => {
+  const p = await abrir(t, '/produtos/oversized-scorpion/', { reducedMotion: 'reduce' })
+  const pedidos = []
+  await p.route('**/frete/', (r) => pedidos.push({ corpo: new URLSearchParams(r.request().postData()), r }))
+  const responder = ({ corpo, r }) => r.fulfill({ json: { success: true, html: `CEP ${corpo.get('cep')}` } })
+  const chegar = async (n) => { for (let i = 0; pedidos.length < n && i < 100; i++) await p.waitForTimeout(20); assert.equal(pedidos.length, n) }
+  const resposta = p.locator('.js-shipping-calculator-response')
+  await p.locator('.n-buybox [data-opcao=M]').click()
+  await p.fill('.js-shipping-input', '11111111')
+  await p.locator('.js-calculate-shipping').click()
+  await chegar(1)
+  await p.locator('.n-buybox [data-opcao=G]').click()
+  await chegar(2)
+  await p.fill('.js-shipping-input', '22222222')
+  await p.locator('.n-buybox [data-opcao=M]').click()
+  await chegar(3)
+  assert.equal(pedidos[0].corpo.get('variant_id'), pedidos[2].corpo.get('variant_id'))
+  await responder(pedidos[2])
+  await resposta.waitFor({ state: 'visible' })
+  await responder(pedidos[0])
+  await p.waitForTimeout(150)
+  assert.equal(await resposta.textContent(), 'CEP 22222222')
+})
+
 test('o selo de desconto da sacola acompanha a quantidade', async (t) => {
   await fetch(`${B}/comprar/`, { method: 'POST', headers: { 'x-ajax': '1' }, body: new URLSearchParams({ add_to_cart: 104, 'variation[0]': 'G', quantity: 2 }) })
   const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })

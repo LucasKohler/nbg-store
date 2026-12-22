@@ -589,20 +589,22 @@
       animar(qtd, [{ transform: `translateY(${-60 * Number(b.dataset.qtd)}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: SAI })
     }))
     const botao = um('[data-nbg-linha-compra] [data-nbg-add]', pagina)
-    // O ls.js mostra qualquer resposta de frete que chega. A de uma variação que já
-    // não é a escolhida fica sem retorno, e só a da escolhida aparece.
+    // O ls.js mostra qualquer resposta de frete que chega. Só a do último pedido, e da
+    // variação escolhida, tem retorno: tamanho e CEP podem mudar com pedidos a caminho.
     const idFrete = um('#shipping-variant-id')
     let cotando = 0
+    let ultimo = 0
     if (idFrete) {
       const buscar = window.fetch
       window.fetch = async (...pedido) => {
         const corpo = pedido[1]?.body
         if (!(corpo instanceof URLSearchParams) || corpo.get('originShippingCalculation') !== 'productDetail') return buscar(...pedido)
         const id = corpo.get('variant_id')
+        const vez = ++ultimo
         cotando++
         const [resposta, erro] = await buscar(...pedido).then(async (r) => { await r.clone().arrayBuffer(); return [r] }).catch((e) => [null, e])
         setTimeout(() => { cotando-- })
-        if (id !== idFrete.value) return new Promise(() => {})
+        if (vez !== ultimo || id !== idFrete.value) return new Promise(() => {})
         if (erro) throw erro
         return resposta
       }
