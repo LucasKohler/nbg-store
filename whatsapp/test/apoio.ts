@@ -1,0 +1,446 @@
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import type { Banco, Contexto, Envio, Pedido, Sentenca, ResultadoBanco } from "../src/tipos.ts";
+import { configDeAmbiente } from "../src/config.ts";
+
+type ValorBind = string | number | null | undefined | boolean;
+
+class SentencaFalsa implements Sentenca {
+  db: DatabaseSync;
+  sql: string;
+  valores: ValorBind[];
+
+  constructor(db: DatabaseSync, sql: string, valores: ValorBind[] = []) {
+    this.db = db;
+    this.sql = sql;
+    this.valores = valores;
+  }
+
+  bind(...valores: unknown[]): Sentenca {
+    return new SentencaFalsa(this.db, this.sql, valores as ValorBind[]);
+  }
+
+  async run(): Promise<ResultadoBanco> {
+    const resultado = this.db.prepare(this.sql).run(...this.valores);
+    return {
+      success: true,
+      meta: {
+        changes: Number(resultado.changes),
+        last_row_id: Number(resultado.lastInsertRowid),
+      },
+    };
+  }
+
+  async first<T = Record<string, unknown>>(): Promise<T | null> {
+    const linha = this.db.prepare(this.sql).get(...this.valores);
+    if (linha === undefined) return null;
+    return { ...linha } as T;
+  }
+
+  async all<T = Record<string, unknown>>(): Promise<ResultadoBanco<T>> {
+    const linhas = this.db.prepare(this.sql).all(...this.valores);
+    return {
+      success: true,
+      results: linhas.map((linha) => ({ ...linha }) as T),
+    };
+  }
+}
+
+/** D1 simulado sobre SQLite de verdade, aplicando a migração real. */
+export class BancoFalso implements Banco {
+  db: DatabaseSync;
+
+  constructor() {
+    this.db = new DatabaseSync(":memory:");
+    const caminho = new URL("../migrations/0001_inicial.sql", import.meta.url);
+    this.db.exec(readFileSync(caminho, "utf8"));
+  }
+
+  prepare(sql: string): Sentenca {
+    return new SentencaFalsa(this.db, sql);
+  }
+
+  async batch(sentencas: Sentenca[]): Promise<ResultadoBanco[]> {
+    const resultados: ResultadoBanco[] = [];
+    for (const sentenca of sentencas) resultados.push(await sentenca.run());
+    return resultados;
+  }
+
+  todos<T = Record<string, unknown>>(sql: string, ...valores: ValorBind[]): T[] {
+    return this.db.prepare(sql).all(...valores).map((linha) => ({ ...linha }) as T);
+  }
+
+  um<T = Record<string, unknown>>(sql: string, ...valores: ValorBind[]): T | null {
+    const linha = this.db.prepare(sql).get(...valores);
+    return linha === undefined ? null : ({ ...linha } as T);
+  }
+
+  executar(sql: string, ...valores: ValorBind[]): number {
+    const resultado = this.db.prepare(sql).run(...valores);
+    return Number(resultado.changes);
+  }
+}
+
+export interface Chamada {
+  url: string;
+  metodo: string;
+  cabecalhos: Record<string, string>;
+  corpo: any;
+  host: string;
+  caminho: string;
+}
+
+export interface RespostaFalsa {
+  status?: number;
+  json?: unknown;
+  texto?: string;
+  erro?: string;
+}
+
+type Responder = (
+  url: URL,
+  init: RequestInit,
+  corpo: any,
+  chamada: Chamada,
+) => RespostaFalsa | Response | Promise<RespostaFalsa | Response>;
+
+interface Manipulador {
+  casar: (url: URL, init: RequestInit, corpo: any) => boolean;
+  responder: Responder;
+}
+
+/** Rede falsa: grava todas as chamadas e responde pelas rotas cadastradas. */
+export class RedeFalsa {
+  chamadas: Chamada[] = [];
+  manipuladores: Manipulador[] = [];
+
+  quando(
+    casar: (url: URL, init: RequestInit, corpo: any) => boolean,
+    responder: Responder,
+  ): void {
+    this.manipuladores.push({ casar, responder });
+  }
+
+  fetch = async (entrada: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url =
+      typeof entrada === "string"
+        ? new URL(entrada)
+        : entrada instanceof URL
+          ? new URL(entrada.toString())
+          : new URL(entrada.url);
+    const metodo = (init.method ?? "GET").toUpperCase();
+    const cabecalhos: Record<string, string> = {};
+    if (init.headers) {
+      const cab = new Headers(init.headers);
+      cab.forEach((valor, chave) => {
+        cabecalhos[chave.toLowerCase()] = valor;
+      });
+    }
+    let corpo: any = undefined;
+    if (typeof init.body === "string") {
+      try {
+        corpo = JSON.parse(init.body);
+      } catch {
+        corpo = init.body;
+      }
+    }
+    const chamada: Chamada = {
+      url: url.toString(),
+      metodo,
+      cabecalhos,
+      corpo,
+      host: url.hostname,
+      caminho: url.pathname,
+    };
+    this.chamadas.push(chamada);
+
+    const manipulador = this.manipuladores.find((m) => m.casar(url, init, corpo));
+    if (!manipulador) {
+      throw new Error(`Sem rota falsa para ${metodo} ${url.hostname}${url.pathname}`);
+    }
+    const resposta = await manipulador.responder(url, init, corpo, chamada);
+    if (resposta instanceof Response) return resposta;
+    if (resposta.erro !== undefined) throw new Error(resposta.erro);
+    const status = resposta.status ?? 200;
+    if (resposta.json !== undefined) {
+      return new Response(JSON.stringify(resposta.json), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(resposta.texto ?? "", { status });
+  };
+
+  chamadasEm(host: string): Chamada[] {
+    return this.chamadas.filter((c) => c.host === host);
+  }
+
+  chamadasTelegram(metodo?: string): Chamada[] {
+    return this.chamadas.filter((c) => {
+      if (c.host !== "api.telegram.org") return false;
+      if (!metodo) return true;
+      return c.caminho.endsWith(`/${metodo}`);
+    });
+  }
+}
+
+export const ENV_PADRAO: Record<string, string> = {
+  NUVEMSHOP_TOKEN: "token-nuvem-teste",
+  NUVEMSHOP_LOJA_ID: "123456",
+  TELEGRAM_BOT_TOKEN: "123456:TOKEN-SECRETO-TESTE",
+  TELEGRAM_SEGREDO: "segredo-teste",
+  TELEGRAM_CHAT_ID: "-1001234567890",
+  TELEGRAM_ATENDENTES: "",
+  URL_PUBLICA: "",
+  ENTREGA: "cartao",
+  AVISOS_AUTOMATICOS: "rastreio,motoboy,retirada,pix",
+  TESTE_TELEFONES: "",
+  META_PHONE_NUMBER_ID: "",
+  PIX_VALIDADE_MIN: "1440",
+  FRETES_MOTOBOY: "Lalamove, Motoboy",
+  INSTRUCOES_RETIRADA: "Rua Teste, 10 - das 10h às 18h",
+  TETO_MARKETING_MES: "30",
+  TARIFA_MARKETING: "0.3217",
+  CATEGORIA_AVALIACAO: "utilidade",
+};
+
+export interface OpcoesAmbiente {
+  env?: Record<string, string | undefined>;
+  banco?: BancoFalso;
+  rede?: RedeFalsa;
+  agora?: Date | string;
+}
+
+export function criarAmbiente(opcoes: OpcoesAmbiente = {}) {
+  const banco = opcoes.banco ?? new BancoFalso();
+  const rede = opcoes.rede ?? new RedeFalsa();
+  let agora = opcoes.agora ? new Date(opcoes.agora) : new Date("2026-12-20T12:00:00Z");
+  const env = { ...ENV_PADRAO, ...(opcoes.env ?? {}) };
+  const config = configDeAmbiente(env);
+  const ctx: Contexto = {
+    config,
+    banco,
+    buscar: rede.fetch as typeof fetch,
+    agora: () => new Date(agora),
+  };
+  return {
+    ctx,
+    banco,
+    rede,
+    config,
+    env,
+    definirAgora(valor: Date | string) {
+      agora = new Date(valor);
+    },
+    avancar(ms: number) {
+      agora = new Date(agora.getTime() + ms);
+    },
+  };
+}
+
+export function limparData(texto: string | null | undefined): number | null {
+  if (!texto) return null;
+  const normalizado = texto.replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
+  const data = new Date(normalizado);
+  return Number.isNaN(data.getTime()) ? null : data.getTime();
+}
+
+export async function definirEstado(
+  banco: Banco,
+  nome: string,
+  valor: string,
+): Promise<void> {
+  await banco
+    .prepare(
+      "INSERT INTO estado (nome, valor) VALUES (?, ?) ON CONFLICT(nome) DO UPDATE SET valor = excluded.valor",
+    )
+    .bind(nome, valor)
+    .run();
+}
+
+export async function lerEstadoBanco(banco: Banco, nome: string): Promise<string | null> {
+  const linha = await banco
+    .prepare("SELECT valor FROM estado WHERE nome = ?")
+    .bind(nome)
+    .first<{ valor: string }>();
+  return linha ? linha.valor : null;
+}
+
+export function criarPedido(parcial: Partial<Pedido> = {}): Pedido {
+  return {
+    id: 9001,
+    number: 1042,
+    origin: "store",
+    channel: "not-provided",
+    status: "open",
+    payment_status: "paid",
+    payment_details: { method: "credit_card" },
+    total: "189.90",
+    currency: "BRL",
+    contact_name: "Maria Silva",
+    contact_phone: "21 99999-8888",
+    contact_email: "maria@exemplo.com",
+    created_at: "2026-12-20T10:00:00+0000",
+    paid_at: "2026-12-20T10:05:00+0000",
+    cancelled_at: null,
+    updated_at: "2026-12-20T11:30:00+0000",
+    products: [{ name: "Oversized Scorpion P" }],
+    fulfillment_orders: [],
+    fulfillments: [],
+    ...parcial,
+  };
+}
+
+export function criarEnvio(parcial: Partial<Envio> = {}): Envio {
+  return {
+    id: 701,
+    status: "DISPATCHED",
+    shipping: {
+      type: "ship",
+      carrier: { name: "Correios" },
+      option: { name: "PAC" },
+    },
+    tracking_info: {
+      code: "BR123456789",
+      url: "https://rastreio.exemplo/BR123456789",
+    },
+    fulfilled_at: "2026-12-20T11:30:00+0000",
+    updated_at: "2026-12-20T11:30:00+0000",
+    status_history: [{ to_status: "DISPATCHED", happened_at: "2026-12-20T11:30:00+0000" }],
+    ...parcial,
+  };
+}
+
+export interface OpcoesNuvemshop {
+  pedidos?: Pedido[];
+  porId?: Record<string, Pedido | null>;
+  falhar?: (url: URL, chamada: Chamada) => RespostaFalsa | null;
+}
+
+/** Servidor Nuvemshop falso que filtra pedidos pelos parâmetros da consulta. */
+export function servirNuvemshop(rede: RedeFalsa, opcoes: OpcoesNuvemshop = {}) {
+  const estado = {
+    pedidos: opcoes.pedidos ?? [],
+    porId: opcoes.porId ?? {},
+    falhar: opcoes.falhar ?? null,
+  };
+
+  rede.quando(
+    (url) => url.hostname === "api.nuvemshop.com.br",
+    (url, init, _corpo, chamada) => {
+      if (estado.falhar) {
+        const falha = estado.falhar(url, chamada);
+        if (falha) return falha;
+      }
+      const partes = url.pathname.split("/").filter(Boolean);
+      const indiceOrders = partes.indexOf("orders");
+      if (indiceOrders >= 0 && partes.length > indiceOrders + 1) {
+        const id = partes[indiceOrders + 1];
+        if (id in estado.porId) {
+          const pedido = estado.porId[id];
+          if (pedido === null) return { status: 404, texto: "Pedido não encontrado" };
+          return { json: pedido };
+        }
+        const achado = estado.pedidos.find((p) => String(p.id) === id);
+        if (!achado) return { status: 404, texto: "Pedido não encontrado" };
+        return { json: achado };
+      }
+
+      let lista = estado.pedidos.slice();
+      const params = url.searchParams;
+      const pagamento = params.get("payment_status");
+      if (pagamento) lista = lista.filter((p) => p.payment_status === pagamento);
+      const status = params.get("status");
+      if (status) lista = lista.filter((p) => p.status === status);
+      const atualizadoMin = params.get("updated_at_min");
+      if (atualizadoMin) {
+        const limite = limparData(atualizadoMin) ?? 0;
+        lista = lista.filter((p) => (limparData(p.updated_at) ?? 0) >= limite);
+      }
+      const criadoMin = params.get("created_at_min");
+      if (criadoMin) {
+        const limite = limparData(criadoMin) ?? 0;
+        lista = lista.filter((p) => (limparData(p.created_at) ?? 0) >= limite);
+      }
+      const porPagina = Number(params.get("per_page") ?? "200");
+      const pagina = Number(params.get("page") ?? "1");
+      const inicio = (pagina - 1) * porPagina;
+      return { json: lista.slice(inicio, inicio + porPagina) };
+    },
+  );
+
+  return estado;
+}
+
+export interface TelefoneFalsoEstado {
+  falharEnvio: boolean;
+  falharEdicao: boolean;
+  proximoMessageId: number;
+  enviados: any[];
+  editados: any[];
+  callbacks: any[];
+  webhooks: any[];
+}
+
+/** Telegram falso; grava os envios e permite derrubar sendMessage sob demanda. */
+export function servirTelegram(
+  rede: RedeFalsa,
+  opcoes: Partial<TelefoneFalsoEstado> = {},
+): TelefoneFalsoEstado {
+  const estado: TelefoneFalsoEstado = {
+    falharEnvio: opcoes.falharEnvio ?? false,
+    falharEdicao: opcoes.falharEdicao ?? false,
+    proximoMessageId: opcoes.proximoMessageId ?? 500,
+    enviados: [],
+    editados: [],
+    callbacks: [],
+    webhooks: [],
+  };
+
+  rede.quando(
+    (url) => url.hostname === "api.telegram.org",
+    (url, _init, corpo) => {
+      const metodo = url.pathname.split("/").pop();
+      if (metodo === "sendMessage") {
+        if (estado.falharEnvio) return { status: 500, json: { ok: false } };
+        estado.enviados.push(corpo);
+        const message_id = estado.proximoMessageId++;
+        return { json: { ok: true, result: { message_id } } };
+      }
+      if (metodo === "editMessageText") {
+        if (estado.falharEdicao) return { status: 500, json: { ok: false } };
+        estado.editados.push(corpo);
+        return { json: { ok: true, result: true } };
+      }
+      if (metodo === "answerCallbackQuery") {
+        estado.callbacks.push(corpo);
+        return { json: { ok: true, result: true } };
+      }
+      if (metodo === "setWebhook") {
+        estado.webhooks.push(corpo);
+        return { json: { ok: true, result: true } };
+      }
+      return { json: { ok: true, result: true } };
+    },
+  );
+
+  return estado;
+}
+
+export function cabecalhoTelegram(segredo: string): Record<string, string> {
+  return { "X-Telegram-Bot-Api-Secret-Token": segredo };
+}
+
+export function requisicaoTelegram(
+  corpo: unknown,
+  segredo: string | null,
+  url = "https://worker.exemplo/telegram",
+): Request {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (segredo !== null) headers["X-Telegram-Bot-Api-Secret-Token"] = segredo;
+  return new Request(url, {
+    method: "POST",
+    headers,
+    body: typeof corpo === "string" ? corpo : JSON.stringify(corpo),
+  });
+}

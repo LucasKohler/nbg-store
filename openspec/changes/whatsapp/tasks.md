@@ -1,7 +1,7 @@
 # whatsapp
 
 ## Onda 1
-- [ ] 1.1 [worker] Pedidos, avisos, alerta de 48 h, cartões, **Enviei** e resumo das 9h (cenários 1 a 11, 14, 28 e 30). ALVOS: `whatsapp/`. VALIDADOR: `npm test`. DEPENDE DE: nada
+- [x] 1.1 [worker] Pedidos, avisos, alerta de 48 h, cartões, **Enviei** e resumo das 9h (cenários 1 a 11, 14, 28 e 30). ALVOS: `whatsapp/`. VALIDADOR: `npm test`. DEPENDE DE: nada
 
 ## Onda 2
 - [ ] 2.1 [worker] Envio pela Meta, status e atendimento por tópicos (cenários 12 a 20 e 29). ALVOS: `whatsapp/`. VALIDADOR: `npm test`. DEPENDE DE: 1.1
