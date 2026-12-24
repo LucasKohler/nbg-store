@@ -2713,7 +2713,7 @@ test("defeito a: foto ou documento com legenda // é nota interna e nada vai par
   assert.equal(telegram.reacoes.length, 0);
 });
 
-test("defeito b: 60 rastreios pendentes às 23h fazem no máximo 45 chamadas e o alerta 48 h sai", async () => {
+test("defeito b: 60 rastreios pendentes às 23h fazem no máximo 45 chamadas e o alerta de 7 dias sai", async () => {
   const amb = criarAmbiente({
     env: {
       ...ENV_MARKETING,
@@ -2766,8 +2766,8 @@ test("defeito b: 60 rastreios pendentes às 23h fazem no máximo 45 chamadas e o
     contact_phone: "21 99999-8888",
     payment_status: "paid",
     status: "open",
-    created_at: "2026-12-18T09:00:00+0000",
-    paid_at: "2026-12-18T10:00:00+0000",
+    created_at: "2026-12-12T09:00:00+0000",
+    paid_at: "2026-12-12T10:00:00+0000",
     updated_at: "2026-12-20T20:00:00+0000",
     fulfillment_orders: [],
     fulfillments: [],
@@ -2795,8 +2795,8 @@ test("defeito b: 60 rastreios pendentes às 23h fazem no máximo 45 chamadas e o
   );
   const cartoes = telegram.enviados.filter((m) => m.reply_markup);
   const cartaoAlerta = cartoes.find((m) => /#3000/.test(String(m.text)));
-  assert.ok(cartaoAlerta, "cartão do alerta 48 h deve sair mesmo fora do horário da Meta");
-  assert.match(String(cartaoAlerta.text), /Alerta 48 h/);
+  assert.ok(cartaoAlerta, "cartão do alerta de 7 dias deve sair mesmo fora do horário da Meta");
+  assert.match(String(cartaoAlerta.text), /Alerta 7 dias/);
   const avisoAlerta = amb.banco.um<any>(
     "SELECT mensagem_id FROM avisos WHERE chave = 'pedido:9500:alerta48h'",
   );

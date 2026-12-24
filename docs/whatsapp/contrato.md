@@ -39,7 +39,7 @@ Qualquer outra rota responde `404`.
 
 1. **Pedidos alterados:** `GET /orders?updated_at_min={cursor - 10 min}&aggregates=fulfillment_orders&per_page=200&fields=...`. O cursor só avança se o ciclo terminar bem, então uma falha se recupera sozinha.
 2. **Pix:** pedidos pendentes das últimas 48 h.
-3. **Alerta de 48 h:** a cada hora, pedidos pagos, abertos e não despachados dos últimos 30 dias.
+3. **Alerta de 7 dias:** a cada hora, pedidos pagos, abertos e não despachados dos últimos 30 dias.
 4. **Carrinho:** a cada 15 min, páginas recentes de `GET /checkouts`, comparadas por `id` com o banco. Não usar `since_id`: um carrinho que demora a aparecer pode ter `id` antigo.
 5. **Avaliação:** uma vez por dia, às 10h, envios entregues há 5 dias.
 6. Para cada aviso novo, gravar a chave e entregar pela Meta ou por cartão.
@@ -58,7 +58,7 @@ Só entram pedidos com `origin` igual a `store` ou `mobile` (compra do site pelo
 | `motoboy` | Envio `DISPATCHED` com frete em `FRETES_MOTOBOY` | `fo:{id}:motoboy` |
 | `retirada` | Envio `pickup` em `READY_FOR_PICKUP` | `fo:{id}:retirada` |
 | `pix` | Pix pendente, não cancelado, ainda válido | `pedido:{id}:pix` |
-| `alerta48h` | `paid_at` há mais de 48 h, frete `ship`, sem despacho | `pedido:{id}:alerta48h` |
+| `alerta48h` | `paid_at` há mais de 7 dias, frete `ship`, sem despacho | `pedido:{id}:alerta48h` |
 | `carrinho` | Ver "Carrinho e avaliação" | `checkout:{id}` |
 | `avaliacao` | Ver "Carrinho e avaliação" | `pedido:{id}:avaliacao` |
 
@@ -168,7 +168,7 @@ Maria · Oversized Scorpion P
 - **Enviar no WhatsApp:** link `https://wa.me/{telefone}?text={mensagem}`, com o telefone só em números, começando por 55, e o texto codificado.
 - **Enviei:** marca no banco e troca o cartão por "Enviado por Fulano às 14:32". O robô não tem como saber se a mensagem saiu de fato; vale a marcação.
 - Entre 22h e 8h, o cartão chega sem som.
-- O alerta de 48 h não tem botão de WhatsApp.
+- O alerta de 7 dias não tem botão de WhatsApp.
 
 ### Mensagens
 
@@ -274,7 +274,7 @@ Nome, telefone e tokens nunca vão para o log.
 3. WHEN o pedido é despachado sem código e o código entra depois THEN o cartão sai quando o código aparece.
 4. WHEN o pedido sai em dois pacotes THEN sai um cartão por código.
 5. WHEN o Pix é pago antes do horário do lembrete THEN o cartão não sai.
-6. WHEN um pedido passa de 48 h pago e sem despacho THEN sai um único alerta.
+6. WHEN um pedido passa de 7 dias pago e sem despacho THEN sai um único alerta.
 7. WHEN a Nuvemshop está fora do ar por uma hora THEN nenhum aviso se perde na volta.
 8. WHEN o Telegram falha THEN o cartão sai no ciclo seguinte.
 9. WHEN alguém toca em **Enviei** THEN o cartão mostra quem enviou e sai do resumo das 9h.
@@ -299,7 +299,7 @@ Nome, telefone e tokens nunca vão para o log.
 
 ## Fatias
 
-1. Leitura dos pedidos, filtro de origem e alerta de 48 h no Telegram.
+1. Leitura dos pedidos, filtro de origem e alerta de 7 dias no Telegram.
 2. Cartões com botão de WhatsApp, **Enviei** e resumo das 9h.
 3. Envio pela Meta e status, com o número de teste.
 4. Atendimento pelo Telegram, com o número de teste.

@@ -4,3 +4,4 @@
 2026-12-24 | whatsapp 3.2 | rejeitada | ok (npm test) | 7 falhas fora dos testes: isolamento de erro, 48 h com envio incerto, orçamento de chamadas | 1 | pi -p | claude
 2026-12-24 | whatsapp 3.2 | aceita | ok (npm test) | - | 2 | pi -p | claude
 2026-12-24 | whatsapp 3.3 | aceita | ok (npm test) | - | 1 | pi -p | claude
+2026-12-24 | whatsapp 3.4 | assumida | ok (npm test) | correção pequena | 1 | - | claude

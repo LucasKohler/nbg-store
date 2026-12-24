@@ -77,10 +77,10 @@ test("rastreio sem link sai sem a frase do link e sem undefined", () => {
   assert.doesNotMatch(avisos[0].texto, /undefined/);
 });
 
-test("alerta de 48 h ignora pedido só de retirada e pedido já despachado", () => {
+test("alerta de 7 dias ignora pedido só de retirada e pedido já despachado", () => {
   const base = criarPedido({
-    created_at: "2026-12-18T09:00:00+0000",
-    paid_at: "2026-12-18T10:00:00+0000",
+    created_at: "2026-12-12T09:00:00+0000",
+    paid_at: "2026-12-12T10:00:00+0000",
     status: "open",
     payment_status: "paid",
   });
@@ -151,4 +151,19 @@ test("lembrete de Pix respeita a validade configurada e o pagamento", () => {
 
   const cfg29 = configDeAmbiente({ ...ENV_PADRAO, PIX_VALIDADE_MIN: "29" });
   assert.equal(avisosDoPedido(pedidoPix(20), cfg29, agora).some((a) => a.tipo === "pix"), false);
+});
+
+test("alerta de 7 dias: pago há 6 dias não alerta, há 8 dias alerta", () => {
+  const alerta = (dias: number) =>
+    avisosDoPedido(
+      criarPedido({
+        paid_at: new Date(agora.getTime() - dias * 24 * 60 * 60 * 1000).toISOString(),
+        fulfillment_orders: [],
+      }),
+      config,
+      agora,
+    ).some((a) => a.tipo === "alerta48h");
+
+  assert.equal(alerta(6), false);
+  assert.equal(alerta(8), true);
 });

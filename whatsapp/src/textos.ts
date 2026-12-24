@@ -39,7 +39,7 @@ export function mensagemPix(nome: string, numero: string, valor: string): string
 }
 
 export function mensagemAlerta(numero: string): string {
-  return `Pedido #${numero} pago há mais de 48 h e ainda sem despacho.`;
+  return `Pedido #${numero} pago há mais de 7 dias e ainda sem despacho.`;
 }
 
 export function dividirTexto(texto: string, limite = 4096): string[] {

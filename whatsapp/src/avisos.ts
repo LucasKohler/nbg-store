@@ -4,7 +4,7 @@ import { normalizarTelefone, primeiroNome } from "./telefone.ts";
 import { formatarValor, mensagemAlerta, mensagemMotoboy, mensagemPix, mensagemRastreio, mensagemRetirada } from "./textos.ts";
 
 const STATUS_DESPACHADOS = new Set(["DISPATCHED", "READY_FOR_PICKUP", "DELIVERED"]);
-const QUARENTA_E_OITO_HORAS_MS = 48 * 60 * 60 * 1000;
+const PRAZO_ALERTA_MS = 7 * 24 * 60 * 60 * 1000;
 const ORIGENS_ACEITAS = new Set(["store", "mobile"]);
 
 /**
@@ -114,7 +114,7 @@ function alerta48hAviso(
   if (String(pedido.status ?? "").trim().toLowerCase() !== "open") return null;
   const pago = lerData(pedido.paid_at);
   if (!pago) return null;
-  if (agora.getTime() - pago.getTime() <= QUARENTA_E_OITO_HORAS_MS) return null;
+  if (agora.getTime() - pago.getTime() <= PRAZO_ALERTA_MS) return null;
 
   const envios = enviosDoPedido(pedido);
   let semDespacho = envios.length === 0;

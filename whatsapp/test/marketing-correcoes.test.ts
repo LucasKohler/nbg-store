@@ -331,8 +331,8 @@ test("3. fora de 8h às 21h carrinho pendente não relê checkout e não bloquei
   const alerta = criarPedido({
     id: 9500,
     number: 3000,
-    created_at: "2026-12-18T09:00:00+0000",
-    paid_at: "2026-12-18T10:00:00+0000",
+    created_at: "2026-12-12T09:00:00+0000",
+    paid_at: "2026-12-12T10:00:00+0000",
     updated_at: "2026-12-20T20:00:00+0000",
     fulfillment_orders: [],
     fulfillments: [],
@@ -358,8 +358,8 @@ test("3. fora de 8h às 21h carrinho pendente não relê checkout e não bloquei
   const cartao = telegram.enviados.find(
     (m) => m.reply_markup && /#3000/.test(String(m.text)),
   );
-  assert.ok(cartao, "o cartão do alerta 48 h deve sair");
-  assert.match(String(cartao.text), /Alerta 48 h/);
+  assert.ok(cartao, "o cartão do alerta de 7 dias deve sair");
+  assert.match(String(cartao.text), /Alerta 7 dias/);
   assert.equal(graph.mensagens.length, 0);
 });
 

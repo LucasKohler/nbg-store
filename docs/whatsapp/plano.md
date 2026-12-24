@@ -46,7 +46,7 @@ O número de carrinhos é estimativa, derivada do custo do plano original; o rea
 | **Pix pendente** | 30 min após o pedido, se ainda for válido |
 | **Lembrete de carrinho** | Quando o carrinho abandonado aparece na Nuvemshop, até 6 h depois. Uma vez por carrinho, sem cupom |
 | **Pedido de avaliação** | 5 dias após a entrega. Uma vez por pedido, sem cupom |
-| **Alerta interno** | Pago há mais de 48 h sem despacho. Só para a equipe |
+| **Alerta interno** | Pago há mais de 7 dias sem despacho. Só para a equipe |
 
 Ficam no e-mail nativo, que é grátis: pedido recebido, pagamento aprovado, cancelamento e o e-mail de carrinho abandonado.
 
@@ -102,7 +102,7 @@ O resumo de segunda-feira traz lembretes enviados, carrinhos que viraram pedido 
 
 Nada aqui espera o chip.
 
-1. Leitura dos pedidos e alerta de 48 h no Telegram. O primeiro passo é testar uma chamada à Nuvemshop a partir da Cloudflare; se for recusada, usar o Supabase, também grátis.
+1. Leitura dos pedidos e alerta de 7 dias no Telegram. O primeiro passo é testar uma chamada à Nuvemshop a partir da Cloudflare; se for recusada, usar o Supabase, também grátis.
 2. Cartões com um toque. **A loja já passa a avisar clientes, pelo número atual.**
 3. Envio pela Meta, testado com o número de teste.
 4. Atendimento pelo Telegram, testado com o número de teste.

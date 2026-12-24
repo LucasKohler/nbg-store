@@ -218,12 +218,12 @@ test("5. Pix pago antes do horário do lembrete não gera cartão", async () => 
   assert.equal(amb.rede.chamadasTelegram("sendMessage").length, 0);
 });
 
-test("6. pedido pago há mais de 48 h sem despacho gera um único alerta", async () => {
+test("6. pedido pago há mais de 7 dias sem despacho gera um único alerta", async () => {
   const amb = criarAmbiente();
   await comHistorico(amb, { ultimoAlerta: null });
   const pedido = criarPedido({
-    created_at: "2026-12-18T09:00:00+0000",
-    paid_at: "2026-12-18T10:00:00+0000",
+    created_at: "2026-12-12T09:00:00+0000",
+    paid_at: "2026-12-12T10:00:00+0000",
     updated_at: "2026-12-18T10:00:00+0000",
     status: "open",
     payment_status: "paid",
@@ -541,11 +541,11 @@ test("primeira execução grava cursor e início e não gera avisos do passado",
   assert.equal(await lerEstadoBanco(amb.banco, "inicio"), "2026-12-20T12:00:00.000Z");
 });
 
-test("primeira execução permite alerta de 48 h de pedido pago antes do início", async () => {
+test("primeira execução permite alerta de 7 dias de pedido pago antes do início", async () => {
   const amb = criarAmbiente();
   const pedido = criarPedido({
-    created_at: "2026-12-18T09:00:00+0000",
-    paid_at: "2026-12-18T10:00:00+0000",
+    created_at: "2026-12-12T09:00:00+0000",
+    paid_at: "2026-12-12T10:00:00+0000",
     updated_at: "2026-12-18T10:00:00+0000",
     status: "open",
     payment_status: "paid",

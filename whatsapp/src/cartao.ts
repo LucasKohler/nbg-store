@@ -8,7 +8,7 @@ const ROTULOS: Record<string, string> = {
   motoboy: "Motoboy",
   retirada: "Retirada",
   pix: "Pix",
-  alerta48h: "Alerta 48 h",
+  alerta48h: "Alerta 7 dias",
   carrinho: "Carrinho",
   avaliacao: "Avaliação",
 };
