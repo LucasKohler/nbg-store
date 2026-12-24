@@ -98,8 +98,11 @@ async function abrirPedido(ctx: Contexto, id: string) {
   if (!p) return null;
   const menos = (valor: number | null) => (valor === null ? null : -valor || 0);
   const freteLoja = p.frete_loja ?? p.frete_digitado;
+  const pendencias = JSON.parse(p.pendencias) as Pendencia[];
+  // Gravado e ainda sem a conta nova: as parcelas guardadas são da conta velha
+  const refazendo = p.lucro === null && !pendencias.length;
   // Cancelado antes do envio não tem conta: tudo é zero
-  const conta = p.situacao === "cancelado" ? [] : [
+  const conta = p.situacao === "cancelado" || refazendo ? [] : [
     { rotulo: "Peças vendidas", valor: p.frete_cliente === null ? null : p.receita },
     { rotulo: "Frete pago pelo cliente", valor: p.frete_cliente },
     ...(p.estornado === 0 ? [] : [{ rotulo: "Estorno", valor: menos(p.estornado) }]),
@@ -114,7 +117,7 @@ async function abrirPedido(ctx: Contexto, id: string) {
     forma: p.forma_pagamento, parcelas: p.parcelas,
     taxaEstimada: p.taxa_estimada, taxaConfirmada: p.taxa_confirmada,
     podeDigitarFrete: p.frete_loja === null && p.situacao !== "cancelado", freteDigitado: p.frete_digitado,
-    temEstorno: p.estornado !== 0, lucro: p.lucro, pendencias: JSON.parse(p.pendencias), conta,
+    temEstorno: p.estornado !== 0, lucro: p.lucro, pendencias, refazendo, conta,
     itens: itens.map((i) => ({ linha: i.linha, peca: i.peca_id, nome: i.nome, variacao: i.variacao, quantidade: i.quantidade, valor: i.valor, voltou: i.voltou })),
   };
 }

@@ -85,16 +85,19 @@ async function gravarPedido(ctx: Contexto, id: string, corpo: Record<string, unk
       throw new ErroCampo("unidades", "Informe quantas unidades voltaram.");
     }
   }
-  // Tudo ou nada: se a loja trocar a peça depois da conferência acima, nem o frete entra.
+  // Tudo ou nada: se a loja mudar o item depois da conferência acima, nada entra, nem o frete nem a fila
+  const vale = `id = ? and (? = 0 or exists (
+    select 1 from itens where pedido_id = pedidos.id and linha = ? and peca_id = ? and quantidade >= ?))`;
+  const alvo = [id, Number(temVolta), ...(temVolta ? [linha, peca, unidades] : [null, null, null])];
   // O lucro fica vazio até a conta nova, que vai para a fila caso esta execução pare no meio
-  const [pedido] = await ctx.banco.batch([
+  const [, pedido] = await ctx.banco.batch([
+    enfileirar(ctx, `select pago_em as desde from pedidos where ${vale}`, ...alvo),
     ctx.banco.prepare(`
-      update pedidos set ${temFrete ? "frete_digitado = ?1" : "frete_digitado = coalesce(?1, frete_digitado)"},
-        ajustado_por = ?2, atualizado_em = ?3, versao = versao + 1, lucro = null, pendencias = '[]'
-      where id = ?4 and (?5 = 0 or exists (select 1 from itens where pedido_id = ?4 and linha = ?6 and peca_id = ?7))`,
-    ).bind(frete, email, ctx.agora().toISOString(), id, Number(temVolta), temVolta ? linha : null, temVolta ? peca : null),
-    ...(temVolta ? [ctx.banco.prepare("update itens set voltou = min(?, quantidade) where pedido_id = ? and linha = ? and peca_id = ?").bind(unidades, id, linha, peca)] : []),
-    enfileirar(ctx, "select pago_em as desde from pedidos where id = ? and lucro is null", id),
+      update pedidos set frete_digitado = ${temFrete ? "?" : "coalesce(?, frete_digitado)"},
+        ajustado_por = ?, atualizado_em = ?, versao = versao + 1, lucro = null, pendencias = '[]'
+      where ${vale}`).bind(frete, email, ctx.agora().toISOString(), ...alvo),
+    ...(temVolta ? [ctx.banco.prepare("update itens set voltou = ? where pedido_id = ? and linha = ? and peca_id = ? and quantidade >= ?")
+      .bind(unidades, id, linha, peca, unidades)] : []),
   ]);
   if (!pedido.meta?.changes) return false;
   await recalcular(ctx, [id]);

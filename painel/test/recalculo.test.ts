@@ -156,6 +156,8 @@ test("dado novo com a conta parada não mostra o lucro velho", async () => {
   await t.pedir("/api/ajustes/pedidos/9001", { corpo: { freteLoja: 0 } }).catch(() => null);
   assert.equal(lucro(t), null);
   t.banco.batch = original;
+  const { refazendo, conta } = (await t.pedir("/api/pedidos/9001")).dados;
+  assert.deepEqual([refazendo, conta], [true, []]);
   await executarCiclo(t.ctx, [recalculo]);
   assert.equal(lucro(t), 4291);
 });

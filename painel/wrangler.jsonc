@@ -11,8 +11,8 @@
     "run_worker_first": true
   },
   "d1_databases": [
-    // O id vem de `wrangler d1 create nbg-painel` (ver README)
-    { "binding": "BANCO", "database_name": "nbg-painel", "database_id": "PREENCHER", "migrations_dir": "migrations" }
+    // Criado em 24/12/2026. O id só serve com acesso à conta
+    { "binding": "BANCO", "database_name": "nbg-painel", "database_id": "25f60223-ee18-46de-9880-05c8d93321d3", "migrations_dir": "migrations" }
   ],
   "observability": { "enabled": true },
   "vars": {

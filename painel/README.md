@@ -17,7 +17,7 @@ O lucro fica gravado em cada pedido. Custo e taxa novos valem a partir da data e
 
 Rode os comandos dentro de `painel/`.
 
-1. `npx wrangler d1 create nbg-painel` e copie o `database_id` para o `wrangler.jsonc`.
+1. O banco `nbg-painel` já existe, e o `database_id` está no `wrangler.jsonc`. Em outra conta, crie um com `npx wrangler d1 create nbg-painel` e troque o id.
 2. `npx wrangler d1 migrations apply nbg-painel --remote`
 3. `npx wrangler deploy`. Até o passo 5, o painel recusa todo mundo com "Acesso negado", de propósito.
 4. Cadastre cada segredo com `npx wrangler secret put NOME`:

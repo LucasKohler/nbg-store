@@ -43,7 +43,7 @@ async function abrirPedido(area, id, { criar, buscarJson, dinheiro, hora, sinal,
       p.conta.map((l) => [criar('span', {}, l.rotulo, origem(l)), criar('span', { class: sinal(l.valor) }, dinheiro(l.valor))]),
       ['Lucro', criar('span', { class: sinal(p.lucro) }, dinheiro(p.lucro))]),
     p.taxaConfirmada !== null && p.taxaEstimada !== null && criar('p', { class: 'apagado' }, `A taxa estimada era ${dinheiro(p.taxaEstimada)}, e a cobrada foi ${dinheiro(p.taxaConfirmada)}.`)))
-  } else area.append(criar('p', { class: 'aviso' }, 'Cancelado antes do envio: não entra em vendas nem em lucro.'))
+  } else area.append(criar('p', { class: 'aviso' }, p.refazendo ? 'Refazendo a conta deste pedido. Abra de novo em alguns minutos.' : 'Cancelado antes do envio: não entra em vendas nem em lucro.'))
 
   if (p.podeDigitarFrete) {
     const valor = p.freteDigitado === null ? null : (p.freteDigitado / 100).toFixed(2).replace('.', ',')
