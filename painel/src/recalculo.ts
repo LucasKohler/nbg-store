@@ -7,7 +7,7 @@ const POR_PAGINA = 100;
 export interface LinhaCusto { id: number; alvo: string; valor: number; vale_desde: string }
 export interface LinhaTaxa { id: number; regra: string; percentual: number; fixo: number; vale_desde: string }
 interface LinhaPedido {
-  id: string; situacao: Situacao; criado_em: string; pago_em: string | null; enviado_em: string | null;
+  id: string; canal: string; situacao: Situacao; criado_em: string; pago_em: string | null; enviado_em: string | null;
   receita: number; estornado: number | null; frete_cliente: number | null; frete_loja: number | null; frete_digitado: number | null;
   forma_pagamento: string | null; parcelas: number | null; taxa_confirmada: number | null;
 }
@@ -74,7 +74,8 @@ export async function recalcular(ctx: Contexto, pedidos: string[]): Promise<void
     }, {
       embalagem: custoDe("embalagem"),
       imposto: custoDe("imposto"),
-      taxa: vigente(taxas, dia, (t) => t.regra === regra),
+      // A tabela é do Nuvem Pago. Em outro canal, a taxa só vem do relatório dele
+      taxa: pedido.canal === "site" ? vigente(taxas, dia, (t) => t.regra === regra) : null,
     });
     novosPedidos.push({ id: pedido.id, ...r, pendencias: JSON.stringify(r.pendencias) });
     doPedido.forEach((item, i) => novosItens.push({ pedido: pedido.id, linha: item.linha, custo: r.custos[i] }));

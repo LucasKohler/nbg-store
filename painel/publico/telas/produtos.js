@@ -1,4 +1,4 @@
-export async function montar(area, { criar, buscarJson, dinheiro, margem, numero, sinal, tabela, filtros, camposDePeriodo, campo, parametros, ir, TIPOS }) {
+export async function montar(area, { criar, buscarJson, dinheiro, margem, numero, sinal, tabela, filtros, camposDePeriodo, campo, parametros, ir, TIPOS, CANAIS }) {
   const { pecas, totais, series } = await buscarJson(`/api/produtos?${parametros}`)
   const linha = (nome, p) => [nome, criar('span', { class: sinal(p.lucro) }, dinheiro(p.lucro)), margem(p.margem), numero(p.unidades), dinheiro(p.receita)]
   // Se o filtro atual não tem peça no período, a série continua escolhida
@@ -7,7 +7,7 @@ export async function montar(area, { criar, buscarJson, dinheiro, margem, numero
   area.append(
     criar('h1', {}, 'Produtos'),
     filtros(parametros, [...camposDePeriodo(), campo('Tipo', 'tipo', {}, { '': 'Todos', ...TIPOS }),
-      campo('Série', 'serie', {}, { '': 'Todas', ...Object.fromEntries(opcoes) })], ir),
+      campo('Série', 'serie', {}, { '': 'Todas', ...Object.fromEntries(opcoes) }), campo('Canal', 'canal', {}, { '': 'Todos', ...CANAIS })], ir),
     criar('p', { class: 'apagado' }, 'Sem datas, mostra o mês atual. Frete, taxa, embalagem e imposto são divididos entre as peças do pedido.'),
     pecas.length ? tabela('Peças vendidas', [['Peça'], ['Lucro', true], ['Margem', true], ['Unidades', true], ['Vendas', true]],
       pecas.map((p) => linha(p.nome, p)), linha('Total', totais))

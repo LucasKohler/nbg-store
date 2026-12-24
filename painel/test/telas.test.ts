@@ -120,3 +120,43 @@ test("estorno parcial também deixa marcar a unidade que voltou", async (t) => {
   await p.getByText("(voltou para venda)").waitFor();
   assert.equal(teste.banco.um("select voltou from itens where pedido_id = '2'").voltou, 1);
 });
+
+test("tabela colada em Importar grava, some a duplicação e recusa coluna de cliente antes de enviar", async (t) => {
+  const { p, ir, teste } = await abrir(t, "importar");
+  const envios: string[] = [];
+  p.on("request", (r: any) => { if (r.url().endsWith("/api/importar")) envios.push(r.postData()); });
+  const gravados = () => teste.banco.um("select count(*) n from pedidos where canal = 'shopee'").n;
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desliza de lado");
+  const tabela = p.getByLabel("Tabela", { exact: true });
+  const enviar = p.getByRole("button", { name: "Enviar" });
+  const linhas = Array.from({ length: 60 }, (_, i) => `SP${100 + i}\tpago\t2026-12-10\t"Camiseta ""Z"" - Teste"\t1\t89,90`);
+  const topo = "pedido\tsituacao\tpago_em\tpeca\tquantidade\tvalor";
+  await tabela.fill(`${topo}\tNome do comprador\n${linhas[0]}\tMaria`);
+  await enviar.click();
+  await p.getByText("O painel não usa: nome do comprador").waitFor();
+  assert.equal(envios.length, 0);
+  for (let vez = 0; vez < 2; vez++) {
+    await tabela.fill([topo, ...linhas].join("\n"));
+    await enviar.click();
+    await p.getByText("60 pedido(s) gravado(s).").waitFor();
+    await p.getByText("Gravado.", { exact: true }).waitFor();
+  }
+  assert.deepEqual([envios.length, gravados()], [4, 60]);
+  assert.equal(teste.banco.um("select nome from pecas where id like 'shopee:%'").nome, 'Camiseta "Z" - Teste');
+  await ir("hoje", "Hoje");
+  await p.getByRole("region", { name: "Resultado por canal" }).getByText("Shopee").waitFor();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Hoje desliza de lado");
+  await ir("pedidos?pedido=shopee:SP100", "Pedido #SP100");
+  await p.getByText("Shopee. Pago.").waitFor();
+});
+
+test("vídeos do TikTok entram em lote por arquivo CSV", async (t) => {
+  const { p, ir } = await abrir(t, "importar?envio=videos+tiktok");
+  const csv = "\uFEFFlink;titulo;views\r\nhttps://www.tiktok.com/@nbgstore.br/video/7450000000000000008;Camiseta nova;1.234\r\n";
+  await p.getByLabel("Arquivo CSV (opcional)").setInputFiles({ name: "videos.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await p.waitForFunction(() => (document.querySelector("textarea") as HTMLTextAreaElement).value.includes("745"));
+  await p.getByRole("button", { name: "Enviar" }).click();
+  await p.getByText("1 vídeo(s) gravado(s).").waitFor();
+  await ir("conteudo", "Conteúdo");
+  await p.getByRole("link", { name: "Camiseta nova" }).waitFor();
+});

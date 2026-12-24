@@ -133,8 +133,10 @@ export function traduzirPedido(bruto: any) {
 
 const campo = (nome: string) => `json_extract(value, '$.${nome}')`;
 
-async function gravarPedidos(ctx: Contexto, brutos: any[]): Promise<void> {
-  const pedidos = brutos.map((bruto) => {
+type PedidoLido = ReturnType<typeof traduzirPedido>;
+
+function traduzirPagina(brutos: any[]): PedidoLido[] {
+  return brutos.map((bruto) => {
     try {
       return traduzirPedido(bruto);
     } catch {
@@ -142,6 +144,10 @@ async function gravarPedidos(ctx: Contexto, brutos: any[]): Promise<void> {
       throw formato(`pedido ${Number(bruto?.number) || "?"}`);
     }
   });
+}
+
+/** Grava pedidos já traduzidos, de qualquer canal, e refaz a conta deles. */
+export async function gravarPedidos(ctx: Contexto, pedidos: PedidoLido[], canal = "site", autor: string | null = null): Promise<void> {
   if (!pedidos.length) return;
   const agora = ctx.agora().toISOString();
   const itens = JSON.stringify(pedidos.flatMap((p) => p.itens));
@@ -153,18 +159,18 @@ async function gravarPedidos(ctx: Contexto, brutos: any[]): Promise<void> {
       select ${["peca", "nome", "tipo", "serie"].map(campo).join(", ")}, ? from json_each(?) where true
       on conflict (id) do nothing`).bind(agora, itens),
     ctx.banco.prepare(`
-      insert into pedidos (id, canal, numero, situacao, criado_em, pago_em, enviado_em, receita, estornado,
-        frete_cliente, frete_loja, forma_pagamento, parcelas, taxa_confirmada, atualizado_em)
-      select ${campo("id")}, 'site', ${["numero", "situacao", "criadoEm", "pagoEm", "enviadoEm", "receita", "estornado",
-        "freteCliente", "freteLoja", "forma", "parcelas", "taxaConfirmada"].map(campo).join(", ")}, ?
+      insert into pedidos (id, numero, situacao, criado_em, pago_em, enviado_em, receita, estornado,
+        frete_cliente, frete_loja, forma_pagamento, parcelas, taxa_confirmada, atualizado_em, canal, ajustado_por)
+      select ${campo("id")}, ${["numero", "situacao", "criadoEm", "pagoEm", "enviadoEm", "receita", "estornado",
+        "freteCliente", "freteLoja", "forma", "parcelas", "taxaConfirmada"].map(campo).join(", ")}, ?, ?, ?
       from json_each(?) where true
       on conflict (id) do update set
         numero = excluded.numero, situacao = excluded.situacao, criado_em = excluded.criado_em, pago_em = excluded.pago_em,
         enviado_em = excluded.enviado_em, receita = excluded.receita, estornado = excluded.estornado,
         frete_cliente = excluded.frete_cliente, frete_loja = excluded.frete_loja, forma_pagamento = excluded.forma_pagamento,
         parcelas = excluded.parcelas, taxa_confirmada = excluded.taxa_confirmada, atualizado_em = excluded.atualizado_em,
-        versao = pedidos.versao + 1, lucro = null, pendencias = '[]'`,
-    ).bind(agora, cabecas),
+        ajustado_por = coalesce(excluded.ajustado_por, pedidos.ajustado_por), versao = pedidos.versao + 1, lucro = null, pendencias = '[]'`,
+    ).bind(agora, canal, autor, cabecas),
     // Item tirado do pedido na loja sai daqui também
     ctx.banco.prepare(`
       delete from itens where pedido_id in (select ${campo("id")} from json_each(?1))
@@ -198,7 +204,7 @@ export const pedidos: Tarefa = {
       updated_at_min: desde, status: "any", aggregates: "fulfillment_orders,transactions",
       fields: CAMPOS_PEDIDO, per_page: String(PEDIDOS_POR_PAGINA), page: String(pagina),
     });
-    await gravarPedidos(ctx, lote);
+    await gravarPedidos(ctx, traduzirPagina(lote));
     if (lote.length === PEDIDOS_POR_PAGINA) {
       return { cursor: JSON.stringify({ desde, pagina: pagina + 1, inicio: comecou }), terminou: false };
     }

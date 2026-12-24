@@ -1,6 +1,6 @@
 import * as base from './base.js'
 
-const TELAS = ['hoje', 'pedidos', 'produtos', 'conteudo', 'ajustes']
+const TELAS = ['hoje', 'pedidos', 'produtos', 'conteudo', 'ajustes', 'importar']
 const area = document.querySelector('#tela')
 let visita = 0
 
@@ -13,7 +13,8 @@ async function abrir(focar) {
   const esta = ++visita
   const { nome, parametros } = endereco()
   for (const link of document.querySelectorAll('nav a')) {
-    if (link.hash === `#${nome}`) link.setAttribute('aria-current', 'page')
+    // Importar não cabe no menu do celular: entra por Ajustes
+    if (link.hash === `#${nome === 'importar' ? 'ajustes' : nome}`) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
   }
   const rascunho = document.createDocumentFragment()
