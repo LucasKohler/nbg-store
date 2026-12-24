@@ -16,8 +16,7 @@
   ],
   "observability": { "enabled": true },
   "vars": {
-    "ACCESS_TIME": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TIME": "summer-paper-ff8c.cloudflareaccess.com",
     "NUVEMSHOP_LOJA_ID": "418247",
     "INICIO": "",
     "YOUTUBE_CANAL": "",
