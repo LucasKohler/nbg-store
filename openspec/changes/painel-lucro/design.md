@@ -59,7 +59,8 @@ create table pedidos (
   taxa_estimada integer, taxa_confirmada integer,
   embalagem integer, imposto integer, lucro integer,
   pendencias text not null default '[]', -- motivos: 'tipo','custo','embalagem','imposto','taxa','frete','frete_cliente','estorno'
-  ajustado_por text, atualizado_em text not null
+  ajustado_por text, atualizado_em text not null,
+  versao integer not null default 1 -- sobe a cada gravação: a conta feita sobre outra versão não entra
 );
 create index pedidos_pago on pedidos (pago_em, canal);
 create table itens (
@@ -140,7 +141,7 @@ type Rota = (req: Request, ctx: Contexto, email: string) => Promise<Response | n
 | `POST /api/ajustes/custos` | `{ alvo, valor, valeDesde }` | `201` |
 | `POST /api/ajustes/taxas` | `{ regra, percentual, fixo, valeDesde }` | `201` |
 | `POST /api/ajustes/pecas/:id` | `{ tipo }` | `200` |
-| `POST /api/ajustes/pedidos/:id` | `{ freteLoja?, voltou?: { linha, unidades } }` | `200` |
+| `POST /api/ajustes/pedidos/:id` | `{ freteLoja?, voltou?: { linha, peca, unidades } }` | `200` |
 | `GET /api/conteudo` | `de`, `ate`, `rede` | `{ posts, serie }`; cada métrica com `total` e `ganho`, ou `null` |
 | `POST /api/conteudo/tiktok` | `{ link, titulo?, publicadoEm?, views, curtidas, comentarios, compartilhamentos }` | `201` |
 

@@ -23,7 +23,8 @@ create table pedidos (
   taxa_estimada integer, taxa_confirmada integer,
   embalagem integer, imposto integer, lucro integer,
   pendencias text not null default '[]', -- motivos: 'tipo','custo','embalagem','imposto','taxa','frete','frete_cliente','estorno'
-  ajustado_por text, atualizado_em text not null
+  ajustado_por text, atualizado_em text not null,
+  versao integer not null default 1 -- sobe a cada gravação: a conta feita sobre outra versão não entra
 );
 create index pedidos_pago on pedidos (pago_em, canal);
 create table itens (

@@ -12,13 +12,16 @@ async function ler(t: Teste, ...lista: any[]) {
 const linha = (t: Teste, id = "9001") => t.banco.um("select * from pedidos where id = ?", id);
 const cobranca = (value: string, status = "paid", mudar = {}) => ({ status, info: { merchant_charges: [{ type: "payment_processing_fee", amount: { value, currency: "BRL" } }] }, ...mudar });
 
+// A versão sobe a cada leitura, de propósito
+const semVersao = (texto: string) => texto.replace(/"versao":\d+/g, "");
+
 test("a mesma página duas vezes não duplica nem muda o lucro", async () => {
   const t = preparar();
   cadastrarCustos(t.banco);
   await ler(t, pedidoLoja());
-  const antes = t.banco.despejo();
+  const antes = semVersao(t.banco.despejo());
   await ler(t, pedidoLoja());
-  assert.equal(t.banco.despejo(), antes);
+  assert.equal(semVersao(t.banco.despejo()), antes);
   assert.equal(linha(t).lucro, 4291);
 });
 
@@ -178,6 +181,27 @@ test("produtos: tipo pelo endereço, correção à mão mantida e pedido antigo 
   assert.equal(linha(t).lucro, 3791);
   await produtos.executar(t.ctx, null);
   assert.equal(t.banco.um("select tipo from pecas where id = '11'").tipo, "samurai");
+});
+
+test("venda lida enquanto o catálogo troca o tipo da peça também é refeita", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  const nome = "Camiseta Scorpion";
+  const catalogo = [{ id: 11, name: { pt: nome }, handle: { pt: "camisa-oversized-scorpion" } }];
+  const original = t.banco.batch.bind(t.banco);
+  let chegou = false;
+  t.banco.batch = async (sentencas) => {
+    if (!chegou) {
+      chegou = true;
+      await ler(t, pedidoLoja({ products: [produtoPedido({ name: nome, name_without_variants: nome })] }));
+    }
+    return original(sentencas);
+  };
+  t.rede = () => ({ corpo: catalogo });
+  await produtos.executar(t.ctx, null);
+  const { recalculo } = await import("../src/recalculo.ts");
+  await executarCiclo(t.ctx, [recalculo]);
+  assert.equal(linha(t).lucro, 2291);
 });
 
 test("produto apagado da loja usa o nome que está no pedido", async () => {

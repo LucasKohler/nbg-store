@@ -13,20 +13,18 @@ async function mostrar(ctx: Contexto, url: URL) {
   if (rede && !REDES.includes(rede)) throw new ErroCampo("rede", "Rede inválida.");
   const ler = async (sql: string) => (await ctx.banco.prepare(sql).bind(de, ate, rede).all<Record<string, any>>()).results ?? [];
 
-  // Último registro até o fim do período, contra o último de antes dele (ou o primeiro de dentro, se não houver)
+  // Último registro até o fim do período, contra o último número de antes dele (ou o primeiro de dentro, se não houver).
+  // A base é por métrica, porque a rede pode deixar de informar uma delas em algum dia
+  const base = (m: Metrica) => `coalesce(
+    (select ${m} from medidas a where a.post_id = r.id and a.dia < ?1 and a.${m} is not null order by a.dia desc limit 1),
+    (select ${m} from medidas a where a.post_id = r.id and a.dia >= ?1 and a.dia < r.fim and a.${m} is not null order by a.dia limit 1))`;
   const linhas = await ler(`
     with ultimos as (
       select p.*, (select max(dia) from medidas m where m.post_id = p.id and m.dia <= ?2) as fim
       from posts p where ?3 = '' or p.rede = ?3
-    ), pares as (
-      select u.*, coalesce(
-        (select max(dia) from medidas m where m.post_id = u.id and m.dia < ?1),
-        (select min(dia) from medidas m where m.post_id = u.id and m.dia >= ?1 and m.dia < u.fim)
-      ) as inicio from ultimos u where u.fim is not null
     )
-    select r.*, ${METRICAS.map((m) => `b.${m} as total_${m}, case when r.fim >= ?1 then b.${m} - a.${m} end as ganho_${m}`).join(", ")}
-    from pares r join medidas b on b.post_id = r.id and b.dia = r.fim
-    left join medidas a on a.post_id = r.id and a.dia = r.inicio
+    select r.*, ${METRICAS.map((m) => `b.${m} as total_${m}, case when r.fim >= ?1 then b.${m} - ${base(m)} end as ganho_${m}`).join(", ")}
+    from ultimos r join medidas b on b.post_id = r.id and b.dia = r.fim
     order by ganho_views is null, ganho_views desc, total_views desc limit ${LIMITE_POSTS}`);
   const serie = await ler(`
     select dia, sum(ganho) as views from (

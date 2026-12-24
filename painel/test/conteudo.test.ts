@@ -195,3 +195,10 @@ test("TikTok: link ou número inválido não grava e diz o campo", async () => {
   }
   assert.equal(t.banco.um("select count(*) as n from posts").n, 0);
 });
+
+test("dia sem número antes do período não esconde o ganho", async () => {
+  const t = preparar();
+  for (const views of [1000, null, 1300]) { await gravarLeituras(t.ctx, [leitura(views)]); t.avancar(DIA); }
+  const { posts, serie } = (await t.pedir("/api/conteudo?de=2026-12-22&ate=2026-12-22")).dados;
+  assert.deepEqual([posts[0].metricas.views.ganho, serie[0].views], [300, 300]);
+});

@@ -13,7 +13,7 @@ export async function montar(area, { criar, buscarJson, dinheiro, margem, numero
   area.append(
     criar('h1', {}, 'Hoje'),
     criar('div', { class: 'grade' }, cartao('Hoje', resumo.hoje), cartao('7 dias', resumo.seteDias), cartao('Este mês', resumo.mes)),
-    criar('p', { class: 'apagado' }, 'Vendas são o valor das peças, já com desconto e sem o frete. Gastos fixos e anúncios ainda não entram no lucro.'),
+    criar('p', { class: 'apagado' }, 'Vendas são o valor das peças, já com desconto e sem o frete. Pedido sem o frete do cliente ou o valor do estorno fica fora até a loja informar. Gastos fixos e anúncios ainda não entram no lucro.'),
   )
   if (incompletos.total) {
     area.append(criar('section', { class: 'aviso' },

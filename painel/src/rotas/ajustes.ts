@@ -1,9 +1,9 @@
-import type { Contexto, Rota } from "../tipos.ts";
+import type { Contexto, Rota, Sentenca } from "../tipos.ts";
 import { TIPOS } from "../classificar.ts";
 import { diaDe, diaValido } from "../datas.ts";
 import { executarCiclo } from "../fila.ts";
 import { ErroCampo, inteiro, json, lerCorpo } from "../http.ts";
-import { enfileirarRecalculo, recalcular, recalculo } from "../recalculo.ts";
+import { enfileirar, enfileirarRecalculo, recalcular, recalculo } from "../recalculo.ts";
 
 const MAXIMO = 1_000_000; // R$ 10.000,00
 const PECAS_POR_VEZ = 30;
@@ -13,9 +13,9 @@ function vigencia(corpo: Record<string, unknown>): string {
   return corpo.valeDesde;
 }
 
-/** Faz já a primeira página da conta; o que sobrar segue nos próximos ciclos. */
-async function refazerDesde(ctx: Contexto, dia: string): Promise<void> {
-  await enfileirarRecalculo(ctx, dia).run();
+/** Grava e enfileira juntos, e faz já a primeira página da conta; o que sobrar segue nos próximos ciclos. */
+async function gravarERefazer(ctx: Contexto, gravar: Sentenca, refazer: Sentenca): Promise<void> {
+  await ctx.banco.batch([gravar, refazer]);
   await executarCiclo(ctx, [recalculo]);
 }
 
@@ -43,9 +43,9 @@ async function gravarCusto(ctx: Contexto, corpo: Record<string, unknown>, email:
   // Imposto vem em centésimos de 1%: 10.000 = 100%
   const valor = inteiro(corpo, "valor", alvo === "imposto" ? 10_000 : MAXIMO);
   const dia = vigencia(corpo);
-  await ctx.banco.prepare("insert into custos (alvo, valor, vale_desde, criado_por, criado_em) values (?, ?, ?, ?, ?)")
-    .bind(alvo, valor, dia, email, ctx.agora().toISOString()).run();
-  await refazerDesde(ctx, dia);
+  const gravar = ctx.banco.prepare("insert into custos (alvo, valor, vale_desde, criado_por, criado_em) values (?, ?, ?, ?, ?)")
+    .bind(alvo, valor, dia, email, ctx.agora().toISOString());
+  await gravarERefazer(ctx, gravar, enfileirarRecalculo(ctx, dia));
 }
 
 async function gravarTaxa(ctx: Contexto, corpo: Record<string, unknown>, email: string) {
@@ -54,19 +54,17 @@ async function gravarTaxa(ctx: Contexto, corpo: Record<string, unknown>, email: 
   const percentual = inteiro(corpo, "percentual", 10_000);
   const fixo = inteiro(corpo, "fixo", MAXIMO);
   const dia = vigencia(corpo);
-  await ctx.banco.prepare("insert into taxas (canal, regra, percentual, fixo, vale_desde, criado_por, criado_em) values ('site', ?, ?, ?, ?, ?, ?)")
-    .bind(regra, percentual, fixo, dia, email, ctx.agora().toISOString()).run();
-  await refazerDesde(ctx, dia);
+  const gravar = ctx.banco.prepare("insert into taxas (canal, regra, percentual, fixo, vale_desde, criado_por, criado_em) values ('site', ?, ?, ?, ?, ?, ?)")
+    .bind(regra, percentual, fixo, dia, email, ctx.agora().toISOString());
+  await gravarERefazer(ctx, gravar, enfileirarRecalculo(ctx, dia));
 }
 
 async function gravarPeca(ctx: Contexto, id: string, corpo: Record<string, unknown>, email: string): Promise<boolean> {
   if (!TIPOS.some((tipo) => tipo === corpo.tipo)) throw new ErroCampo("tipo", "Escolha o tipo da peça.");
-  const { meta } = await ctx.banco.prepare("update pecas set tipo = ?, tipo_manual = 1, ajustado_por = ? where id = ?").bind(corpo.tipo, email, id).run();
-  if (!meta?.changes) return false;
-  const primeiro = await ctx.banco.prepare(
-    "select min(o.pago_em) as desde from itens i join pedidos o on o.id = i.pedido_id where i.peca_id = ?",
-  ).bind(id).first<{ desde: string | null }>();
-  if (primeiro?.desde) await refazerDesde(ctx, diaDe(primeiro.desde));
+  if (!await ctx.banco.prepare("select 1 as ok from pecas where id = ?").bind(id).first()) return false;
+  await gravarERefazer(ctx,
+    ctx.banco.prepare("update pecas set tipo = ?, tipo_manual = 1, ajustado_por = ? where id = ?").bind(corpo.tipo, email, id),
+    enfileirar(ctx, "select min(o.pago_em) as desde from itens i join pedidos o on o.id = i.pedido_id where i.peca_id = ?", id));
   return true;
 }
 
@@ -77,22 +75,23 @@ async function gravarPedido(ctx: Contexto, id: string, corpo: Record<string, unk
     sentencas.push(ctx.banco.prepare("update pedidos set frete_digitado = ? where id = ?").bind(frete, id));
   }
   if ("voltou" in corpo) {
-    const { linha, unidades } = Object(corpo.voltou) as { linha?: unknown; unidades?: unknown };
+    const { linha, peca, unidades } = Object(corpo.voltou) as { linha?: unknown; peca?: unknown; unidades?: unknown };
     const item = Number.isSafeInteger(linha)
-      ? await ctx.banco.prepare("select quantidade from itens where pedido_id = ? and linha = ?").bind(id, linha).first<{ quantidade: number }>()
+      ? await ctx.banco.prepare("select quantidade, peca_id from itens where pedido_id = ? and linha = ?").bind(id, linha).first<{ quantidade: number; peca_id: string }>()
       : null;
     if (!item) return false;
+    // A tela pode estar aberta desde antes de a loja trocar a peça desta linha
+    if (item.peca_id !== peca) throw new ErroCampo("unidades", "O pedido mudou. Abra de novo antes de gravar.");
     if (!Number.isSafeInteger(unidades) || (unidades as number) < 0 || (unidades as number) > item.quantidade) {
       throw new ErroCampo("unidades", "Informe quantas unidades voltaram.");
     }
-    sentencas.push(ctx.banco.prepare("update itens set voltou = min(?, quantidade) where pedido_id = ? and linha = ?").bind(unidades, id, linha));
+    sentencas.push(ctx.banco.prepare("update itens set voltou = min(?, quantidade) where pedido_id = ? and linha = ? and peca_id = ?").bind(unidades, id, linha, peca));
   }
   if (!sentencas.length) throw new ErroCampo("", "Nada para gravar.");
-  const autor = ctx.banco.prepare("update pedidos set ajustado_por = ?, atualizado_em = ? where id = ?").bind(email, ctx.agora().toISOString(), id);
+  const autor = ctx.banco.prepare("update pedidos set ajustado_por = ?, atualizado_em = ?, versao = versao + 1 where id = ?").bind(email, ctx.agora().toISOString(), id);
   const resultados = await ctx.banco.batch([...sentencas, autor]);
-  if (resultados.some((r) => !r.meta?.changes)) return false;
   await recalcular(ctx, [id]);
-  return true;
+  return resultados.every((r) => r.meta?.changes);
 }
 
 export const ajustes: Rota = async (req, ctx, email) => {

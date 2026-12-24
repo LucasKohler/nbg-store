@@ -41,5 +41,5 @@ Rode os comandos dentro de `painel/`.
 - A documentação da Nuvemshop não garante que o Nuvem Pago informe a taxa cobrada. Sem ela, vale a tabela de Ajustes, e o pedido mostra "estimada".
 - O imposto incide sobre o valor das peças, sem o frete. Confirmar com o contador.
 - A Nuvemshop não diz se um estorno parcial foi da peça ou do frete. O painel trata como da peça.
-- Se a loja não informar o frete pago pelo cliente, o pedido fica incompleto, e o valor de vendas dele inclui esse frete.
+- Se a loja não informar o frete pago pelo cliente, ou o valor de um estorno, o pedido fica incompleto e fora das vendas, porque não dá para separar o que foi das peças.
 - Gastos fixos, anúncios, Shopee e TikTok Shop ainda não entram.

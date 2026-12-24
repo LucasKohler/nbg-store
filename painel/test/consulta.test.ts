@@ -161,14 +161,17 @@ test("peça que voltou deixa de custar, e a marca fica após nova leitura", asyn
   const devolvido = pedidoLoja({ payment_status: "refunded", fulfillment_orders: [envio(0, 18, { status: "DELIVERED" })] });
   await ler(t, devolvido);
   assert.equal(t.banco.um("select lucro from pedidos").lucro, -6139);
-  assert.equal((await t.pedir("/api/ajustes/pedidos/9001", { corpo: { voltou: { linha: 501, unidades: 1 } } })).status, 200);
+  assert.equal((await t.pedir("/api/ajustes/pedidos/9001", { corpo: { voltou: { linha: 501, peca: "11", unidades: 1 } } })).status, 200);
   await ler(t, devolvido);
   assert.equal(t.banco.um("select lucro from pedidos").lucro, -2639);
   assert.equal((await t.pedir("/api/ajustes/pedidos/9001", { corpo: { freteLoja: 1, voltou: { linha: 999, unidades: 1 } } })).status, 404);
   assert.equal(t.banco.um("select frete_digitado from pedidos").frete_digitado, null);
-  assert.equal((await t.pedir("/api/ajustes/pedidos/9001", { corpo: { voltou: { linha: 501, unidades: 2 } } })).status, 400);
+  assert.equal((await t.pedir("/api/ajustes/pedidos/9001", { corpo: { voltou: { linha: 501, peca: "11", unidades: 2 } } })).status, 400);
   // A loja trocou a peça da linha: a marca era da peça antiga
   await ler(t, { ...devolvido, products: [produtoPedido({ product_id: 12 })] });
+  // Tela aberta antes da troca: a marca não vai para a peça nova
+  const velha = await t.pedir("/api/ajustes/pedidos/9001", { corpo: { voltou: { linha: 501, peca: "11", unidades: 1 } } });
+  assert.deepEqual([velha.status, t.banco.um("select voltou from itens").voltou], [400, 0]);
   assert.equal(t.banco.um("select lucro from pedidos").lucro, -6139);
   assert.equal((await t.pedir("/api/ajustes/pedidos/1", { corpo: { freteLoja: 1 } })).status, 404);
 });
@@ -180,4 +183,32 @@ test("ajustes mostram as peças sem tipo, e a busca acha qualquer uma", async ()
   assert.deepEqual((await t.pedir("/api/ajustes?busca=GOKU")).dados.pecas.map((p: any) => p.id), ["11", "33"]);
   assert.equal((await t.pedir("/api/ajustes/pecas/33", { corpo: { tipo: "nada" } })).status, 400);
   assert.equal((await t.pedir("/api/ajustes/pecas/44", { corpo: { tipo: "outro" } })).status, 404);
+});
+
+test("frete do cliente ou estorno sem valor não vira venda inventada", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja({ id: 1, total: "109.90", fulfillment_orders: [envio(null, 18)] }));
+  await ler(t, pedidoLoja({ id: 2, payment_status: "partially_refunded", transactions: [] }));
+  await ler(t, pedidoLoja({ id: 3 }));
+  const { mes } = (await t.pedir("/api/resumo")).dados;
+  assert.deepEqual([mes.vendas, mes.pedidos, mes.incompletos.total], [8990, 3, 2]);
+  const { pedidos } = (await t.pedir("/api/pedidos")).dados;
+  assert.deepEqual(Object.fromEntries(pedidos.map((p: any) => [p.id, p.vendas])), { 1: null, 2: null, 3: 8990 });
+  assert.equal((await t.pedir("/api/pedidos/1")).dados.conta[0].valor, null);
+});
+
+test("custo, taxa e tipo só ficam gravados junto com o pedido de nova conta", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja());
+  const antes = () => t.banco.um("select (select count(*) from custos) as c, (select count(*) from taxas) as t, (select tipo from pecas) as p");
+  const inicial = antes();
+  t.banco.db.exec("create trigger cai before insert on tarefas when new.fonte = 'recalculo' begin select raise(abort, 'caiu'); end");
+  for (const [caminho, corpo] of [
+    ["custos", { alvo: "tipo:tradicional", valor: 5500, valeDesde: "2026-01-02" }],
+    ["taxas", { regra: "pix", percentual: 200, fixo: 0, valeDesde: "2026-01-02" }],
+    ["pecas/11", { tipo: "oversized" }],
+  ] as const) await t.pedir(`/api/ajustes/${caminho}`, { corpo }).catch(() => null);
+  assert.deepEqual(antes(), inicial);
 });

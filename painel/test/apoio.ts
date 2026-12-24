@@ -44,7 +44,7 @@ export class BancoFalso implements Banco {
     this.db.exec("begin");
     try {
       const resultados = [];
-      for (const s of sentencas) resultados.push(await s.run());
+      for (const s of sentencas) resultados.push(/^\s*select/i.test((s as SentencaFalsa).sql) ? await s.all() : await s.run());
       this.db.exec("commit");
       return resultados;
     } catch (erro) {

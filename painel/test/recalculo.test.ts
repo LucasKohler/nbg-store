@@ -82,8 +82,7 @@ test("uma conta velha não sobrescreve o pedido que a loja acabou de cancelar", 
   t.banco.batch = async (sentencas) => {
     if (!intrometeu) {
       intrometeu = true;
-      t.avancar(1);
-      await ler(t, pedidoLoja({ status: "cancelled" }));
+      await ler(t, pedidoLoja({ status: "cancelled" })); // no mesmo milissegundo
     }
     return original(sentencas);
   };
@@ -105,6 +104,24 @@ test("custo e tipo gravados no meio da conta entram nela", async () => {
     await recalcular(t.ctx, ["9001"]);
     assert.deepEqual([lucro(t), vezes], [2291, 2]);
   }
+});
+
+test("se a execução cai no meio, a conta velha não entra por cima da nova", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja());
+  const original = t.banco.batch.bind(t.banco);
+  let vezes = 0;
+  t.banco.batch = async (sentencas) => {
+    if (vezes++) return original(sentencas);
+    // Outra execução grava o custo novo e termina a conta dela
+    t.banco.db.exec("insert into custos (alvo, valor, vale_desde, criado_por, criado_em) values ('tipo:tradicional', 5500, '2026-01-02', 'x', 'x')");
+    await recalcular(t.ctx, ["9001"]);
+    await original(sentencas);
+    throw new Error("caiu");
+  };
+  await assert.rejects(recalcular(t.ctx, ["9001"]), /caiu/);
+  assert.equal(lucro(t), 2291);
 });
 
 test("cada forma de pagamento aponta para a sua taxa", () => {

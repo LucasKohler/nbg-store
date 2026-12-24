@@ -4,7 +4,7 @@ import { ratear, soma } from "../calculo.ts";
 import { serieDaPeca, tipoDaPeca } from "../classificar.ts";
 import { DIA, MINUTO, diaDe, inicioDoDia } from "../datas.ts";
 import { chamar, lerJson } from "../http.ts";
-import { enfileirarRecalculo, recalcular } from "../recalculo.ts";
+import { enfileirar, recalcular } from "../recalculo.ts";
 
 const PEDIDOS_POR_PAGINA = 50;
 const PRODUTOS_POR_PAGINA = 100;
@@ -161,7 +161,8 @@ async function gravarPedidos(ctx: Contexto, brutos: any[]): Promise<void> {
         numero = excluded.numero, situacao = excluded.situacao, criado_em = excluded.criado_em, pago_em = excluded.pago_em,
         enviado_em = excluded.enviado_em, receita = excluded.receita, estornado = excluded.estornado,
         frete_cliente = excluded.frete_cliente, frete_loja = excluded.frete_loja, forma_pagamento = excluded.forma_pagamento,
-        parcelas = excluded.parcelas, taxa_confirmada = excluded.taxa_confirmada, atualizado_em = excluded.atualizado_em`,
+        parcelas = excluded.parcelas, taxa_confirmada = excluded.taxa_confirmada, atualizado_em = excluded.atualizado_em,
+        versao = pedidos.versao + 1`,
     ).bind(agora, cabecas),
     // Item tirado do pedido na loja sai daqui também
     ctx.banco.prepare(`
@@ -228,12 +229,11 @@ export const produtos: Tarefa = {
       if (!nome) throw formato();
       return { id: identificador(bruto.id), nome, tipo: tipoDaPeca(nome, endereco), serie: serieDaPeca(nome), link: endereco || null };
     }));
-    // Pedidos já lidos com o tipo antigo precisam de nova conta
-    const mudou = await ctx.banco.prepare(`
+    // Pedidos já lidos com o tipo antigo precisam de nova conta. Vem antes, porque compara com o tipo ainda gravado
+    const refazer = enfileirar(ctx, `
       select min(o.pago_em) as desde from json_each(?) n
       join pecas p on p.id = json_extract(n.value, '$.id') and p.tipo_manual = 0 and p.tipo is not json_extract(n.value, '$.tipo')
-      join itens i on i.peca_id = p.id join pedidos o on o.id = i.pedido_id`,
-    ).bind(pecas).first<{ desde: string | null }>();
+      join itens i on i.peca_id = p.id join pedidos o on o.id = i.pedido_id`, pecas);
     const gravar = ctx.banco.prepare(`
       insert into pecas (id, nome, tipo, serie, link, atualizado_em)
       select ${["id", "nome", "tipo", "serie", "link"].map(campo).join(", ")}, ? from json_each(?) where true
@@ -241,8 +241,7 @@ export const produtos: Tarefa = {
         nome = excluded.nome, serie = excluded.serie, link = excluded.link, atualizado_em = excluded.atualizado_em,
         tipo = case when pecas.tipo_manual then pecas.tipo else excluded.tipo end`,
     ).bind(ctx.agora().toISOString(), pecas);
-    // Juntos: o tipo novo nunca fica gravado sem o recálculo na fila
-    await ctx.banco.batch(mudou?.desde ? [gravar, enfileirarRecalculo(ctx, diaDe(mudou.desde))] : [gravar]);
+    await ctx.banco.batch([refazer, gravar]);
     const terminou = lote.length < PRODUTOS_POR_PAGINA;
     return { cursor: terminou ? null : String(pagina + 1), terminou };
   },

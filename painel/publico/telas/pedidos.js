@@ -51,13 +51,13 @@ async function abrirPedido(area, id, { criar, buscarJson, dinheiro, hora, sinal,
       criar('p', { class: 'apagado' }, 'A Nuvemshop não informou. Digite o valor da etiqueta.'),
       formulario([campo('Valor (R$)', 'freteLoja', { inputmode: 'decimal', value: valor })], 'Gravar frete', ({ freteLoja }) => gravar({ freteLoja: lerDecimal(freteLoja) ?? '' }), recarregar)))
   }
-  if (p.situacao === 'devolvido' || p.itens.some((i) => i.voltou)) {
+  if (p.situacao !== 'cancelado' && (p.temEstorno || p.itens.some((i) => i.voltou))) {
     area.append(criar('section', { class: 'cartao' }, criar('h2', {}, 'Peças devolvidas'),
       criar('p', { class: 'apagado' }, 'Se a peça voltou em condição de venda, o custo dela sai da conta.'),
       p.itens.map((i) => {
         const voltou = campo(`${i.nome}: quantas voltaram`, 'unidades', {}, Object.fromEntries(Array.from({ length: i.quantidade + 1 }, (_, n) => [n, n || 'Nenhuma'])))
         voltou.querySelector('select').value = i.voltou
-        return formulario([voltou], 'Gravar volta', ({ unidades }) => gravar({ voltou: { linha: i.linha, unidades: Number(unidades) } }), recarregar)
+        return formulario([voltou], 'Gravar volta', ({ unidades }) => gravar({ voltou: { linha: i.linha, peca: i.peca, unidades: Number(unidades) } }), recarregar)
       })))
   }
 }

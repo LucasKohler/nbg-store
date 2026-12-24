@@ -1,4 +1,4 @@
-import type { Contexto, Pendencia, Rota, Situacao } from "../tipos.ts";
+import type { Contexto, Pendencia, Rota, Sentenca, Situacao } from "../tipos.ts";
 import { ratear, soma } from "../calculo.ts";
 import { DIA, diaDe, inicioDoDia, somarDias } from "../datas.ts";
 import { NOMES } from "../fila.ts";
@@ -20,11 +20,21 @@ interface Item {
   custo: number | null; voltou: number; nome: string; tipo: string | null; serie: string | null;
 }
 
-const vendido = (p: Pedido) => p.situacao === "cancelado" ? 0 : Math.max(0, p.receita - (p.estornado ?? 0));
+/** Null = falta o frete do cliente ou o valor do estorno, e não dá para saber quanto foi das peças. */
+function vendido(p: Pedido): number | null {
+  if (p.situacao === "cancelado") return 0;
+  return p.frete_cliente === null || p.estornado === null ? null : Math.max(0, p.receita - p.estornado);
+}
 const margem = (lucro: number, receita: number) => (receita > 0 ? lucro / receita : null);
 
 async function ler<T>(ctx: Contexto, sql: string, ...valores: unknown[]): Promise<T[]> {
   return (await ctx.banco.prepare(sql).bind(...valores).all<T>()).results ?? [];
+}
+
+/** Leituras que precisam contar a mesma história: o lote do D1 lê tudo no mesmo instante. */
+async function lerJuntos<A, B>(ctx: Contexto, primeira: Sentenca, segunda: Sentenca): Promise<[A[], B[]]> {
+  const [a, b] = await ctx.banco.batch([primeira, segunda]);
+  return [(a.results ?? []) as A[], (b.results ?? []) as B[]];
 }
 
 function resumir(pedidos: Pedido[]) {
@@ -34,8 +44,8 @@ function resumir(pedidos: Pedido[]) {
   for (const p of incompletos) for (const motivo of JSON.parse(p.pendencias) as Pendencia[]) motivos[motivo] = (motivos[motivo] ?? 0) + 1;
   const lucro = soma(completos.map((p) => p.lucro!));
   return {
-    vendas: soma(pedidos.map(vendido)), pedidos: pedidos.length, lucro,
-    margem: margem(lucro, soma(completos.map(vendido))),
+    vendas: soma(pedidos.map((p) => vendido(p) ?? 0)), pedidos: pedidos.length, lucro,
+    margem: margem(lucro, soma(completos.map((p) => vendido(p)!))),
     incompletos: { total: incompletos.length, motivos },
   };
 }
@@ -82,14 +92,15 @@ async function listarPedidos(ctx: Contexto, url: URL) {
 }
 
 async function abrirPedido(ctx: Contexto, id: string) {
-  const [p] = await ler<Pedido>(ctx, "select * from pedidos where id = ?", id);
+  const [[p], itens] = await lerJuntos<Pedido, Item>(ctx,
+    ctx.banco.prepare("select * from pedidos where id = ?").bind(id),
+    ctx.banco.prepare("select i.*, p.nome, p.tipo, p.serie from itens i join pecas p on p.id = i.peca_id where i.pedido_id = ? order by i.linha").bind(id));
   if (!p) return null;
-  const itens = await ler<Item>(ctx, "select i.*, p.nome, p.tipo, p.serie from itens i join pecas p on p.id = i.peca_id where i.pedido_id = ? order by i.linha", id);
   const menos = (valor: number | null) => (valor === null ? null : -valor || 0);
   const freteLoja = p.frete_loja ?? p.frete_digitado;
   // Cancelado antes do envio não tem conta: tudo é zero
   const conta = p.situacao === "cancelado" ? [] : [
-    { rotulo: "Peças vendidas", valor: p.receita },
+    { rotulo: "Peças vendidas", valor: p.frete_cliente === null ? null : p.receita },
     { rotulo: "Frete pago pelo cliente", valor: p.frete_cliente },
     ...(p.estornado === 0 ? [] : [{ rotulo: "Estorno", valor: menos(p.estornado) }]),
     { rotulo: "Taxa de pagamento", valor: menos(p.taxa_confirmada ?? p.taxa_estimada), origem: p.taxa_confirmada === null ? "estimada" : "confirmada" },
@@ -103,8 +114,8 @@ async function abrirPedido(ctx: Contexto, id: string) {
     forma: p.forma_pagamento, parcelas: p.parcelas,
     taxaEstimada: p.taxa_estimada, taxaConfirmada: p.taxa_confirmada,
     podeDigitarFrete: p.frete_loja === null && p.situacao !== "cancelado", freteDigitado: p.frete_digitado,
-    lucro: p.lucro, pendencias: JSON.parse(p.pendencias), conta,
-    itens: itens.map((i) => ({ linha: i.linha, nome: i.nome, variacao: i.variacao, quantidade: i.quantidade, valor: i.valor, voltou: i.voltou })),
+    temEstorno: p.estornado !== 0, lucro: p.lucro, pendencias: JSON.parse(p.pendencias), conta,
+    itens: itens.map((i) => ({ linha: i.linha, peca: i.peca_id, nome: i.nome, variacao: i.variacao, quantidade: i.quantidade, valor: i.valor, voltou: i.voltou })),
   };
 }
 
@@ -112,10 +123,9 @@ async function produtos(ctx: Contexto, url: URL) {
   const { de, ate } = periodo(ctx, url);
   const limites = [inicioDoDia(de), inicioDoDia(somarDias(ate, 1))];
   const filtro = `${VENDIDOS} and o.pago_em >= ? and o.pago_em < ?`;
-  const pedidos = await ler<Pedido>(ctx, `select * from pedidos o where ${filtro}`, ...limites);
-  const itens = await ler<Item>(ctx, `
+  const [pedidos, itens] = await lerJuntos<Pedido, Item>(ctx, ctx.banco.prepare(`select * from pedidos o where ${filtro}`).bind(...limites), ctx.banco.prepare(`
     select i.*, p.nome, p.tipo, p.serie from itens i join pecas p on p.id = i.peca_id join pedidos o on o.id = i.pedido_id
-    where ${filtro} order by i.pedido_id, i.linha`, ...limites);
+    where ${filtro} order by i.pedido_id, i.linha`).bind(...limites));
   const porPedido = new Map<string, Item[]>();
   for (const item of itens) {
     const lista = porPedido.get(item.pedido_id);
@@ -128,7 +138,7 @@ async function produtos(ctx: Contexto, url: URL) {
   for (const pedido of pedidos) {
     const doPedido = porPedido.get(pedido.id) ?? [];
     const valores = doPedido.map((i) => i.valor);
-    const receitas = ratear(vendido(pedido), valores);
+    const receitas = ratear(vendido(pedido) ?? 0, valores);
     // O que é do pedido inteiro (frete, taxa, embalagem, imposto, estorno) se divide pela receita de cada item
     const comum = pedido.lucro === null ? null : ratear(pedido.lucro - soma(doPedido.map((i) => i.valor - i.custo!)), valores);
     doPedido.forEach((item, i) => {

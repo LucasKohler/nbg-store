@@ -9,7 +9,7 @@ export interface LinhaTaxa { id: number; regra: string; percentual: number; fixo
 interface LinhaPedido {
   id: string; situacao: Situacao; criado_em: string; pago_em: string | null; enviado_em: string | null;
   receita: number; estornado: number | null; frete_cliente: number | null; frete_loja: number | null; frete_digitado: number | null;
-  forma_pagamento: string | null; parcelas: number | null; taxa_confirmada: number | null; atualizado_em: string;
+  forma_pagamento: string | null; parcelas: number | null; taxa_confirmada: number | null;
 }
 interface LinhaItem { pedido_id: string; linha: number; peca_id: string; quantidade: number; voltou: number; tipo: string | null }
 
@@ -27,17 +27,18 @@ export function vigente<T extends { vale_desde: string }>(linhas: T[], dia: stri
   return linhas.find((linha) => linha.vale_desde <= dia && serve(linha)) ?? null;
 }
 
+/** Tudo o que alimenta a conta destes pedidos: custos, taxas, a versão de cada um e o tipo de cada peça. */
+const RETRATO = `(select json_array(
+  (select max(id) from custos), (select max(id) from taxas),
+  (select json_group_array(versao) from (select versao from pedidos where id in (select value from json_each(?)) order by id)),
+  (select json_group_array(tipo) from (select p.tipo from itens i join pecas p on p.id = i.peca_id
+    where i.pedido_id in (select value from json_each(?)) order by i.pedido_id, i.linha))))`;
+
 export async function recalcular(ctx: Contexto, pedidos: string[]): Promise<void> {
   if (!pedidos.length) return;
   const ids = JSON.stringify(pedidos);
   const ler = async <T>(sql: string, ...valores: unknown[]) => (await ctx.banco.prepare(sql).bind(...valores).all<T>()).results ?? [];
-  // Retrato do que alimenta a conta, para notar custo, taxa ou tipo gravado enquanto ela roda
-  const retrato = async () => JSON.stringify(await ler(`
-    select (select max(id) from custos) as custo, (select max(id) from taxas) as taxa, (
-      select json_group_array(tipo) from (select p.tipo from itens i join pecas p on p.id = i.peca_id
-        where i.pedido_id in (select value from json_each(?)) order by i.pedido_id, i.linha)
-    ) as tipos`, ids));
-  const antes = await retrato();
+  const [{ retrato }] = await ler<{ retrato: string }>(`select ${RETRATO} as retrato`, ids, ids);
   const linhas = await ler<LinhaPedido>("select * from pedidos where id in (select value from json_each(?))", ids);
   const itens = await ler<LinhaItem>(`
     select i.*, p.tipo from itens i join pecas p on p.id = i.peca_id
@@ -71,41 +72,46 @@ export async function recalcular(ctx: Contexto, pedidos: string[]): Promise<void
       imposto: custoDe("imposto"),
       taxa: vigente(taxas, dia, (t) => t.regra === regra),
     });
-    novosPedidos.push({ id: pedido.id, lido: pedido.atualizado_em, ...r, pendencias: JSON.stringify(r.pendencias) });
-    doPedido.forEach((item, i) => novosItens.push({ pedido: pedido.id, linha: item.linha, custo: r.custos[i], lido: pedido.atualizado_em }));
+    novosPedidos.push({ id: pedido.id, ...r, pendencias: JSON.stringify(r.pendencias) });
+    doPedido.forEach((item, i) => novosItens.push({ pedido: pedido.id, linha: item.linha, custo: r.custos[i] }));
   }
-  // Se o pedido mudou depois da leitura acima, esta conta é velha: quem mudou refaz a dele
-  await ctx.banco.batch([
+  if (!novosPedidos.length) return;
+  // O retrato é conferido na própria gravação: se algo mudou desde a leitura, nada entra e a conta recomeça
+  const [gravados] = await ctx.banco.batch([
     ctx.banco.prepare(`
       update pedidos set
         taxa_estimada = json_extract(n.value, '$.taxaEstimada'), embalagem = json_extract(n.value, '$.embalagem'),
         imposto = json_extract(n.value, '$.imposto'), lucro = json_extract(n.value, '$.lucro'),
         pendencias = json_extract(n.value, '$.pendencias')
-      from json_each(?) n where pedidos.id = json_extract(n.value, '$.id')
-        and pedidos.atualizado_em = json_extract(n.value, '$.lido')`).bind(JSON.stringify(novosPedidos)),
+      from json_each(?) n where pedidos.id = json_extract(n.value, '$.id') and ${RETRATO} = ?`,
+    ).bind(JSON.stringify(novosPedidos), ids, ids, retrato),
     ctx.banco.prepare(`
       update itens set custo = json_extract(n.value, '$.custo') from json_each(?) n
-      where itens.pedido_id = json_extract(n.value, '$.pedido') and itens.linha = json_extract(n.value, '$.linha')
-        and exists (select 1 from pedidos p where p.id = itens.pedido_id and p.atualizado_em = json_extract(n.value, '$.lido'))`,
-    ).bind(JSON.stringify(novosItens)),
+      where itens.pedido_id = json_extract(n.value, '$.pedido') and itens.linha = json_extract(n.value, '$.linha') and ${RETRATO} = ?`,
+    ).bind(JSON.stringify(novosItens), ids, ids, retrato),
   ]);
-  if (await retrato() !== antes) await recalcular(ctx, pedidos);
+  if (!gravados.meta?.changes) await recalcular(ctx, pedidos);
 }
 
-/** Recalcula, em páginas, os pedidos pagos a partir do dia. Um pedido novo na fila recomeça do dia mais antigo. */
-export function enfileirarRecalculo(ctx: Contexto, dia: string): Sentenca {
-  const cursor = JSON.stringify({ desde: inicioDoDia(dia), depois: "" });
+/**
+ * Sentença que põe na fila a nova conta dos pedidos pagos desde o momento que `origem` devolve em `desde` (nulo = nenhum).
+ * Vai no mesmo lote da mudança, para uma nunca ficar gravada sem a outra. Um pedido novo recomeça do momento mais antigo.
+ */
+export function enfileirar(ctx: Contexto, origem: string, ...valores: unknown[]): Sentenca {
   // Soltar a reserva faz a execução em andamento não gravar o cursor antigo por cima deste
   return ctx.banco.prepare(`
-    insert into tarefas (fonte, cursor, proxima_em) values ('recalculo', ?1, ?2)
+    insert into tarefas (fonte, cursor, proxima_em)
+    select 'recalculo', json_object('desde', q.desde, 'depois', ''), ? from (${origem}) q where q.desde is not null
     on conflict (fonte) do update set
-      cursor = case when json_extract(tarefas.cursor, '$.inicio') <= json_extract(?1, '$.desde')
-          or json_extract(tarefas.cursor, '$.desde') <= json_extract(?1, '$.desde')
+      cursor = case when json_extract(tarefas.cursor, '$.inicio') <= json_extract(excluded.cursor, '$.desde')
+          or json_extract(tarefas.cursor, '$.desde') <= json_extract(excluded.cursor, '$.desde')
         then json_object('desde', coalesce(json_extract(tarefas.cursor, '$.inicio'), json_extract(tarefas.cursor, '$.desde')), 'depois', '')
-        else ?1 end,
-      proxima_em = ?2, reservada_ate = null`,
-  ).bind(cursor, ctx.agora().toISOString());
+        else excluded.cursor end,
+      proxima_em = excluded.proxima_em, reservada_ate = null`,
+  ).bind(ctx.agora().toISOString(), ...valores);
 }
+
+export const enfileirarRecalculo = (ctx: Contexto, dia: string): Sentenca => enfileirar(ctx, "select ? as desde", inicioDoDia(dia));
 
 export const recalculo: Tarefa = {
   fonte: "recalculo",

@@ -110,3 +110,13 @@ test("valor digitado: só o que é número passa", async () => {
   const inteiros: [string, number | null][] = [["1.234", 1234], ["1234", 1234], ["1.5", null], ["1..234", null], ["", null]];
   for (const [texto, valor] of inteiros) assert.equal(lerInteiro(texto), valor, texto);
 });
+
+test("estorno parcial também deixa marcar a unidade que voltou", async (t) => {
+  const { p, ir, teste } = await abrir(t, "hoje");
+  teste.banco.db.exec("update pedidos set estornado = 3000 where id = '2'");
+  await ir("pedidos?pedido=2", "Pedido #1042");
+  await p.getByLabel(/quantas voltaram/).selectOption("1");
+  await p.getByRole("button", { name: "Gravar volta" }).click();
+  await p.getByText("(voltou para venda)").waitFor();
+  assert.equal(teste.banco.um("select voltou from itens where pedido_id = '2'").voltou, 1);
+});
