@@ -26,7 +26,11 @@ function resumoProdutos(pedido: Pedido): string {
   return `${nomes[0]}, ${nomes[1]} +${nomes.length - 2}`;
 }
 
-export function montarTextoCartao(aviso: Aviso, pedido: Pedido): string {
+export function montarTextoCartao(
+  aviso: Aviso,
+  pedido: Pedido,
+  motivo?: string | null,
+): string {
   const linhas = [`${rotuloTipo(aviso.tipo)} · pedido #${aviso.pedido}`];
   const nome = primeiroNome(pedido.contact_name);
   const produtos = resumoProdutos(pedido);
@@ -42,6 +46,9 @@ export function montarTextoCartao(aviso: Aviso, pedido: Pedido): string {
 
   if (!aviso.telefone && aviso.tipo !== "alerta48h") {
     linhas.push("sem telefone, use o e-mail");
+  }
+  if (motivo) {
+    linhas.push(`A Meta recusou: ${motivo}`);
   }
   return linhas.join("\n");
 }
@@ -68,8 +75,9 @@ export async function enviarCartao(
   pedido: Pedido,
   rowid: string | number,
   agora: Date,
+  motivo?: string | null,
 ): Promise<number> {
-  const resultado = await enviarMensagem(ctx, montarTextoCartao(aviso, pedido), {
+  const resultado = await enviarMensagem(ctx, montarTextoCartao(aviso, pedido, motivo), {
     disableNotification: ehSilencioso(agora),
     replyMarkup: montarTeclado(aviso, rowid),
   });

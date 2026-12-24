@@ -28,14 +28,19 @@ export async function mandarResumo(ctx: Contexto): Promise<void> {
   const agora = ctx.agora();
   await limparAntigos(ctx, agora);
 
+  const cortePix = new Date(
+    agora.getTime() - ctx.config.pixValidadeMin * 60_000,
+  ).toISOString();
   const esperandoResultado = await ctx.banco
     .prepare(
       `SELECT tipo, pedido, criado_em
        FROM avisos
        WHERE mensagem_id IS NOT NULL AND situacao = 'novo'
+         AND NOT (tipo = 'pix' AND criado_em < ?)
        ORDER BY criado_em ASC
        LIMIT 20`,
     )
+    .bind(cortePix)
     .all<{ tipo: string; pedido: string; criado_em: string }>();
   const esperando = esperandoResultado.results ?? [];
 

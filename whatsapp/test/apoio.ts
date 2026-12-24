@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import type { Banco, Contexto, Envio, Pedido, Sentenca, ResultadoBanco } from "../src/tipos.ts";
 import { configDeAmbiente } from "../src/config.ts";
 
@@ -52,8 +53,13 @@ export class BancoFalso implements Banco {
 
   constructor() {
     this.db = new DatabaseSync(":memory:");
-    const caminho = new URL("../migrations/0001_inicial.sql", import.meta.url);
-    this.db.exec(readFileSync(caminho, "utf8"));
+    const pasta = new URL("../migrations/", import.meta.url);
+    const arquivos = readdirSync(pasta)
+      .filter((nome) => nome.endsWith(".sql"))
+      .sort();
+    for (const arquivo of arquivos) {
+      this.db.exec(readFileSync(new URL(arquivo, pasta), "utf8"));
+    }
   }
 
   prepare(sql: string): Sentenca {
@@ -86,6 +92,7 @@ export interface Chamada {
   metodo: string;
   cabecalhos: Record<string, string>;
   corpo: any;
+  formulario?: Record<string, any>;
   host: string;
   caminho: string;
 }
@@ -137,11 +144,26 @@ export class RedeFalsa {
       });
     }
     let corpo: any = undefined;
+    let formulario: Record<string, any> | undefined = undefined;
     if (typeof init.body === "string") {
       try {
         corpo = JSON.parse(init.body);
       } catch {
         corpo = init.body;
+      }
+    } else if (typeof FormData !== "undefined" && init.body instanceof FormData) {
+      formulario = {};
+      for (const [chave, valor] of init.body.entries()) {
+        if (typeof valor === "string") {
+          formulario[chave] = valor;
+        } else {
+          const arquivo = valor as File;
+          formulario[chave] = {
+            nome: arquivo.name,
+            tipo: arquivo.type,
+            tamanho: arquivo.size,
+          };
+        }
       }
     }
     const chamada: Chamada = {
@@ -149,6 +171,7 @@ export class RedeFalsa {
       metodo,
       cabecalhos,
       corpo,
+      formulario,
       host: url.hostname,
       caminho: url.pathname,
     };
@@ -375,11 +398,23 @@ export function servirNuvemshop(rede: RedeFalsa, opcoes: OpcoesNuvemshop = {}) {
 export interface TelefoneFalsoEstado {
   falharEnvio: boolean;
   falharEdicao: boolean;
+  falharProximos: number;
   proximoMessageId: number;
+  proximoTopicoId: number;
   enviados: any[];
   editados: any[];
   callbacks: any[];
   webhooks: any[];
+  topicos: any[];
+  reacoes: any[];
+  midias: any[];
+  arquivos: Record<string, { file_path: string; file_size?: number }>;
+  responderMetodo?: (
+    metodo: string,
+    corpo: any,
+    url: URL,
+    init: RequestInit,
+  ) => RespostaFalsa | Response | null | undefined | Promise<RespostaFalsa | Response | null | undefined>;
 }
 
 /** Telegram falso; grava os envios e permite derrubar sendMessage sob demanda. */
@@ -390,18 +425,39 @@ export function servirTelegram(
   const estado: TelefoneFalsoEstado = {
     falharEnvio: opcoes.falharEnvio ?? false,
     falharEdicao: opcoes.falharEdicao ?? false,
+    falharProximos: opcoes.falharProximos ?? 0,
     proximoMessageId: opcoes.proximoMessageId ?? 500,
+    proximoTopicoId: opcoes.proximoTopicoId ?? 900,
     enviados: [],
     editados: [],
     callbacks: [],
     webhooks: [],
+    topicos: [],
+    reacoes: [],
+    midias: [],
+    arquivos: opcoes.arquivos ?? {},
+    responderMetodo: opcoes.responderMetodo,
   };
 
   rede.quando(
     (url) => url.hostname === "api.telegram.org",
-    (url, _init, corpo) => {
-      const metodo = url.pathname.split("/").pop();
+    async (url, init, corpo) => {
+      if (url.pathname.startsWith("/file/")) {
+        return new Response(new Uint8Array([1, 2, 3, 4]), {
+          status: 200,
+          headers: { "content-type": "application/octet-stream" },
+        });
+      }
+      const metodo = url.pathname.split("/").pop() ?? "";
+      if (estado.responderMetodo) {
+        const especial = await estado.responderMetodo(metodo, corpo, url, init);
+        if (especial) return especial;
+      }
       if (metodo === "sendMessage") {
+        if (estado.falharProximos > 0) {
+          estado.falharProximos--;
+          return { status: 500, json: { ok: false } };
+        }
         if (estado.falharEnvio) return { status: 500, json: { ok: false } };
         estado.enviados.push(corpo);
         const message_id = estado.proximoMessageId++;
@@ -419,6 +475,34 @@ export function servirTelegram(
       if (metodo === "setWebhook") {
         estado.webhooks.push(corpo);
         return { json: { ok: true, result: true } };
+      }
+      if (metodo === "createForumTopic") {
+        estado.topicos.push(corpo);
+        const message_thread_id = estado.proximoTopicoId++;
+        return { json: { ok: true, result: { message_thread_id } } };
+      }
+      if (metodo === "setMessageReaction") {
+        estado.reacoes.push(corpo);
+        return { json: { ok: true, result: true } };
+      }
+      if (metodo === "getFile") {
+        const fileId = String(corpo?.file_id ?? "");
+        const arquivo = estado.arquivos[fileId] ?? {
+          file_path: `arquivos/${fileId}`,
+          file_size: 4,
+        };
+        return { json: { ok: true, result: { file_id: fileId, ...arquivo } } };
+      }
+      if (
+        metodo === "sendPhoto" ||
+        metodo === "sendVideo" ||
+        metodo === "sendDocument" ||
+        metodo === "sendVoice" ||
+        metodo === "sendAudio"
+      ) {
+        estado.midias.push({ metodo, formulario: corpo, init });
+        const message_id = estado.proximoMessageId++;
+        return { json: { ok: true, result: { message_id } } };
       }
       return { json: { ok: true, result: true } };
     },
@@ -443,4 +527,33 @@ export function requisicaoTelegram(
     headers,
     body: typeof corpo === "string" ? corpo : JSON.stringify(corpo),
   });
+}
+
+export function requisicaoMeta(
+  corpo: unknown,
+  segredo: string,
+  opcoes: { url?: string; metodo?: string; assinatura?: string | null } = {},
+): Request {
+  const texto = typeof corpo === "string" ? corpo : JSON.stringify(corpo);
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (opcoes.assinatura !== null) {
+    headers["X-Hub-Signature-256"] = opcoes.assinatura ?? assinaturaMeta(texto, segredo);
+  }
+  return new Request(opcoes.url ?? "https://worker.exemplo/meta", {
+    method: opcoes.metodo ?? "POST",
+    headers,
+    body: texto,
+  });
+}
+
+export function assinaturaMeta(corpo: string, segredo: string): string {
+  return `sha256=${createHmac("sha256", segredo).update(corpo, "utf8").digest("hex")}`;
+}
+
+export function requisicaoMetaGet(parametros: Record<string, string>): Request {
+  const url = new URL("https://worker.exemplo/meta");
+  for (const [chave, valor] of Object.entries(parametros)) {
+    url.searchParams.set(chave, valor);
+  }
+  return new Request(url.toString(), { method: "GET" });
 }

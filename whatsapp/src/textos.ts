@@ -41,3 +41,17 @@ export function mensagemPix(nome: string, numero: string, valor: string): string
 export function mensagemAlerta(numero: string): string {
   return `Pedido #${numero} pago há mais de 48 h e ainda sem despacho.`;
 }
+
+export function dividirTexto(texto: string, limite = 4096): string[] {
+  const partes: string[] = [];
+  let atual = "";
+  for (const caractere of String(texto ?? "").toWellFormed()) {
+    if (atual.length + caractere.length > limite && atual) {
+      partes.push(atual);
+      atual = "";
+    }
+    atual += caractere;
+  }
+  if (atual || partes.length === 0) partes.push(atual);
+  return partes;
+}

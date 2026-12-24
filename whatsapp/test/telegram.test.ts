@@ -98,9 +98,13 @@ test("clique de quem não está em TELEGRAM_ATENDENTES é recusado", async () =>
   };
 
   const resposta = await tratar(requisicaoTelegram(update, "segredo-teste"), amb.ctx);
-  assert.equal(resposta.status, 403);
+  assert.equal(resposta.status, 200);
   assert.equal(amb.banco.um<any>("SELECT * FROM avisos").situacao, "novo");
-  assert.equal(amb.rede.chamadasTelegram().length, 0);
+  assert.equal(amb.rede.chamadasTelegram("editMessageText").length, 0);
+  assert.equal(amb.rede.chamadasTelegram("sendMessage").length, 0);
+  const respostas = amb.rede.chamadasTelegram("answerCallbackQuery").map((c) => c.corpo);
+  assert.equal(respostas.length, 1);
+  assert.equal(respostas[0].text, "Só a equipe pode marcar.");
 });
 
 test("cartão sai sem som entre 22h e 8h de Brasília e com som fora disso", async () => {

@@ -3,6 +3,7 @@ import { configDeAmbiente } from "./config.ts";
 import { rodarCiclo } from "./ciclo.ts";
 import { mandarResumo } from "./resumo.ts";
 import { tratarWebhookTelegram } from "./webhook-telegram.ts";
+import { tratarGetMeta, tratarPostMeta } from "./webhook-meta.ts";
 
 export { avisosDoPedido } from "./avisos.ts";
 export { rodarCiclo } from "./ciclo.ts";
@@ -27,6 +28,12 @@ export function tratar(req: Request, ctx: Contexto): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname === "/telegram" && req.method === "POST") {
     return tratarWebhookTelegram(req, ctx);
+  }
+  if (url.pathname === "/meta" && req.method === "GET") {
+    return tratarGetMeta(req, ctx);
+  }
+  if (url.pathname === "/meta" && req.method === "POST") {
+    return tratarPostMeta(req, ctx);
   }
   return Promise.resolve(new Response("Não encontrado", { status: 404 }));
 }

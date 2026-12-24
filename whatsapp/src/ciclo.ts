@@ -2,11 +2,12 @@ import type { Aviso, Contexto, Envio, Pedido } from "./tipos.ts";
 import { ErroServico } from "./tipos.ts";
 import { gravarEstado, lerEstado } from "./banco.ts";
 import { podeRegistrarWebhook, temConfigEssencial } from "./config.ts";
-import { lerData } from "./horario.ts";
+import { horaBrasilia, lerData } from "./horario.ts";
 import { listarAlterados, listarPagosAbertos, listarPixPendentes, lerPedido } from "./nuvemshop.ts";
 import { registrarWebhook, enviarMensagem } from "./telegram.ts";
 import { avisosDoPedido, dataDoEnvio, enviosDoPedido } from "./avisos.ts";
 import { enviarCartao } from "./cartao.ts";
+import { caminho, enviarModeloMeta } from "./meta.ts";
 
 const SOBREPOSICAO_MS = 10 * 60 * 1000;
 const HORA_MS = 60 * 60 * 1000;
@@ -114,28 +115,212 @@ async function descartar(ctx: Contexto, rowid: string | number, agora: Date): Pr
     .run();
 }
 
-async function entregarPendentes(ctx: Contexto, agora: Date): Promise<void> {
+function horarioMetaAberto(agora: Date): boolean {
+  const hora = horaBrasilia(agora);
+  return hora >= 8 && hora < 22;
+}
+
+async function notificarIncerteza(
+  ctx: Contexto,
+  aviso: { tipo: string; pedido: string },
+): Promise<void> {
+  try {
+    await enviarMensagem(
+      ctx,
+      `O aviso ${aviso.tipo} do pedido #${aviso.pedido} ficou incerto: a Meta não respondeu. Confira antes de reenviar.`,
+    );
+  } catch (erro) {
+    logErro("aviso_incerto", statusDoErro(erro));
+  }
+}
+
+async function resolverEnviandoAntigos(ctx: Contexto, agora: Date): Promise<void> {
+  const corte = new Date(agora.getTime() - SOBREPOSICAO_MS).toISOString();
   const resultado = await ctx.banco
     .prepare(
-      `SELECT rowid AS id, chave, tipo, pedido, origem_id, criado_em, tentativas
+      `SELECT rowid AS id, tipo, pedido
        FROM avisos
-       WHERE mensagem_id IS NULL AND situacao = 'novo'
-       ORDER BY tentativas ASC, criado_em ASC
-       LIMIT ?`,
+       WHERE situacao = 'enviando' AND mudou_em < ?`,
     )
-    .bind(LIMITE_ENTREGAS)
-    .all<{
-      id: number;
-      chave: string;
-      origem_id: string;
-    }>();
+    .bind(corte)
+    .all<{ id: number; tipo: string; pedido: string }>();
+  for (const linha of resultado.results ?? []) {
+    const troca = await ctx.banco
+      .prepare(
+        `UPDATE avisos SET situacao = 'incerto', mudou_em = ?
+         WHERE rowid = ? AND situacao = 'enviando' AND mudou_em < ?`,
+      )
+      .bind(agora.toISOString(), linha.id, corte)
+      .run();
+    if ((troca.meta?.changes ?? 0) === 1) {
+      await notificarIncerteza(ctx, linha);
+    }
+  }
+}
+
+interface Pendente {
+  id: number;
+  chave: string;
+  tipo: string;
+  pedido: string;
+  origem_id: string;
+  criado_em: string;
+  tentativas: number;
+  situacao: string;
+  motivo: string | null;
+}
+
+async function enviarCartaoDoPendente(
+  ctx: Contexto,
+  aviso: Aviso,
+  pedido: Pedido,
+  pendente: Pendente,
+  agora: Date,
+  motivo: string | null,
+): Promise<void> {
+  const mensagemId = await enviarCartao(
+    ctx,
+    aviso,
+    pedido,
+    pendente.id,
+    agora,
+    motivo,
+  );
+  await ctx.banco
+    .prepare(
+      `UPDATE avisos
+       SET mensagem_id = ?,
+           situacao = CASE WHEN situacao = 'falhou' THEN 'novo' ELSE situacao END,
+           mudou_em = ?
+       WHERE rowid = ?`,
+    )
+    .bind(mensagemId, agora.toISOString(), pendente.id)
+    .run();
+}
+
+async function entregarPelaMeta(
+  ctx: Contexto,
+  aviso: Aviso,
+  pedido: Pedido,
+  pendente: Pendente,
+  agora: Date,
+): Promise<void> {
+  const resultado = await enviarModeloMeta(ctx, aviso);
+  const agoraIso = agora.toISOString();
+
+  if (resultado.tipo === "enviado") {
+    const telefone = resultado.waId ?? aviso.telefone;
+    await ctx.banco
+      .prepare(
+        `UPDATE avisos
+         SET wamid = COALESCE(wamid, ?),
+             telefone = ?,
+             enviado_em = COALESCE(enviado_em, ?),
+             enviado_por = COALESCE(enviado_por, 'automatico'),
+             situacao = CASE WHEN situacao IN ('enviando', 'novo') THEN 'enviado' ELSE situacao END,
+             mudou_em = CASE WHEN situacao IN ('enviando', 'novo') THEN ? ELSE mudou_em END
+         WHERE rowid = ?`,
+      )
+      .bind(
+        resultado.wamid,
+        telefone,
+        agoraIso,
+        agoraIso,
+        pendente.id,
+      )
+      .run();
+    return;
+  }
+
+  if (resultado.tipo === "tentar") {
+    const tentativas = Number(pendente.tentativas ?? 0) + 1;
+    if (tentativas >= 3) {
+      const troca = await ctx.banco
+        .prepare(
+          `UPDATE avisos
+           SET situacao = 'novo', tentativas = ?, motivo = ?, mudou_em = ?
+           WHERE rowid = ? AND situacao = 'enviando'`,
+        )
+        .bind(tentativas, resultado.motivo, agoraIso, pendente.id)
+        .run();
+      if ((troca.meta?.changes ?? 0) === 1) {
+        await enviarCartaoDoPendente(
+          ctx,
+          aviso,
+          pedido,
+          { ...pendente, tentativas, situacao: "novo", motivo: resultado.motivo },
+          agora,
+          resultado.motivo,
+        );
+      }
+      return;
+    }
+    await ctx.banco
+      .prepare(
+        `UPDATE avisos
+         SET situacao = 'novo', tentativas = ?, mudou_em = ?
+         WHERE rowid = ? AND situacao = 'enviando'`,
+      )
+      .bind(tentativas, agoraIso, pendente.id)
+      .run();
+    return;
+  }
+
+  if (resultado.tipo === "recusa") {
+    const troca = await ctx.banco
+      .prepare(
+        `UPDATE avisos
+         SET situacao = 'novo', motivo = ?, mudou_em = ?
+         WHERE rowid = ? AND situacao = 'enviando'`,
+      )
+      .bind(resultado.motivo, agoraIso, pendente.id)
+      .run();
+    if ((troca.meta?.changes ?? 0) === 1) {
+      await enviarCartaoDoPendente(
+        ctx,
+        aviso,
+        pedido,
+        { ...pendente, situacao: "novo", motivo: resultado.motivo },
+        agora,
+        resultado.motivo,
+      );
+    }
+    return;
+  }
+
+  const troca = await ctx.banco
+    .prepare(
+      `UPDATE avisos SET situacao = 'incerto', mudou_em = ?
+       WHERE rowid = ? AND situacao = 'enviando'`,
+    )
+    .bind(agoraIso, pendente.id)
+    .run();
+  if ((troca.meta?.changes ?? 0) === 1) {
+    await notificarIncerteza(ctx, { tipo: aviso.tipo, pedido: aviso.pedido });
+  }
+}
+
+async function entregarPendentes(ctx: Contexto, agora: Date): Promise<void> {
+  await resolverEnviandoAntigos(ctx, agora);
+  const resultado = await ctx.banco
+    .prepare(
+      `SELECT rowid AS id, chave, tipo, pedido, origem_id, criado_em, tentativas, situacao, motivo
+       FROM avisos
+       WHERE mensagem_id IS NULL AND situacao IN ('novo', 'falhou')
+       ORDER BY tentativas ASC, criado_em ASC
+       LIMIT 100`,
+    )
+    .all<Pendente>();
   const pendentes = resultado.results ?? [];
+  let processados = 0;
 
   for (const pendente of pendentes) {
+    if (processados >= LIMITE_ENTREGAS) break;
     try {
       const pedido = await lerPedido(ctx, pendente.origem_id);
       if (!pedido) {
         await descartar(ctx, pendente.id, agora);
+        processados++;
         continue;
       }
       const aviso = avisosDoPedido(pedido, ctx.config, agora).find(
@@ -143,13 +328,34 @@ async function entregarPendentes(ctx: Contexto, agora: Date): Promise<void> {
       );
       if (!aviso) {
         await descartar(ctx, pendente.id, agora);
+        processados++;
         continue;
       }
-      const mensagemId = await enviarCartao(ctx, aviso, pedido, pendente.id, agora);
-      await ctx.banco
-        .prepare("UPDATE avisos SET mensagem_id = ?, mudou_em = ? WHERE rowid = ?")
-        .bind(mensagemId, agora.toISOString(), pendente.id)
+      const motivo = pendente.motivo ? String(pendente.motivo) : null;
+      const modo = motivo ? "cartao" : caminho(aviso, ctx.config);
+      if (
+        modo === "meta" &&
+        (aviso.tipo === "rastreio" ||
+          aviso.tipo === "motoboy" ||
+          aviso.tipo === "retirada") &&
+        !horarioMetaAberto(agora)
+      ) {
+        continue;
+      }
+      processados++;
+      if (modo === "cartao") {
+        await enviarCartaoDoPendente(ctx, aviso, pedido, pendente, agora, motivo);
+        continue;
+      }
+      const trava = await ctx.banco
+        .prepare(
+          `UPDATE avisos SET situacao = 'enviando', mudou_em = ?
+           WHERE rowid = ? AND situacao = 'novo'`,
+        )
+        .bind(agora.toISOString(), pendente.id)
         .run();
+      if ((trava.meta?.changes ?? 0) !== 1) continue;
+      await entregarPelaMeta(ctx, aviso, pedido, pendente, agora);
     } catch (erro) {
       logErro("entrega", statusDoErro(erro));
       await ctx.banco

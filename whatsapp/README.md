@@ -46,3 +46,5 @@ Serviço base em Cloudflare Worker (TypeScript, sem dependências) para avisos d
   ```
 
 - Testes locais (da raiz do repositório): `npm test`.
+
+No atendimento pelo Telegram, a reação de aceite usa 👍.

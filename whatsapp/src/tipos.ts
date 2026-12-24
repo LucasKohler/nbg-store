@@ -14,6 +14,11 @@ export interface Aviso {
   telefone: string | null;
   texto: string;
   origemId: string;
+  nome?: string;
+  codigo?: string;
+  link?: string | null;
+  valor?: string;
+  instrucoes?: string;
 }
 
 export interface OpcaoFrete {
@@ -127,11 +132,13 @@ export interface Contexto {
 export class ErroServico extends Error {
   servico: string;
   status: string | number;
+  descricao?: string;
 
-  constructor(servico: string, status: string | number) {
+  constructor(servico: string, status: string | number, descricao?: string) {
     super("falha no servico");
     this.name = "ErroServico";
     this.servico = servico;
     this.status = status;
+    this.descricao = descricao;
   }
 }

@@ -86,6 +86,8 @@ function pixAviso(
     telefone,
     texto: mensagemPix(nome, numero, formatarValor(pedido.total)),
     origemId,
+    nome,
+    valor: formatarValor(pedido.total),
   };
 }
 
@@ -120,6 +122,7 @@ function alerta48hAviso(
     telefone,
     texto: mensagemAlerta(numero),
     origemId,
+    nome,
   };
 }
 
@@ -146,6 +149,7 @@ export function avisosDoPedido(pedido: Pedido, config: Config, agora: Date): Avi
         telefone,
         texto: mensagemMotoboy(nome, numero),
         origemId,
+        nome,
       });
     }
 
@@ -158,6 +162,9 @@ export function avisosDoPedido(pedido: Pedido, config: Config, agora: Date): Avi
         telefone,
         texto: mensagemRastreio(nome, numero, codigo, envio.tracking_info?.url),
         origemId,
+        nome,
+        codigo,
+        link: envio.tracking_info?.url ?? null,
       });
     }
 
@@ -170,6 +177,8 @@ export function avisosDoPedido(pedido: Pedido, config: Config, agora: Date): Avi
         telefone,
         texto: mensagemRetirada(nome, numero, config.instrucoesRetirada),
         origemId,
+        nome,
+        instrucoes: config.instrucoesRetirada,
       });
     }
   }

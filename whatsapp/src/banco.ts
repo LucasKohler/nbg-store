@@ -20,3 +20,17 @@ export async function gravarEstado(
     .bind(nome, valor)
     .run();
 }
+
+export async function reservarRecebida(
+  banco: Banco,
+  chave: string,
+  quando: string,
+): Promise<boolean> {
+  const resultado = await banco
+    .prepare(
+      "INSERT INTO recebidas (wamid, recebida_em) VALUES (?, ?) ON CONFLICT(wamid) DO NOTHING",
+    )
+    .bind(chave, quando)
+    .run();
+  return (resultado.meta?.changes ?? 0) === 1;
+}

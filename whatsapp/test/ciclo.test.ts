@@ -408,9 +408,10 @@ test("10. POST /telegram sem o segredo ou de outro grupo é recusado", async () 
     ),
     amb.ctx,
   );
-  assert.equal(outroGrupo.status, 403);
+  assert.equal(outroGrupo.status, 200);
   assert.equal(amb.banco.um<any>("SELECT * FROM avisos"), null);
-  assert.equal(amb.rede.chamadasTelegram().length, 0);
+  assert.equal(amb.rede.chamadasTelegram("editMessageText").length, 0);
+  assert.equal(amb.rede.chamadasTelegram("sendMessage").length, 0);
 });
 
 test("11. nome com acento, & e emoji abre a mensagem correta no WhatsApp", async () => {
