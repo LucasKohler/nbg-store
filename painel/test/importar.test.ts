@@ -374,3 +374,11 @@ test("corrigir valores de linhas iguais com devolução marcada é recusado", as
   assert.equal((await enviar(t, [linha({ valor: "180" }), linha({ valor: "100" })])).status, 201);
   assert.deepEqual(itens(t).map((i) => [i.valor, i.voltou]).sort(), [[10000, 1], [18000, 0]]);
 });
+
+test("linhas da mesma peça com quantidades diferentes aceitam a correção de valor", async () => {
+  const t = comCustos();
+  await enviar(t, [linha({ valor: "100" }), linha({ quantidade: "2", valor: "180" })]);
+  t.banco.todos("update itens set voltou = 1 where quantidade = 1 returning 1");
+  assert.equal((await enviar(t, [linha({ quantidade: "2", valor: "190" }), linha({ valor: "100" })])).status, 201);
+  assert.deepEqual(itens(t).map((i) => [i.quantidade, i.valor, i.voltou]).sort(), [[1, 10000, 1], [2, 19000, 0]]);
+});

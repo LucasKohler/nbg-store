@@ -29,4 +29,4 @@ Migração: nenhuma
 - Telefone, documento, CEP e e-mail são recusados também nos campos de texto. Nome de pessoa colado na coluna da peça não dá para reconhecer: a conferência é de quem envia.
 - Em marketplace, o frete do cliente é zero: ele não passa pela loja.
 - Também entram os 2 achados baixos da última revisão do painel: pedido pendente aparecia como "refazendo a conta", e a taxa estimada velha saía durante o recálculo.
-- Prova: 151 testes no conjunto, 33 deles novos (31 em `painel/test/importar.test.ts` e dois em `telas.test.ts`).
+- Prova: 152 testes no conjunto, 34 deles novos (32 em `painel/test/importar.test.ts` e dois em `telas.test.ts`).

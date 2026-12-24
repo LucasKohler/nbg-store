@@ -161,12 +161,15 @@ function numerar(novos: Item[], gravados: ItemGravado[], trocar: boolean): numbe
   return linhas.map((linha) => (linha < 0 ? proxima++ : linha));
 }
 
-/** Com linhas iguais em peça e variação, não dá para saber para qual delas vai a devolução já marcada. */
-function voltaIncerta(novos: Item[], gravados: ItemGravado[]): boolean {
+/**
+ * Com linhas iguais em peça e variação, não dá para saber para qual delas vai a devolução já marcada.
+ * Sem trocar a lista a quantidade não muda, e ela também distingue as linhas.
+ */
+function voltaIncerta(novos: Item[], gravados: ItemGravado[], trocar: boolean): boolean {
   return gravados.some((marcado) => {
     if (!marcado.voltou) return false;
     const [antes, depois] = [gravados, novos].map((lista) => (lista as Item[])
-      .filter((i) => i.peca === marcado.peca && i.variacao === marcado.variacao).map((i) => `${i.quantidade} ${i.valor}`).sort());
+      .filter((i) => i.peca === marcado.peca && i.variacao === marcado.variacao && (trocar || i.quantidade === marcado.quantidade)).map((i) => `${i.quantidade} ${i.valor}`).sort());
     return depois.length > 0 && (antes.length > 1 || depois.length > 1) && antes.join() !== depois.join();
   });
 }
@@ -202,7 +205,7 @@ async function importarPedidos(ctx: Contexto, canal: string, linhas: Linha[], em
       };
     });
     const jaTinha = (antes?.itens ?? []).map((i) => ({ ...i, peca: trocas.get(i.peca) ?? i.peca }));
-    if (voltaIncerta(lidos, jaTinha)) {
+    if (voltaIncerta(lidos, jaTinha, trocar)) {
       throw primeira.erro("peca", "há mais de uma linha desta peça e uma devolução marcada nela. Zere a devolução no pedido antes de mudar valores ou quantidades.");
     }
     const numeros = numerar(lidos, jaTinha, trocar);
