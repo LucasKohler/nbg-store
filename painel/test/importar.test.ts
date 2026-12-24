@@ -182,7 +182,7 @@ test("estorno corrigido para zero continua zero no reenvio", async () => {
   const devolvido = linha({ situacao: "devolvido", enviado_em: "2026-12-11" });
   await enviar(t, [linha()]);
   await enviar(t, [devolvido]);
-  assert.equal(pedido(t).estornado, 8990);
+  assert.deepEqual([pedido(t).estornado, pedido(t).lucro, pedido(t).pendencias], [null, null, '["estorno"]']);
   await enviar(t, [{ pedido: "2412ABC", estorno: "0" }], "repasses");
   await enviar(t, [devolvido]);
   assert.equal(pedido(t).estornado, 0);
@@ -206,7 +206,7 @@ test("vídeo reenviado no mesmo dia mantém as métricas que vieram vazias", asy
 });
 
 test("telefone, documento, CEP e e-mail em campo de texto são recusados", async () => {
-  for (const dado of ["(11) 98765-4321", "11987654321", "123.456.789-09", "01310-100", "maria@exemplo.com"]) {
+  for (const dado of ["(11) 98765-4321", "11987654321", "123.456.789-09", "01310-100", "01310100", "01.310-100", "maria@exemplo.com"]) {
     for (const coluna of ["variacao", "peca"]) {
       const t = comCustos();
       const r = await enviar(t, [linha({ [coluna]: `P ${dado}` })]);
@@ -261,4 +261,82 @@ test("data no futuro é recusada", async () => {
     assert.match((await enviar(t, [linha({ [coluna]: "2026-12-21" })])).dados.mensagem, /futuro/);
   }
   assert.equal(pedido(t), undefined);
+});
+
+/** Roda `mexer` uma vez, entre a leitura e a gravação que tem `trecho`. */
+function noMeio(t: Teste, trecho: RegExp, mexer: () => Promise<unknown>) {
+  const original = t.banco.batch.bind(t.banco);
+  let feito = false;
+  t.banco.batch = async (sentencas) => {
+    if (!feito && sentencas.some((s: any) => trecho.test(s.sql))) {
+      feito = true;
+      await mexer();
+    }
+    return original(sentencas);
+  };
+  return () => feito;
+}
+const catalogo = (t: Teste, nome: string) => {
+  t.rede = () => ({ corpo: [{ id: 77, name: { pt: nome }, handle: { pt: "peca" } }] });
+  return produtos.executar(t.ctx, null);
+};
+
+test("trocar a lista não passa a devolução para outra linha da mesma peça", async () => {
+  const t = comCustos();
+  await enviar(t, [linha({ valor: "100" }), linha({ quantidade: "2", valor: "180" })]);
+  t.banco.todos("update itens set voltou = 1 where quantidade = 1 returning 1");
+  const r = await trocar(t, [linha({ quantidade: "2", valor: "100" })]);
+  assert.deepEqual([r.status, /Zere a devolução/.test(r.dados.mensagem)], [400, true]);
+  assert.deepEqual(itens(t).map((i) => [i.quantidade, i.voltou]).sort(), [[1, 1], [2, 0]]);
+  assert.equal((await trocar(t, [linha({ valor: "100" }), linha({ quantidade: "2", valor: "180" }), linha({ variacao: "M" })])).status, 201);
+  assert.equal(itens(t).find((i) => i.quantidade === 1 && i.variacao !== "M")!.voltou, 1);
+});
+
+test("lote recusado não junta peças nem mexe em nada", async () => {
+  const t = comCustos();
+  await enviar(t, [linha()]);
+  await gravarPedidos(t.ctx, [traduzirPedido(pedidoLoja())]);
+  const antes = t.banco.despejo();
+  assert.equal((await enviar(t, [linha({ pedido: "OUTRO", valor: "x" })])).status, 400);
+  assert.equal(t.banco.despejo(), antes);
+  // O reenvio reconhece a peça antiga como a do site e só então junta
+  t.banco.todos("update itens set voltou = 1 where pedido_id like 'shopee%' returning 1");
+  assert.equal((await enviar(t, [linha()])).status, 201);
+  assert.deepEqual(t.banco.todos("select peca_id, voltou from itens where pedido_id like 'shopee%'"), [{ peca_id: "11", voltou: 1 }]);
+});
+
+test("ajustes diferentes em dois canais: vale o último custo, e o tipo fica o do site", async () => {
+  const t = comCustos();
+  for (const [canal, tipo, valor] of [["tiktok_shop", "oversized", 3500], ["shopee", "samurai", 2000]] as const) {
+    await enviar(t, [linha()], "pedidos", canal);
+    const id = `${canal}:camiseta goku - dragon ball`;
+    await t.pedir(`/api/ajustes/pecas/${encodeURIComponent(id)}`, { corpo: { tipo } });
+    await t.pedir("/api/ajustes/custos", { corpo: { alvo: `peca:${id}`, valor, valeDesde: "2026-01-01" } });
+  }
+  await catalogo(t, "Camiseta Goku - Dragon Ball");
+  assert.deepEqual(t.banco.todos("select id, tipo, tipo_manual from pecas"), [{ id: "77", tipo: "tradicional", tipo_manual: 0 }]);
+  await executarCiclo(t.ctx, TAREFAS.filter((x) => x.fonte === "recalculo"));
+  // 89,90 - 20 - 20 da peça - 7,50 - 3,60
+  assert.deepEqual(t.banco.todos("select lucro from pedidos"), [{ lucro: 3880 }, { lucro: 3880 }]);
+});
+
+test("catálogo que chega no meio da importação não deixa a peça separada", async () => {
+  const t = comCustos();
+  const mexeu = noMeio(t, /insert into pedidos/, () => catalogo(t, "Camiseta Goku - Dragon Ball"));
+  assert.equal((await enviar(t, [linha()])).status, 201);
+  assert.deepEqual([mexeu(), itens(t).map((i) => i.peca_id)], [true, ["77"]]);
+});
+
+test("estorno do repasse é conferido com o valor atual do pedido", async () => {
+  const t = comCustos();
+  await enviar(t, [linha({ valor: "100" })]);
+  const mexeu = noMeio(t, /set taxa_confirmada = coalesce/, () => enviar(t, [linha({ valor: "60" })]));
+  const r = await enviar(t, [{ pedido: "2412ABC", estorno: "80" }], "repasses");
+  assert.deepEqual([mexeu(), r.status, pedido(t).receita, pedido(t).estornado], [true, 400, 6000, 0]);
+});
+
+test("hora que ainda não chegou hoje é recusada", async () => {
+  const t = comCustos(); // meio-dia em São Paulo
+  assert.match((await enviar(t, [linha({ pago_em: "2026-12-20 12:01" })])).dados.mensagem, /futuro/);
+  assert.equal((await enviar(t, [linha({ pago_em: "2026-12-20 12:00" })])).status, 201);
 });

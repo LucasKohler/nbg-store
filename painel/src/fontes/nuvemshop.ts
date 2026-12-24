@@ -4,7 +4,7 @@ import { ratear, soma } from "../calculo.ts";
 import { serieDaPeca, tipoDaPeca } from "../classificar.ts";
 import { DIA, MINUTO, diaDe, inicioDoDia } from "../datas.ts";
 import { chamar, lerJson } from "../http.ts";
-import { ligarPecas } from "../pecas.ts";
+import { lerPecas, ligar } from "../pecas.ts";
 import { enfileirar, recalcular } from "../recalculo.ts";
 
 const PEDIDOS_POR_PAGINA = 50;
@@ -252,7 +252,8 @@ export const produtos: Tarefa = {
     ).bind(ctx.agora().toISOString(), pecas);
     await ctx.banco.batch([refazer, gravar]);
     const terminou = lote.length < PRODUTOS_POR_PAGINA;
-    if (terminou) await ligarPecas(ctx);
+    const juntar = terminou ? ligar(ctx, (await lerPecas(ctx)).trocas) : [];
+    if (juntar.length) await ctx.banco.batch(juntar);
     return { cursor: terminou ? null : String(pagina + 1), terminou };
   },
 };

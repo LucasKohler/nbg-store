@@ -23,7 +23,10 @@ Migração: nenhuma
 - `pedidos.id` é `<canal>:<número>`. A peça é a do site quando o nome é igual; senão, `<canal>:<nome>`.
 - Reenvio sem todas as peças do pedido é recusado, a não ser que a pessoa escolha trocar a lista. Cada peça mantém a sua linha, e com ela a marca de "voltou".
 - Peça importada antes do catálogo do site passa a ser a do site na leitura diária de produtos ou na importação seguinte.
+- Ao juntar peças, custos dados à mão em dois canais seguem a regra de Ajustes: na mesma data, vale o último digitado. Tipos à mão diferentes não passam: fica o do site.
+- Devolvido sem valor de estorno fica incompleto, mesmo que antes da devolução o estorno fosse zero.
+- Pedidos e repasses só gravam se nada mudou desde a leitura; senão, leem de novo, até três vezes.
 - Telefone, documento, CEP e e-mail são recusados também nos campos de texto. Nome de pessoa colado na coluna da peça não dá para reconhecer: a conferência é de quem envia.
 - Em marketplace, o frete do cliente é zero: ele não passa pela loja.
 - Também entram os 2 achados baixos da última revisão do painel: pedido pendente aparecia como "refazendo a conta", e a taxa estimada velha saía durante o recálculo.
-- Prova: 141 testes no conjunto, 23 deles novos (21 em `painel/test/importar.test.ts` e dois em `telas.test.ts`).
+- Prova: 147 testes no conjunto, 29 deles novos (27 em `painel/test/importar.test.ts` e dois em `telas.test.ts`).

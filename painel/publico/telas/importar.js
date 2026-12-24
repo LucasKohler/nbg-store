@@ -14,14 +14,14 @@ const REGRAS = {
     'situacao: pendente, pago, enviado, cancelado ou devolvido. Cancelado é só o que não foi enviado.',
     'valor: total da linha em reais, já com o desconto dado pela loja.',
     'pecas_por_unidade: obrigatório em kit. Um kit de 2 leva 2.',
-    'taxas, frete_loja e estorno: do pedido inteiro. Deixe vazio quando não souber e use 0 só quando for zero mesmo.'],
+    'taxas, frete_loja e estorno: do pedido inteiro. Deixe vazio quando não souber e use 0 só quando for zero mesmo. Devolvido sem estorno fica incompleto.'],
   repasses: ['Completa pedidos já enviados, com o que o relatório de repasses informa.', 'taxas: soma de comissão, taxa de serviço e taxa de transação.', 'Campo vazio não apaga o que já está gravado.'],
   videos: ['Uma linha por vídeo, com o endereço completo.', 'Números inteiros: 1.234, e não 1,2 mil.', 'Os números valem para hoje.'],
 }
 const POR_VEZ = 50
 // O mesmo filtro de src/rotas/importar.ts, para o dado nem sair do navegador
 const LIVRES = ['peca', 'variacao', 'titulo']
-const PESSOAL = /(?:\d[\s().+/-]*){9}|\b\d{5}-\d{3}\b|\S@\S+\.\S/
+const PESSOAL = /(?:\d[\s().+/-]*){9}|\b\d{2}\.?\d{3}-?\d{3}\b|\S@\S+\.\S/
 
 /** Tabela colada do Excel (tabulação) ou CSV com ponto e vírgula ou vírgula, com aspas. */
 export function lerTabela(texto) {
