@@ -8,6 +8,6 @@
 
 ## Onda 3
 - [x] 3.1 [worker] Testes de carrinho, avaliação, saída, teto e medição (cenários 21 a 27). ALVOS: `whatsapp/test/`. VALIDADOR: `npm test`. DEPENDE DE: 2.1
-- [ ] 3.2 [worker] Carrinho, avaliação, saída, teto e medição, sem alterar os testes de 3.1. ALVOS: `whatsapp/src/`. VALIDADOR: `npm test`. DEPENDE DE: 3.1
+- [x] 3.2 [worker] Carrinho, avaliação, saída, teto e medição, sem alterar os testes de 3.1. ALVOS: `whatsapp/src/`. VALIDADOR: `npm test`. DEPENDE DE: 3.1
 
 Próximo passo: a mesma sessão do Claude segue, por pedido direto do Lucas.

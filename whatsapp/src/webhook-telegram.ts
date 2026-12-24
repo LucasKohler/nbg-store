@@ -490,6 +490,9 @@ async function tratarMensagemEquipe(
   const topicoId = Number(threadId);
   const texto = typeof mensagem.text === "string" ? mensagem.text : null;
   if (texto !== null && texto.trimStart().startsWith("//")) return;
+  const legenda =
+    typeof mensagem.caption === "string" ? mensagem.caption : null;
+  if (legenda !== null && legenda.trimStart().startsWith("//")) return;
 
   const atendentes = ctx.config.telegramAtendentes
     .map((item) => item.trim())

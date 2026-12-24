@@ -7,8 +7,19 @@ import { listarAlterados, listarPagosAbertos, listarPixPendentes, lerPedido } fr
 import { registrarWebhook, enviarMensagem } from "./telegram.ts";
 import { avisosDoPedido, dataDoEnvio, enviosDoPedido } from "./avisos.ts";
 import { enviarCartao } from "./cartao.ts";
+import { limitarChamadas, type ContextoLimitado } from "./limite.ts";
 import { caminho, enviarModeloMeta } from "./meta.ts";
+import {
+  avisoHabilitado,
+  ehTipoMarketing,
+  entregarPendenteMarketing,
+  lerAvaliacoesDoCiclo,
+  lerCarrinhosDoCiclo,
+  medirRecuperados,
+  type PendenteMarketing,
+} from "./marketing.ts";
 
+const LIMITE_CHAMADAS_CICLO = 45;
 const SOBREPOSICAO_MS = 10 * 60 * 1000;
 const HORA_MS = 60 * 60 * 1000;
 const TRINTA_DIAS_MS = 30 * 24 * HORA_MS;
@@ -118,6 +129,28 @@ async function descartar(ctx: Contexto, rowid: string | number, agora: Date): Pr
 function horarioMetaAberto(agora: Date): boolean {
   const hora = horaBrasilia(agora);
   return hora >= 8 && hora < 22;
+}
+
+function esperaHorarioMetaSemReler(
+  ctx: Contexto,
+  pendente: Pendente,
+  agora: Date,
+): boolean {
+  if (horarioMetaAberto(agora)) return false;
+  if (pendente.motivo) return false;
+  if (
+    pendente.tipo !== "rastreio" &&
+    pendente.tipo !== "motoboy" &&
+    pendente.tipo !== "retirada"
+  ) {
+    return false;
+  }
+  const config = ctx.config;
+  if (config.entrega !== "meta") return false;
+  if (!avisoHabilitado(config, pendente.tipo)) return false;
+  if (!config.metaToken || !config.metaPhoneNumberId) return false;
+  if (pendente.tipo === "retirada" && !config.instrucoesRetirada.trim()) return false;
+  return true;
 }
 
 async function notificarIncerteza(
@@ -300,15 +333,22 @@ async function entregarPelaMeta(
   }
 }
 
-async function entregarPendentes(ctx: Contexto, agora: Date): Promise<void> {
+async function entregarPendentes(
+  ctx: Contexto,
+  agora: Date,
+  restantes: () => number,
+): Promise<void> {
   await resolverEnviandoAntigos(ctx, agora);
   const resultado = await ctx.banco
     .prepare(
       `SELECT rowid AS id, chave, tipo, pedido, origem_id, criado_em, tentativas, situacao, motivo
        FROM avisos
-       WHERE mensagem_id IS NULL AND situacao IN ('novo', 'falhou')
-       ORDER BY tentativas ASC, criado_em ASC
-       LIMIT 100`,
+       WHERE mensagem_id IS NULL
+         AND situacao IN ('novo', 'falhou')
+         AND NOT (tipo IN ('carrinho', 'avaliacao') AND situacao = 'falhou')
+       ORDER BY CASE WHEN tipo IN ('carrinho', 'avaliacao') THEN 1 ELSE 0 END ASC,
+                tentativas ASC, criado_em ASC, rowid ASC
+       LIMIT 200`,
     )
     .all<Pendente>();
   const pendentes = resultado.results ?? [];
@@ -317,6 +357,20 @@ async function entregarPendentes(ctx: Contexto, agora: Date): Promise<void> {
   for (const pendente of pendentes) {
     if (processados >= LIMITE_ENTREGAS) break;
     try {
+      if (ehTipoMarketing(pendente.tipo)) {
+        const decisao = await entregarPendenteMarketing(
+          ctx,
+          pendente as PendenteMarketing,
+          agora,
+          restantes,
+        );
+        if (decisao === "processado") processados++;
+        continue;
+      }
+
+      if (esperaHorarioMetaSemReler(ctx, pendente, agora)) continue;
+      if (restantes() < 2) continue;
+
       const pedido = await lerPedido(ctx, pendente.origem_id);
       if (!pedido) {
         await descartar(ctx, pendente.id, agora);
@@ -349,7 +403,7 @@ async function entregarPendentes(ctx: Contexto, agora: Date): Promise<void> {
       }
       const trava = await ctx.banco
         .prepare(
-          `UPDATE avisos SET situacao = 'enviando', mudou_em = ?
+          `UPDATE avisos SET situacao = 'enviando', custo = 0, mudou_em = ?
            WHERE rowid = ? AND situacao = 'novo'`,
         )
         .bind(agora.toISOString(), pendente.id)
@@ -357,6 +411,9 @@ async function entregarPendentes(ctx: Contexto, agora: Date): Promise<void> {
       if ((trava.meta?.changes ?? 0) !== 1) continue;
       await entregarPelaMeta(ctx, aviso, pedido, pendente, agora);
     } catch (erro) {
+      if (erro instanceof ErroServico && erro.servico === "limite") {
+        break;
+      }
       logErro("entrega", statusDoErro(erro));
       await ctx.banco
         .prepare(
@@ -371,6 +428,7 @@ async function entregarPendentes(ctx: Contexto, agora: Date): Promise<void> {
 async function executarCiclo(
   ctx: Contexto,
   marcarEtapa: (etapa: string) => void,
+  limite: ContextoLimitado,
 ): Promise<void> {
   const agora = ctx.agora();
   const inicioCiclo = new Date(agora.getTime());
@@ -404,7 +462,9 @@ async function executarCiclo(
   if (!primeiraExecucao) {
     marcarEtapa("pedidos");
     const desde = new Date(cursorData.getTime() - SOBREPOSICAO_MS);
-    grupos.push({ origem: "alterados", pedidos: await listarAlterados(ctx, desde) });
+    const alterados = await listarAlterados(ctx, desde);
+    grupos.push({ origem: "alterados", pedidos: alterados });
+    await medirRecuperados(ctx, alterados, inicioCiclo);
 
     marcarEtapa("pix");
     grupos.push({ origem: "pix", pedidos: await listarPixPendentes(ctx, inicioCiclo) });
@@ -424,8 +484,38 @@ async function executarCiclo(
     await gravarEstado(ctx.banco, "ultimo_alerta", inicioCiclo.toISOString());
   }
 
+  marcarEtapa("carrinhos");
+  try {
+    await lerCarrinhosDoCiclo(ctx, inicio, inicioCiclo);
+  } catch (erro) {
+    if (
+      (erro instanceof ErroServico && erro.servico === "limite") ||
+      limite.excedeu()
+    ) {
+      throw new ErroServico("limite", "limite");
+    }
+    logErro("carrinhos", statusDoErro(erro));
+  }
+
+  marcarEtapa("avaliacoes");
+  try {
+    await lerAvaliacoesDoCiclo(ctx, inicio, inicioCiclo);
+  } catch (erro) {
+    if (
+      (erro instanceof ErroServico && erro.servico === "limite") ||
+      limite.excedeu()
+    ) {
+      throw new ErroServico("limite", "limite");
+    }
+    logErro("avaliacoes", statusDoErro(erro));
+  }
+
+  if (limite.excedeu() || limite.restantes() === 0) {
+    throw new ErroServico("limite", "limite");
+  }
+
   marcarEtapa("entregas");
-  await entregarPendentes(ctx, inicioCiclo);
+  await entregarPendentes(ctx, inicioCiclo, limite.restantes);
 }
 
 async function tratarErroCiclo(
@@ -460,12 +550,17 @@ async function tratarErroCiclo(
 }
 
 export async function rodarCiclo(ctx: Contexto): Promise<void> {
-  if (!temConfigEssencial(ctx.config)) {
-    if (podeRegistrarWebhook(ctx.config)) await registrarWebhookSeguro(ctx);
+  const limiteTotal = limitarChamadas(ctx, 50);
+  const ctxTotal = limiteTotal.ctx;
+  const limite = limitarChamadas(ctxTotal, LIMITE_CHAMADAS_CICLO);
+  const ctxCiclo = limite.ctx;
+
+  if (!temConfigEssencial(ctxCiclo.config)) {
+    if (podeRegistrarWebhook(ctxCiclo.config)) await registrarWebhookSeguro(ctxCiclo);
     return;
   }
 
-  await registrarWebhookSeguro(ctx);
+  await registrarWebhookSeguro(ctxCiclo);
 
   let etapa = "inicio";
   const marcarEtapa = (nome: string) => {
@@ -473,11 +568,11 @@ export async function rodarCiclo(ctx: Contexto): Promise<void> {
   };
 
   try {
-    await executarCiclo(ctx, marcarEtapa);
-    await gravarEstado(ctx.banco, "erros_seguidos", "0");
-    await gravarEstado(ctx.banco, "erro_avisado", "0");
-    await gravarEstado(ctx.banco, "ultimo_ciclo", ctx.agora().toISOString());
+    await executarCiclo(ctxCiclo, marcarEtapa, limite);
+    await gravarEstado(ctxTotal.banco, "erros_seguidos", "0");
+    await gravarEstado(ctxTotal.banco, "erro_avisado", "0");
+    await gravarEstado(ctxTotal.banco, "ultimo_ciclo", ctxTotal.agora().toISOString());
   } catch (erro) {
-    await tratarErroCiclo(ctx, etapa, erro);
+    await tratarErroCiclo(ctxTotal, etapa, erro);
   }
 }

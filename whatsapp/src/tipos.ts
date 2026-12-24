@@ -19,6 +19,27 @@ export interface Aviso {
   link?: string | null;
   valor?: string;
   instrucoes?: string;
+  produtos?: string;
+  linkCheckout?: string;
+}
+
+export interface Checkout {
+  id: number | string;
+  storefront?: string | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  contact_email?: string | null;
+  abandoned_checkout_url?: string | null;
+  created_at?: string | null;
+  completed_at?: string | null;
+  products?: ProdutoPedido[] | null;
+}
+
+export interface Cliente {
+  id?: number | string;
+  email?: string | null;
+  phone?: string | null;
+  accepts_marketing?: unknown;
 }
 
 export interface OpcaoFrete {

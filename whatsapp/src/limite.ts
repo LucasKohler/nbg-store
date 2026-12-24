@@ -5,6 +5,7 @@ export interface ContextoLimitado {
   ctx: Contexto;
   excedeu: () => boolean;
   chamadas: () => number;
+  restantes: () => number;
 }
 
 /** Envolve um contexto para não passar de `maximo` chamadas externas por requisição. */
@@ -29,5 +30,6 @@ export function limitarChamadas(
     ctx: ctxLimitado,
     excedeu: () => estourou,
     chamadas: () => total,
+    restantes: () => Math.max(0, maximo - total),
   };
 }

@@ -1,10 +1,11 @@
 import type { Contexto } from "./tipos.ts";
 import { ErroServico } from "./tipos.ts";
 import { lerData, formatarDataHoraBrasilia } from "./horario.ts";
-import { normalizarTelefone, variantesTelefone } from "./telefone.ts";
+import { normalizarTelefone, telefoneCanonico, variantesTelefone } from "./telefone.ts";
 import { reservarRecebida } from "./banco.ts";
 import { chamarGraph, motivoErroMeta } from "./meta.ts";
 import { limitarChamadas } from "./limite.ts";
+import { registrarSaida, TEXTO_SAIDA } from "./marketing.ts";
 import { dividirTexto } from "./textos.ts";
 import {
   criarTopico,
@@ -610,6 +611,61 @@ async function atualizarUltimaRecebida(
   }
 }
 
+function textoEhSaida(texto: unknown): boolean {
+  if (typeof texto !== "string") return false;
+  const limpo = texto.trim().replace(/[.!]+$/, "").trim().toLowerCase();
+  return limpo === "sair";
+}
+
+function mensagemEhSaida(mensagem: any): boolean {
+  if (textoEhSaida(mensagem?.text?.body)) return true;
+  const payload = mensagem?.button?.payload;
+  if (typeof payload === "string" && payload.trim().toUpperCase() === "SAIR") {
+    return true;
+  }
+  const id = mensagem?.interactive?.button_reply?.id;
+  if (typeof id === "string" && id.trim().toUpperCase() === "SAIR") return true;
+  return false;
+}
+
+function confirmacaoSaidaPermitida(ctx: Contexto, waId: string): boolean {
+  const config = ctx.config;
+  if (!config.metaToken || !config.metaPhoneNumberId) return false;
+  if (config.entrega === "cartao") return false;
+  if (config.entrega === "teste") {
+    const alvo = telefoneCanonico(waId);
+    if (!alvo) return false;
+    return config.testeTelefones
+      .map((telefone) => telefoneCanonico(telefone))
+      .filter((telefone): telefone is string => Boolean(telefone))
+      .includes(alvo);
+  }
+  return config.entrega === "meta";
+}
+
+async function confirmarSaida(ctx: Contexto, waId: string): Promise<void> {
+  if (!confirmacaoSaidaPermitida(ctx, waId)) return;
+  try {
+    const url = `https://graph.facebook.com/v27.0/${encodeURIComponent(ctx.config.metaPhoneNumberId)}/messages`;
+    await chamarGraph(ctx, url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${ctx.config.metaToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: waId,
+        type: "text",
+        text: { body: TEXTO_SAIDA, preview_url: false },
+      }),
+    });
+  } catch (erro) {
+    logErro("saida_confirmacao", erro);
+  }
+}
+
 async function processarMensagem(
   ctx: Contexto,
   mensagem: any,
@@ -628,9 +684,23 @@ async function processarMensagem(
     const dados = dadosContato(mensagem, valor);
     if (!dados.waId) throw new ErroServico("meta", "sem_remetente");
     const dataMensagem = dataDaMensagem(mensagem.timestamp, agora);
-    const referencia = await garantirConversa(ctx, dados, dataMensagem);
-    await copiarMensagem(ctx, mensagem, referencia, dados);
-    await atualizarUltimaRecebida(ctx, referencia.waIdConversa, dataMensagem);
+    const ehSaida = mensagemEhSaida(mensagem);
+    let saiuAgora = false;
+    if (ehSaida) {
+      saiuAgora = await registrarSaida(ctx, dados.waId, agora);
+    }
+    let erroCopia: unknown = null;
+    try {
+      const referencia = await garantirConversa(ctx, dados, dataMensagem);
+      await copiarMensagem(ctx, mensagem, referencia, dados);
+      await atualizarUltimaRecebida(ctx, referencia.waIdConversa, dataMensagem);
+    } catch (erro) {
+      erroCopia = erro;
+    }
+    if (ehSaida && saiuAgora) {
+      await confirmarSaida(ctx, dados.waId);
+    }
+    if (erroCopia) throw erroCopia;
   } catch (erro) {
     await ctx.banco
       .prepare("DELETE FROM recebidas WHERE wamid = ?")

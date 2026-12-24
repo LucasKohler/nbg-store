@@ -34,6 +34,35 @@ export function inicioDiaBrasilia(data: Date, dias: number): Date {
   return new Date(meiaNoiteUtc + TRES_HORAS_MS);
 }
 
+export function dataBrasilia(data: Date): string {
+  const deslocado = new Date(data.getTime() - TRES_HORAS_MS);
+  const ano = deslocado.getUTCFullYear();
+  const mes = doisDigitos(deslocado.getUTCMonth() + 1);
+  const dia = doisDigitos(deslocado.getUTCDate());
+  return `${ano}-${mes}-${dia}`;
+}
+
+export function mesBrasilia(data: Date): string {
+  const deslocado = new Date(data.getTime() - TRES_HORAS_MS);
+  const ano = deslocado.getUTCFullYear();
+  const mes = doisDigitos(deslocado.getUTCMonth() + 1);
+  return `${ano}-${mes}`;
+}
+
+export function intervaloMesBrasilia(data: Date): { inicio: Date; fim: Date } {
+  const deslocado = new Date(data.getTime() - TRES_HORAS_MS);
+  const ano = deslocado.getUTCFullYear();
+  const mes = deslocado.getUTCMonth();
+  const inicio = new Date(Date.UTC(ano, mes, 1, 0, 0, 0, 0) + TRES_HORAS_MS);
+  const fim = new Date(Date.UTC(ano, mes + 1, 1, 0, 0, 0, 0) + TRES_HORAS_MS);
+  return { inicio, fim };
+}
+
+export function ehSegundaBrasilia(data: Date): boolean {
+  const deslocado = new Date(data.getTime() - TRES_HORAS_MS);
+  return deslocado.getUTCDay() === 1;
+}
+
 export function formatarHoraBrasilia(data: Date): string {
   const deslocado = new Date(data.getTime() - TRES_HORAS_MS);
   return `${doisDigitos(deslocado.getUTCHours())}:${doisDigitos(deslocado.getUTCMinutes())}`;

@@ -1,7 +1,18 @@
 import type { Contexto } from "./tipos.ts";
-import { formatarDataHoraBrasilia, idadeTexto, inicioDiaBrasilia, lerData } from "./horario.ts";
+import {
+  ehSegundaBrasilia,
+  formatarDataHoraBrasilia,
+  idadeTexto,
+  inicioDiaBrasilia,
+  lerData,
+} from "./horario.ts";
 import { lerEstado } from "./banco.ts";
+import { gastoMarketingMes } from "./marketing.ts";
+import { lerPedido } from "./nuvemshop.ts";
 import { enviarMensagem } from "./telegram.ts";
+import { formatarValor } from "./textos.ts";
+
+const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
 
 async function limparAntigos(ctx: Contexto, agora: Date): Promise<void> {
   const corteOitoDias = new Date(agora.getTime() - 8 * 24 * 60 * 60 * 1000).toISOString();
@@ -78,6 +89,48 @@ export async function mandarResumo(ctx: Contexto): Promise<void> {
   linhas.push(
     `Último ciclo bom: ${ultimoCiclo ? formatarDataHoraBrasilia(ultimoCiclo) : "nenhum"}`,
   );
+
+  if (ehSegundaBrasilia(agora)) {
+    const inicioSemana = new Date(agora.getTime() - SEMANA_MS).toISOString();
+    const lembretesResultado = await ctx.banco
+      .prepare(
+        `SELECT recuperado
+         FROM avisos
+         WHERE tipo = 'carrinho'
+           AND enviado_em IS NOT NULL
+           AND enviado_em >= ? AND enviado_em <= ?
+           AND situacao IN ('enviado', 'entregue', 'lido')`,
+      )
+      .bind(inicioSemana, agora.toISOString())
+      .all<{ recuperado: string | null }>();
+    const lembretes = lembretesResultado.results ?? [];
+    const recuperados = new Set<string>();
+    for (const linha of lembretes) {
+      const id = String(linha.recuperado ?? "").trim();
+      if (id) recuperados.add(id);
+    }
+
+    let valorRecuperado = 0;
+    let relidos = 0;
+    for (const id of recuperados) {
+      if (relidos >= 20) break;
+      relidos++;
+      try {
+        const pedido = await lerPedido(ctx, id);
+        const total = Number(pedido?.total ?? 0);
+        if (Number.isFinite(total)) valorRecuperado += total;
+      } catch {
+        // Uma releitura falha não impede o restante do resumo.
+      }
+    }
+    const gastoMes = await gastoMarketingMes(ctx, agora);
+
+    linhas.push("");
+    linhas.push(`Lembretes enviados na semana: ${lembretes.length}`);
+    linhas.push(`Recuperados: ${recuperados.size}`);
+    linhas.push(`Valor recuperado: ${formatarValor(valorRecuperado)}`);
+    linhas.push(`Gasto estimado do mês: ${formatarValor(gastoMes)}`);
+  }
 
   await enviarMensagem(ctx, linhas.join("\n"));
 }

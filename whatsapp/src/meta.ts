@@ -3,9 +3,24 @@ import { normalizarTelefone, telefoneCanonico } from "./telefone.ts";
 
 export type CaminhoEntrega = "meta" | "cartao";
 
+interface BotaoModelo {
+  index: string;
+  sub_type: "url" | "quick_reply";
+  parameters: Record<string, string>[];
+}
+
 interface Modelo {
   name: string;
   parametros: string[];
+  botoes?: BotaoModelo[];
+}
+
+export function ehEnvioMarketing(aviso: Aviso, config: Config): boolean {
+  if (aviso.tipo === "carrinho") return true;
+  if (aviso.tipo === "avaliacao") {
+    return String(config.categoriaAvaliacao ?? "").trim().toLowerCase() === "marketing";
+  }
+  return false;
 }
 
 export function limparParametro(texto: string): string {
@@ -43,6 +58,28 @@ export function montarModelo(aviso: Aviso, config: Config): Modelo | null {
       return {
         name: "pix_pendente",
         parametros: [nome, aviso.pedido, aviso.valor ?? ""],
+      };
+    case "avaliacao":
+      return {
+        name: "avaliacao_pedido",
+        parametros: [nome, aviso.pedido],
+      };
+    case "carrinho":
+      return {
+        name: "carrinho_lembrete",
+        parametros: [nome, aviso.produtos ?? ""],
+        botoes: [
+          {
+            index: "0",
+            sub_type: "url",
+            parameters: [{ type: "text", text: aviso.linkCheckout ?? "" }],
+          },
+          {
+            index: "1",
+            sub_type: "quick_reply",
+            parameters: [{ type: "payload", payload: "SAIR" }],
+          },
+        ],
       };
     default:
       return null;
@@ -169,6 +206,23 @@ export async function enviarModeloMeta(
   const to =
     normalizarTelefone(aviso.telefone) ??
     String(aviso.telefone ?? "").replace(/\D/g, "");
+  const componentes: unknown[] = [
+    {
+      type: "body",
+      parameters: modelo.parametros.map((texto) => ({
+        type: "text",
+        text: limparParametro(texto),
+      })),
+    },
+  ];
+  for (const botao of modelo.botoes ?? []) {
+    componentes.push({
+      type: "button",
+      sub_type: botao.sub_type,
+      index: botao.index,
+      parameters: botao.parameters,
+    });
+  }
   const corpo = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -177,19 +231,12 @@ export async function enviarModeloMeta(
     template: {
       name: modelo.name,
       language: { code: "pt_BR" },
-      components: [
-        {
-          type: "body",
-          parameters: modelo.parametros.map((texto) => ({
-            type: "text",
-            text: limparParametro(texto),
-          })),
-        },
-      ],
+      components: componentes,
     },
     biz_opaque_callback_data: aviso.chave,
   };
-  const url = `https://graph.facebook.com/v27.0/${encodeURIComponent(config.metaPhoneNumberId)}/messages`;
+  const rota = ehEnvioMarketing(aviso, config) ? "marketing_messages" : "messages";
+  const url = `https://graph.facebook.com/v27.0/${encodeURIComponent(config.metaPhoneNumberId)}/${rota}`;
   const resposta = await chamarGraph(ctx, url, {
     method: "POST",
     headers: {
