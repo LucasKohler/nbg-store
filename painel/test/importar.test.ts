@@ -338,5 +338,39 @@ test("estorno do repasse é conferido com o valor atual do pedido", async () => 
 test("hora que ainda não chegou hoje é recusada", async () => {
   const t = comCustos(); // meio-dia em São Paulo
   assert.match((await enviar(t, [linha({ pago_em: "2026-12-20 12:01" })])).dados.mensagem, /futuro/);
+  assert.match((await enviar(t, [linha({ pago_em: "2026-12-20 12:00:45" })])).dados.mensagem, /futuro/);
   assert.equal((await enviar(t, [linha({ pago_em: "2026-12-20 12:00" })])).status, 201);
+});
+
+test("peça ligada ao site entre as leituras não recusa um reenvio completo", async () => {
+  const t = comCustos();
+  await enviar(t, [linha()]);
+  const mexeu = noMeio(t, /select \* from pedidos/, () => catalogo(t, "Camiseta Goku - Dragon Ball"));
+  assert.deepEqual([(await enviar(t, [linha()])).status, mexeu(), itens(t).map((i) => i.peca_id)], [201, true, ["77"]]);
+});
+
+test("peça do site que muda de nome no mesmo instante também é percebida", async () => {
+  const t = comCustos();
+  await catalogo(t, "Camiseta Vegeta - Dragon Ball");
+  noMeio(t, /insert into pedidos/, () => catalogo(t, "Camiseta Goku - Dragon Ball"));
+  await enviar(t, [linha()]);
+  assert.deepEqual(itens(t).map((i) => i.peca_id), ["77"]);
+});
+
+test("pedido que entra no meio do repasse também recebe os valores", async () => {
+  const t = comCustos();
+  await enviar(t, [linha({ taxas: "" })]);
+  const mexeu = noMeio(t, /set taxa_confirmada = coalesce/, () => enviar(t, [linha({ pedido: "NOVO", taxas: "" })]));
+  const r = await enviar(t, [{ pedido: "2412ABC", taxas: "10" }, { pedido: "NOVO", taxas: "12" }], "repasses");
+  assert.deepEqual([mexeu(), r.dados], [true, { gravados: 2, naoEncontrados: [] }]);
+  assert.equal(pedido(t, "shopee:NOVO").taxa_confirmada, 1200);
+});
+
+test("corrigir valores de linhas iguais com devolução marcada é recusado", async () => {
+  const t = comCustos();
+  await enviar(t, [linha({ valor: "100" }), linha({ valor: "180" })]);
+  t.banco.todos("update itens set voltou = 1 where valor = 10000 returning 1");
+  assert.match((await enviar(t, [linha({ valor: "180" }), linha({ valor: "200" })])).dados.mensagem, /Zere a devolução/);
+  assert.equal((await enviar(t, [linha({ valor: "180" }), linha({ valor: "100" })])).status, 201);
+  assert.deepEqual(itens(t).map((i) => [i.valor, i.voltou]).sort(), [[10000, 1], [18000, 0]]);
 });

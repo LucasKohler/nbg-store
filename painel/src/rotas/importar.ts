@@ -1,4 +1,4 @@
-import type { Contexto, Rota, Sentenca, Situacao } from "../tipos.ts";
+import type { Contexto, ResultadoBanco, Rota, Sentenca, Situacao } from "../tipos.ts";
 import { serieDaPeca, tipoDaPeca } from "../classificar.ts";
 import { diaDe, diaValido, inicioDoDia } from "../datas.ts";
 import { gravarPedidos } from "../fontes/nuvemshop.ts";
@@ -66,10 +66,10 @@ class Linha {
   momento(coluna: string, agora: Date): string | null {
     const valor = this.texto(coluna);
     if (valor === null) return null;
-    const p = /^(?:(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{4}))(?:[ T]([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?)?$/.exec(valor);
+    const p = /^(?:(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{4}))(?:[ T]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?)?$/.exec(valor);
     const dia = p && (p[1] ? `${p[1]}-${p[2]}-${p[3]}` : `${p[6]}-${p[5]}-${p[4]}`);
     if (!p || !diaValido(dia)) throw this.erro(coluna, "use a data como 2026-12-20 13:05 ou 20/12/2026.");
-    const momento = new Date(Date.parse(inicioDoDia(dia)) + (Number(p[7] ?? 0) * 60 + Number(p[8] ?? 0)) * 60_000);
+    const momento = new Date(Date.parse(inicioDoDia(dia)) + ((Number(p[7] ?? 0) * 60 + Number(p[8] ?? 0)) * 60 + Number(p[9] ?? 0)) * 1000);
     if (momento > agora) throw this.erro(coluna, "a data está no futuro.");
     return momento.toISOString();
   }
@@ -121,14 +121,17 @@ interface Gravado {
   receita: number; estornado: number | null; taxa_confirmada: number | null; frete_loja: number | null;
 }
 
-async function lerGravados(ctx: Contexto, ids: string[]) {
+function consultarGravados(ctx: Contexto, ids: string[]): Sentenca[] {
   const lista = JSON.stringify(ids);
-  const [pedidos, itens] = await ctx.banco.batch([
+  return [
     ctx.banco.prepare("select * from pedidos where id in (select value from json_each(?))").bind(lista),
     ctx.banco.prepare(`
       select pedido_id, linha, peca_id as peca, variacao, quantidade, valor, voltou from itens
       where pedido_id in (select value from json_each(?)) order by linha`).bind(lista),
-  ]);
+  ];
+}
+
+function montarGravados([pedidos, itens]: ResultadoBanco[]) {
   const dosPedidos = (itens.results ?? []) as unknown as (ItemGravado & { pedido_id: string })[];
   return new Map(((pedidos.results ?? []) as unknown as Gravado[])
     .map((p) => [p.id, { ...p, itens: dosPedidos.filter((i) => i.pedido_id === p.id) }]));
@@ -170,8 +173,8 @@ function voltaIncerta(novos: Item[], gravados: ItemGravado[]): boolean {
 
 async function importarPedidos(ctx: Contexto, canal: string, linhas: Linha[], email: string, trocar: boolean) {
   const grupos = agrupar(linhas, canal);
-  const { catalogo, doSite, trocas } = await lerPecas(ctx);
-  const gravados = await lerGravados(ctx, [...grupos.keys()]);
+  const { catalogo, doSite, trocas, outras } = await lerPecas(ctx, consultarGravados(ctx, [...grupos.keys()]));
+  const gravados = montarGravados(outras);
   const pedidos = [...grupos].map(([id, doGrupo]) => {
     const primeira = doGrupo[0];
     const antes = gravados.get(id);
@@ -199,8 +202,8 @@ async function importarPedidos(ctx: Contexto, canal: string, linhas: Linha[], em
       };
     });
     const jaTinha = (antes?.itens ?? []).map((i) => ({ ...i, peca: trocas.get(i.peca) ?? i.peca }));
-    if (trocar && voltaIncerta(lidos, jaTinha)) {
-      throw primeira.erro("peca", "há mais de uma linha desta peça e uma devolução marcada nela. Zere a devolução no pedido antes de trocar a lista.");
+    if (voltaIncerta(lidos, jaTinha)) {
+      throw primeira.erro("peca", "há mais de uma linha desta peça e uma devolução marcada nela. Zere a devolução no pedido antes de mudar valores ou quantidades.");
     }
     const numeros = numerar(lidos, jaTinha, trocar);
     if (!numeros) {
@@ -247,7 +250,7 @@ async function semConflito<T>(importar: () => Promise<T>): Promise<T> {
 
 async function importarRepasses(ctx: Contexto, canal: string, linhas: Linha[], email: string) {
   const grupos = agrupar(linhas, canal);
-  const gravados = await lerGravados(ctx, [...grupos.keys()]);
+  const gravados = montarGravados(await ctx.banco.batch(consultarGravados(ctx, [...grupos.keys()])));
   const mudancas = [];
   for (const [id, doGrupo] of grupos) {
     const [taxas, frete, estorno] = ["taxas", "frete_loja", "estorno"].map((coluna) => dinheiroDoPedido(doGrupo, coluna));
@@ -258,7 +261,7 @@ async function importarRepasses(ctx: Contexto, canal: string, linhas: Linha[], e
     mudancas.push({ id, taxas, frete, estorno });
   }
   if (mudancas.length) {
-    await ctx.banco.batch([travar(ctx, mudancas.map((m) => m.id), gravados), ctx.banco.prepare(`
+    await ctx.banco.batch([travar(ctx, [...grupos.keys()], gravados), ctx.banco.prepare(`
       update pedidos set taxa_confirmada = coalesce(json_extract(n.value, '$.taxas'), taxa_confirmada),
         frete_loja = coalesce(json_extract(n.value, '$.frete'), frete_loja), estornado = coalesce(json_extract(n.value, '$.estorno'), estornado),
         ajustado_por = ?, atualizado_em = ?, versao = versao + 1, lucro = null, pendencias = '[]'

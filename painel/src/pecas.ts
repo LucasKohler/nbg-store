@@ -1,11 +1,11 @@
-import type { Contexto, Sentenca } from "./tipos.ts";
+import type { Contexto, ResultadoBanco, Sentenca } from "./tipos.ts";
 import { enfileirar } from "./recalculo.ts";
 
 export const CANAIS: Record<string, string> = { shopee: "Shopee", tiktok_shop: "TikTok Shop" };
 export const chaveDoNome = (nome: string) => nome.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
-/** Muda quando a leitura de produtos grava qualquer página: serve para saber se o catálogo lido ainda vale. */
-export const CATALOGO = "(select count(*) || ' ' || coalesce(max(atualizado_em), '') from pecas where instr(id, ':') = 0)";
+/** As peças do site e os nomes delas: serve para saber se o catálogo lido ainda vale. */
+export const CATALOGO = "(select json_group_array(id || ' ' || nome) from (select id, nome from pecas where instr(id, ':') = 0 order by id))";
 
 export interface Pecas {
   catalogo: string;
@@ -13,12 +13,16 @@ export interface Pecas {
   doSite: Map<string, string | null>;
   /** Peças que entraram por outro canal antes do catálogo, e a do site que fica no lugar. */
   trocas: Map<string, string>;
+  /** Resultado das consultas pedidas junto, todas do mesmo instante. */
+  outras: ResultadoBanco[];
 }
 
-export async function lerPecas(ctx: Contexto): Promise<Pecas> {
-  const [pecas, [{ catalogo }]] = (await ctx.banco.batch([
-    ctx.banco.prepare("select id, nome from pecas"), ctx.banco.prepare(`select ${CATALOGO} as catalogo`),
-  ])).map((r) => r.results ?? []) as [{ id: string; nome: string }[], { catalogo: string }[]];
+export async function lerPecas(ctx: Contexto, consultas: Sentenca[] = []): Promise<Pecas> {
+  const [lidas, digital, ...outras] = await ctx.banco.batch([
+    ctx.banco.prepare("select id, nome from pecas"), ctx.banco.prepare(`select ${CATALOGO} as catalogo`), ...consultas,
+  ]);
+  const pecas = (lidas.results ?? []) as { id: string; nome: string }[];
+  const { catalogo } = digital.results![0] as { catalogo: string };
   const doSite = new Map<string, string | null>();
   for (const { id, nome } of pecas) {
     if (!id.includes(":")) doSite.set(chaveDoNome(nome), doSite.has(chaveDoNome(nome)) ? null : id);
@@ -28,7 +32,7 @@ export async function lerPecas(ctx: Contexto): Promise<Pecas> {
     const para = doSite.get(chaveDoNome(nome));
     if (para && Object.hasOwn(CANAIS, id.split(":")[0])) trocas.set(id, para);
   }
-  return { catalogo, doSite, trocas };
+  return { catalogo, doSite, trocas, outras };
 }
 
 /**
