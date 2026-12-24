@@ -37,14 +37,18 @@ const RETRATO = `(select json_array(
 export async function recalcular(ctx: Contexto, pedidos: string[]): Promise<void> {
   if (!pedidos.length) return;
   const ids = JSON.stringify(pedidos);
-  const ler = async <T>(sql: string, ...valores: unknown[]) => (await ctx.banco.prepare(sql).bind(...valores).all<T>()).results ?? [];
-  const [{ retrato }] = await ler<{ retrato: string }>(`select ${RETRATO} as retrato`, ids, ids);
-  const linhas = await ler<LinhaPedido>("select * from pedidos where id in (select value from json_each(?))", ids);
-  const itens = await ler<LinhaItem>(`
-    select i.*, p.tipo from itens i join pecas p on p.id = i.peca_id
-    where i.pedido_id in (select value from json_each(?)) order by i.pedido_id, i.linha`, ids);
-  const custos = await ler<LinhaCusto>("select id, alvo, valor, vale_desde from custos order by vale_desde desc, id desc");
-  const taxas = await ler<LinhaTaxa>("select * from taxas where canal = ? order by vale_desde desc, id desc", "site");
+  // Um lote só: o retrato e os dados são do mesmo instante
+  const lidos = await ctx.banco.batch([
+    ctx.banco.prepare(`select ${RETRATO} as retrato`).bind(ids, ids),
+    ctx.banco.prepare("select * from pedidos where id in (select value from json_each(?))").bind(ids),
+    ctx.banco.prepare(`
+      select i.*, p.tipo from itens i join pecas p on p.id = i.peca_id
+      where i.pedido_id in (select value from json_each(?)) order by i.pedido_id, i.linha`).bind(ids),
+    ctx.banco.prepare("select id, alvo, valor, vale_desde from custos order by vale_desde desc, id desc"),
+    ctx.banco.prepare("select * from taxas where canal = 'site' order by vale_desde desc, id desc"),
+  ]);
+  const [[{ retrato }], linhas, itens, custos, taxas] = lidos.map((r) => r.results ?? []) as
+    [[{ retrato: string }], LinhaPedido[], LinhaItem[], LinhaCusto[], LinhaTaxa[]];
 
   const novosPedidos: unknown[] = [];
   const novosItens: unknown[] = [];

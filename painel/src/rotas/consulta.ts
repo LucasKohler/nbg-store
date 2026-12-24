@@ -133,12 +133,13 @@ async function produtos(ctx: Contexto, url: URL) {
     else porPedido.set(item.pedido_id, [item]);
   }
 
-  const novo = () => ({ unidades: 0, receita: 0, lucro: 0, receitaCompleta: 0, incompletas: 0 });
+  const novo = () => ({ unidades: 0, receita: 0, lucro: 0, receitaCompleta: 0, incompletas: 0, semVendas: 0 });
   const pecas = new Map<string, ReturnType<typeof novo> & { id: string; nome: string; tipo: string | null; serie: string | null }>();
   for (const pedido of pedidos) {
     const doPedido = porPedido.get(pedido.id) ?? [];
     const valores = doPedido.map((i) => i.valor);
-    const receitas = ratear(vendido(pedido) ?? 0, valores);
+    const vendas = vendido(pedido);
+    const receitas = ratear(vendas ?? 0, valores);
     // O que é do pedido inteiro (frete, taxa, embalagem, imposto, estorno) se divide pela receita de cada item
     const comum = pedido.lucro === null ? null : ratear(pedido.lucro - soma(doPedido.map((i) => i.valor - i.custo!)), valores);
     doPedido.forEach((item, i) => {
@@ -146,6 +147,7 @@ async function produtos(ctx: Contexto, url: URL) {
       pecas.set(item.peca_id, peca);
       peca.unidades += item.quantidade;
       peca.receita += receitas[i];
+      if (vendas === null) peca.semVendas += item.quantidade;
       if (comum) {
         peca.lucro += item.valor - item.custo! + comum[i];
         peca.receitaCompleta += receitas[i];
@@ -159,9 +161,10 @@ async function produtos(ctx: Contexto, url: URL) {
   const escolhidas = todas.filter((p) => (!tipo || p.tipo === tipo) && (!serie || p.serie === serie));
   const totais = novo();
   for (const peca of escolhidas) for (const campo of Object.keys(totais) as (keyof typeof totais)[]) totais[campo] += peca[campo];
-  // Sem nenhum pedido completo, "R$ 0,00 de lucro" seria falso
-  const mostrar = <T extends typeof totais>({ receitaCompleta, ...p }: T) => ({
-    ...p, lucro: p.incompletas === p.unidades && p.unidades ? null : p.lucro, margem: margem(p.lucro, receitaCompleta),
+  // Sem nenhum pedido com o dado, "R$ 0,00" seria falso
+  const mostrar = <T extends typeof totais>({ receitaCompleta, semVendas, ...p }: T) => ({
+    ...p, semVendas, receita: semVendas === p.unidades && p.unidades ? null : p.receita,
+    lucro: p.incompletas === p.unidades && p.unidades ? null : p.lucro, margem: margem(p.lucro, receitaCompleta),
   });
   return {
     pecas: escolhidas.sort((a, b) => b.lucro - a.lucro || b.receita - a.receita).map(mostrar),

@@ -69,13 +69,12 @@ async function gravarPeca(ctx: Contexto, id: string, corpo: Record<string, unkno
 }
 
 async function gravarPedido(ctx: Contexto, id: string, corpo: Record<string, unknown>, email: string): Promise<boolean> {
-  const sentencas = [];
-  if ("freteLoja" in corpo) {
-    const frete = corpo.freteLoja === null ? null : inteiro(corpo, "freteLoja", MAXIMO);
-    sentencas.push(ctx.banco.prepare("update pedidos set frete_digitado = ? where id = ?").bind(frete, id));
-  }
-  if ("voltou" in corpo) {
-    const { linha, peca, unidades } = Object(corpo.voltou) as { linha?: unknown; peca?: unknown; unidades?: unknown };
+  const temFrete = "freteLoja" in corpo;
+  const temVolta = "voltou" in corpo;
+  if (!temFrete && !temVolta) throw new ErroCampo("", "Nada para gravar.");
+  const frete = !temFrete || corpo.freteLoja === null ? null : inteiro(corpo, "freteLoja", MAXIMO);
+  const { linha = null, peca = null, unidades = null } = Object(corpo.voltou) as { linha?: unknown; peca?: unknown; unidades?: unknown };
+  if (temVolta) {
     const item = Number.isSafeInteger(linha)
       ? await ctx.banco.prepare("select quantidade, peca_id from itens where pedido_id = ? and linha = ?").bind(id, linha).first<{ quantidade: number; peca_id: string }>()
       : null;
@@ -85,13 +84,21 @@ async function gravarPedido(ctx: Contexto, id: string, corpo: Record<string, unk
     if (!Number.isSafeInteger(unidades) || (unidades as number) < 0 || (unidades as number) > item.quantidade) {
       throw new ErroCampo("unidades", "Informe quantas unidades voltaram.");
     }
-    sentencas.push(ctx.banco.prepare("update itens set voltou = min(?, quantidade) where pedido_id = ? and linha = ? and peca_id = ?").bind(unidades, id, linha, peca));
   }
-  if (!sentencas.length) throw new ErroCampo("", "Nada para gravar.");
-  const autor = ctx.banco.prepare("update pedidos set ajustado_por = ?, atualizado_em = ?, versao = versao + 1 where id = ?").bind(email, ctx.agora().toISOString(), id);
-  const resultados = await ctx.banco.batch([...sentencas, autor]);
+  // Tudo ou nada: se a loja trocar a peça depois da conferência acima, nem o frete entra.
+  // O lucro fica vazio até a conta nova, que vai para a fila caso esta execução pare no meio
+  const [pedido] = await ctx.banco.batch([
+    ctx.banco.prepare(`
+      update pedidos set ${temFrete ? "frete_digitado = ?1" : "frete_digitado = coalesce(?1, frete_digitado)"},
+        ajustado_por = ?2, atualizado_em = ?3, versao = versao + 1, lucro = null, pendencias = '[]'
+      where id = ?4 and (?5 = 0 or exists (select 1 from itens where pedido_id = ?4 and linha = ?6 and peca_id = ?7))`,
+    ).bind(frete, email, ctx.agora().toISOString(), id, Number(temVolta), temVolta ? linha : null, temVolta ? peca : null),
+    ...(temVolta ? [ctx.banco.prepare("update itens set voltou = min(?, quantidade) where pedido_id = ? and linha = ? and peca_id = ?").bind(unidades, id, linha, peca)] : []),
+    enfileirar(ctx, "select pago_em as desde from pedidos where id = ? and lucro is null", id),
+  ]);
+  if (!pedido.meta?.changes) return false;
   await recalcular(ctx, [id]);
-  return resultados.every((r) => r.meta?.changes);
+  return true;
 }
 
 export const ajustes: Rota = async (req, ctx, email) => {

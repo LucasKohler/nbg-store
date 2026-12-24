@@ -19,7 +19,7 @@ async function listar(area, k, criar) {
     criar('p', { class: 'apagado' }, 'Sem datas, mostra o mês atual.'),
     pedidos.length ? tabela('Pedidos', [['Pedido'], ['Lucro', true], ['Vendas', true], ['Situação'], ['Pago em']], pedidos.map((p) => [
       criar('a', { href: `#pedidos?pedido=${encodeURIComponent(p.id)}` }, `#${p.numero}`),
-      p.lucro === null ? criar('span', { class: 'apagado' }, p.pendencias.map((m) => criar('span', { class: 'falta' }, `falta ${MOTIVOS[m]}`))) : criar('span', { class: sinal(p.lucro) }, dinheiro(p.lucro)),
+      p.lucro === null ? criar('span', { class: 'apagado' }, !p.pendencias.length ? 'refazendo a conta' : p.pendencias.map((m) => criar('span', { class: 'falta' }, `falta ${MOTIVOS[m]}`))) : criar('span', { class: sinal(p.lucro) }, dinheiro(p.lucro)),
       dinheiro(p.vendas), SITUACOES[p.situacao] ?? p.situacao, data(p.pagoEm),
     ])) : criar('p', { class: 'aviso' }, 'Nenhum pedido pago neste filtro.'),
     criar('div', { class: 'filtros' },

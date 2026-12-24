@@ -146,6 +146,7 @@ async function gravarPedidos(ctx: Contexto, brutos: any[]): Promise<void> {
   const agora = ctx.agora().toISOString();
   const itens = JSON.stringify(pedidos.flatMap((p) => p.itens));
   const cabecas = JSON.stringify(pedidos.map(({ itens: _, ...p }) => p));
+  // O lucro fica vazio até a conta nova: lucro velho nunca aparece junto de dado novo
   await ctx.banco.batch([
     ctx.banco.prepare(`
       insert into pecas (id, nome, tipo, serie, atualizado_em)
@@ -162,7 +163,7 @@ async function gravarPedidos(ctx: Contexto, brutos: any[]): Promise<void> {
         enviado_em = excluded.enviado_em, receita = excluded.receita, estornado = excluded.estornado,
         frete_cliente = excluded.frete_cliente, frete_loja = excluded.frete_loja, forma_pagamento = excluded.forma_pagamento,
         parcelas = excluded.parcelas, taxa_confirmada = excluded.taxa_confirmada, atualizado_em = excluded.atualizado_em,
-        versao = pedidos.versao + 1`,
+        versao = pedidos.versao + 1, lucro = null, pendencias = '[]'`,
     ).bind(agora, cabecas),
     // Item tirado do pedido na loja sai daqui também
     ctx.banco.prepare(`

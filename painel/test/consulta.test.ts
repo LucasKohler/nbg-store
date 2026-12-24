@@ -196,6 +196,11 @@ test("frete do cliente ou estorno sem valor não vira venda inventada", async ()
   const { pedidos } = (await t.pedir("/api/pedidos")).dados;
   assert.deepEqual(Object.fromEntries(pedidos.map((p: any) => [p.id, p.vendas])), { 1: null, 2: null, 3: 8990 });
   assert.equal((await t.pedir("/api/pedidos/1")).dados.conta[0].valor, null);
+  const { totais, pecas } = (await t.pedir("/api/produtos")).dados;
+  assert.deepEqual([totais.receita, totais.unidades, totais.semVendas], [8990, 3, 2]);
+  assert.equal(pecas.length, 1);
+  t.banco.db.exec("update pedidos set estornado = null where id = '3'");
+  assert.equal((await t.pedir("/api/produtos")).dados.totais.receita, null);
 });
 
 test("custo, taxa e tipo só ficam gravados junto com o pedido de nova conta", async () => {
@@ -211,4 +216,19 @@ test("custo, taxa e tipo só ficam gravados junto com o pedido de nova conta", a
     ["pecas/11", { tipo: "oversized" }],
   ] as const) await t.pedir(`/api/ajustes/${caminho}`, { corpo }).catch(() => null);
   assert.deepEqual(antes(), inicial);
+});
+
+test("ajuste recusado porque a peça mudou no meio não grava nada", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja());
+  const original = t.banco.batch.bind(t.banco);
+  t.banco.batch = async (sentencas) => {
+    t.banco.batch = original;
+    await ler(t, pedidoLoja({ products: [produtoPedido({ product_id: 12 })] }));
+    return original(sentencas);
+  };
+  const r = await t.pedir("/api/ajustes/pedidos/9001", { corpo: { freteLoja: 1800, voltou: { linha: 501, peca: "11", unidades: 1 } } });
+  const { frete_digitado, ajustado_por, lucro } = t.banco.um("select * from pedidos");
+  assert.deepEqual([r.status, frete_digitado, ajustado_por, lucro, t.banco.um("select voltou from itens").voltou], [404, null, null, 4291, 0]);
 });

@@ -72,37 +72,35 @@ test("mais de cem pedidos são recalculados em páginas, sem pular quem pagou no
   assert.equal(await executarCiclo(t.ctx, [recalculo]), null);
 });
 
+/** Roda `fazer` logo depois da primeira leitura da conta, antes de ela gravar. */
+function noMeio(t: Teste, fazer: () => Promise<unknown>) {
+  const original = t.banco.batch.bind(t.banco);
+  t.banco.batch = async (sentencas) => {
+    t.banco.batch = original;
+    const lidos = await original(sentencas);
+    await fazer();
+    return lidos;
+  };
+}
+const CUSTO_NOVO = "insert into custos (alvo, valor, vale_desde, criado_por, criado_em) values ('tipo:tradicional', 5500, '2026-01-02', 'x', 'x')";
+
 test("uma conta velha não sobrescreve o pedido que a loja acabou de cancelar", async () => {
   const t = preparar();
   cadastrarCustos(t.banco);
   await ler(t, pedidoLoja());
-  // Entre a leitura e a gravação do recálculo, chega o cancelamento
-  const original = t.banco.batch.bind(t.banco);
-  let intrometeu = false;
-  t.banco.batch = async (sentencas) => {
-    if (!intrometeu) {
-      intrometeu = true;
-      await ler(t, pedidoLoja({ status: "cancelled" })); // no mesmo milissegundo
-    }
-    return original(sentencas);
-  };
+  noMeio(t, () => ler(t, pedidoLoja({ status: "cancelled" }))); // no mesmo milissegundo
   await recalcular(t.ctx, ["9001"]);
   assert.deepEqual([lucro(t), t.banco.um("select custo from itens").custo], [0, 0]);
 });
 
 test("custo e tipo gravados no meio da conta entram nela", async () => {
-  for (const mudar of ["insert into custos (alvo, valor, vale_desde, criado_por, criado_em) values ('tipo:tradicional', 5500, '2026-01-02', 'x', 'x')", "update pecas set tipo = 'oversized'"]) {
+  for (const mudar of [CUSTO_NOVO, "update pecas set tipo = 'oversized'"]) {
     const t = preparar();
     cadastrarCustos(t.banco);
     await ler(t, pedidoLoja());
-    const original = t.banco.batch.bind(t.banco);
-    let vezes = 0;
-    t.banco.batch = async (sentencas) => {
-      if (!vezes++) t.banco.db.exec(mudar);
-      return original(sentencas);
-    };
+    noMeio(t, async () => t.banco.db.exec(mudar));
     await recalcular(t.ctx, ["9001"]);
-    assert.deepEqual([lucro(t), vezes], [2291, 2]);
+    assert.equal(lucro(t), 2291);
   }
 });
 
@@ -110,18 +108,56 @@ test("se a execução cai no meio, a conta velha não entra por cima da nova", a
   const t = preparar();
   cadastrarCustos(t.banco);
   await ler(t, pedidoLoja());
-  const original = t.banco.batch.bind(t.banco);
-  let vezes = 0;
-  t.banco.batch = async (sentencas) => {
-    if (vezes++) return original(sentencas);
-    // Outra execução grava o custo novo e termina a conta dela
-    t.banco.db.exec("insert into custos (alvo, valor, vale_desde, criado_por, criado_em) values ('tipo:tradicional', 5500, '2026-01-02', 'x', 'x')");
+  noMeio(t, async () => {
+    t.banco.db.exec(CUSTO_NOVO);
     await recalcular(t.ctx, ["9001"]);
-    await original(sentencas);
-    throw new Error("caiu");
-  };
+    const original = t.banco.batch.bind(t.banco);
+    t.banco.batch = async (sentencas) => { await original(sentencas); throw new Error("caiu"); };
+  });
   await assert.rejects(recalcular(t.ctx, ["9001"]), /caiu/);
   assert.equal(lucro(t), 2291);
+});
+
+test("a conta lê tudo no mesmo instante", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja());
+  const original = t.banco.batch.bind(t.banco);
+  let lotes = 0;
+  t.banco.batch = async (sentencas) => { lotes++; return original(sentencas); };
+  const soltas = t.banco.prepare.bind(t.banco);
+  // Fora de um lote, uma leitura poderia pegar o tipo trocado, e o retrato, o tipo de volta
+  t.banco.prepare = (sql) => {
+    const s: any = soltas(sql);
+    const ligar = s.bind.bind(s);
+    s.bind = (...v: unknown[]) => { const b: any = ligar(...v); const all = b.all.bind(b); b.all = () => { assert.ok(lotes, "leitura fora do lote"); return all(); }; return b; };
+    return s;
+  };
+  await recalcular(t.ctx, ["9001"]);
+  assert.deepEqual([lotes, lucro(t)], [2, 4291]);
+});
+
+test("dado novo com a conta parada não mostra o lucro velho", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja());
+  const original = t.banco.batch.bind(t.banco);
+  const cair = () => {
+    let vezes = 0;
+    t.banco.batch = async (sentencas) => { if (vezes++) throw new Error("caiu"); return original(sentencas); };
+  };
+  cair();
+  await ler(t, pedidoLoja({ total: "50.00" })).catch(() => null);
+  assert.equal(lucro(t), null);
+  t.banco.batch = original;
+  await ler(t, pedidoLoja());
+  // No ajuste, a fila termina a conta
+  cair();
+  await t.pedir("/api/ajustes/pedidos/9001", { corpo: { freteLoja: 0 } }).catch(() => null);
+  assert.equal(lucro(t), null);
+  t.banco.batch = original;
+  await executarCiclo(t.ctx, [recalculo]);
+  assert.equal(lucro(t), 4291);
 });
 
 test("cada forma de pagamento aponta para a sua taxa", () => {

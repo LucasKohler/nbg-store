@@ -12,6 +12,6 @@ export async function montar(area, { criar, buscarJson, dinheiro, margem, numero
     pecas.length ? tabela('Peças vendidas', [['Peça'], ['Lucro', true], ['Margem', true], ['Unidades', true], ['Vendas', true]],
       pecas.map((p) => linha(p.nome, p)), linha('Total', totais))
       : criar('p', { class: 'aviso' }, 'Nenhuma peça vendida neste filtro.'),
-    totais.incompletas > 0 ? criar('p', { class: 'aviso' }, `${totais.incompletas} unidade${totais.incompletas > 1 ? 's estão' : ' está'} fora do lucro, porque falta dado no pedido.`) : '',
+    totais.incompletas > 0 ? criar('p', { class: 'aviso' }, `${totais.incompletas} unidade${totais.incompletas > 1 ? 's estão' : ' está'} fora do lucro, porque falta dado no pedido.${totais.semVendas ? ` Em ${totais.semVendas}, nem o valor vendido é conhecido, e fica fora das vendas.` : ''}`) : '',
   )
 }
