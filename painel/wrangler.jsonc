@@ -1,0 +1,26 @@
+{
+  "name": "nbg-painel",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false,
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "assets": {
+    "directory": "publico",
+    "binding": "ARQUIVOS",
+    // As telas também passam pela conferência do login
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    // Criado em 24/12/2026. O id só serve com acesso à conta
+    { "binding": "BANCO", "database_name": "nbg-painel", "database_id": "25f60223-ee18-46de-9880-05c8d93321d3", "migrations_dir": "migrations" }
+  ],
+  "observability": { "enabled": true },
+  "vars": {
+    "ACCESS_TIME": "",
+    "ACCESS_AUD": "",
+    "NUVEMSHOP_LOJA_ID": "418247",
+    "INICIO": "",
+    "YOUTUBE_CANAL": "",
+    "TELEGRAM_CHAT_ID": ""
+  }
+}

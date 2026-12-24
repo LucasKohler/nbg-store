@@ -1,0 +1,218 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { executarCiclo } from "../src/fila.ts";
+import { centavos, pedidos, produtos, traduzirPedido } from "../src/fontes/nuvemshop.ts";
+import type { Teste } from "./apoio.ts";
+import { ateOFim, cadastrarCustos, envio, pedidoLoja, preparar, produtoPedido } from "./apoio.ts";
+
+async function ler(t: Teste, ...lista: any[]) {
+  t.rede = () => ({ corpo: lista });
+  await pedidos.executar(t.ctx, null);
+}
+const linha = (t: Teste, id = "9001") => t.banco.um("select * from pedidos where id = ?", id);
+const cobranca = (value: string, status = "paid", mudar = {}) => ({ status, info: { merchant_charges: [{ type: "payment_processing_fee", amount: { value, currency: "BRL" } }] }, ...mudar });
+
+// A versão sobe a cada leitura, de propósito
+const semVersao = (texto: string) => texto.replace(/"versao":\d+/g, "");
+
+test("a mesma página duas vezes não duplica nem muda o lucro", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja());
+  const antes = semVersao(t.banco.despejo());
+  await ler(t, pedidoLoja());
+  assert.equal(semVersao(t.banco.despejo()), antes);
+  assert.equal(linha(t).lucro, 4291);
+});
+
+test("pedido alterado na loja é atualizado, e item removido sai", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja({ total: "179.80", products: [produtoPedido(), produtoPedido({ id: 502 })] }));
+  await ler(t, pedidoLoja({ fulfillment_orders: [envio(0, 18, { status: "DISPATCHED", fulfilled_at: "2026-12-11T12:00:00+0000" })] }));
+  assert.deepEqual([linha(t).situacao, linha(t).enviado_em, linha(t).lucro], ["enviado", "2026-12-11T12:00:00.000Z", 2491]);
+  assert.equal(t.banco.um("select count(*) as n from itens").n, 1);
+  await ler(t, pedidoLoja({ status: "cancelled" }));
+  assert.deepEqual([linha(t).situacao, linha(t).lucro], ["cancelado", 0]);
+});
+
+test("a leitura segue por páginas e recomeça cinco minutos antes de quando começou", async () => {
+  const t = preparar();
+  const muitos = Array.from({ length: 50 }, (_, i) => pedidoLoja({ id: i + 1 }));
+  t.rede = ({ url }) => {
+    if (url.searchParams.get("page") === "1") return { corpo: muitos };
+    // A loja responde assim quando a página não existe
+    return { status: 404, corpo: { code: 404, message: "Not Found", description: "Last page is 1" } };
+  };
+  const primeira = await pedidos.executar(t.ctx, null);
+  assert.equal(primeira.terminou, false);
+  t.avancar(15);
+  const segunda = await pedidos.executar(t.ctx, primeira.cursor);
+  assert.deepEqual([segunda.terminou, JSON.parse(segunda.cursor!)], [true, { desde: "2026-12-20T14:55:00.000Z", pagina: 1, inicio: null }]);
+  const [a, b] = t.fora().map((c) => c.url.searchParams);
+  assert.equal(a.get("updated_at_min"), "2026-09-21T15:00:00.000Z");
+  assert.deepEqual([b.get("page"), b.get("updated_at_min")], ["2", a.get("updated_at_min")]);
+  assert.equal(t.banco.um("select count(*) as n from pedidos").n, 50);
+});
+
+test("loja sem pedidos termina sem falha; outro 404 é falha", async () => {
+  const t = preparar({ inicio: "2026-06-01" });
+  t.rede = () => ({ status: 404, texto: '{"description":"Last page is 0"}' });
+  assert.equal((await pedidos.executar(t.ctx, null)).terminou, true);
+  assert.equal(t.fora()[0].url.searchParams.get("updated_at_min"), "2026-06-01T03:00:00.000Z");
+  t.rede = () => ({ status: 404, texto: "Store not found" });
+  await assert.rejects(pedidos.executar(t.ctx, null), /nuvemshop 404/);
+});
+
+test("com 429 a leitura volta depois, na mesma página", async () => {
+  const t = preparar();
+  t.rede = () => ({ corpo: Array.from({ length: 50 }, (_, i) => pedidoLoja({ id: i + 1 })) });
+  await executarCiclo(t.ctx, [pedidos]);
+  const { cursor } = t.banco.um("select cursor from tarefas");
+  t.avancar(15);
+  t.rede = () => ({ status: 429 });
+  await executarCiclo(t.ctx, [pedidos]);
+  assert.deepEqual(t.banco.um("select cursor, falhas from tarefas"), { cursor, falhas: 1 });
+  t.avancar(15);
+  await executarCiclo(t.ctx, [pedidos]);
+  assert.equal(t.fora().at(-1)!.url.searchParams.get("page"), "2");
+});
+
+test("texto e número viram centavos exatos", () => {
+  const casos: [unknown, number][] = [["109.90", 10990], [20, 2000], [123.14, 12314], ["0.29", 29], [1.1, 110], ["1.005", 101], ["-5.00", -500], [0, 0]];
+  for (const [valor, esperado] of casos) assert.equal(centavos(valor), esperado);
+  for (const ruim of ["", null, undefined, "abc", "1,50", NaN, "1e5", {}]) assert.throws(() => centavos(ruim));
+});
+
+test("a receita é o total menos o frete do cliente", () => {
+  const p = traduzirPedido(pedidoLoja({ total: "109.90", fulfillment_orders: [envio(20, "18.00")] }));
+  assert.deepEqual([p.receita, p.freteCliente, p.freteLoja], [8990, 2000, 1800]);
+});
+
+test("o desconto se divide entre os itens sem sobrar centavo", () => {
+  const products = [1, 2, 3].map((id) => produtoPedido({ id, price: "33.33" }));
+  assert.deepEqual(traduzirPedido(pedidoLoja({ total: "80.00", products })).itens.map((i) => i.valor), [2667, 2667, 2666]);
+});
+
+test("frete não informado fica desconhecido; zero informado e retirada valem zero", () => {
+  const frete = (...envios: any[]) => traduzirPedido(pedidoLoja({ fulfillment_orders: envios })).freteLoja;
+  assert.deepEqual([frete(envio(0, null)), frete(), frete(envio(), envio(0, null))], [null, null, null]);
+  const semCliente = traduzirPedido(pedidoLoja({ total: "109.90", fulfillment_orders: [envio(null, 18)] }));
+  assert.deepEqual([semCliente.freteCliente, semCliente.freteLoja], [null, 1800]);
+  assert.equal(frete(envio(0, 0)), 0);
+  assert.equal(frete(envio(null, null, { shipping: { type: "pickup" } })), 0);
+  assert.equal(frete(envio(0, 10), envio(0, 5.5)), 1550);
+});
+
+test("a taxa confirmada soma as cobranças pagas e ignora tentativas recusadas", () => {
+  const taxa = (...transactions: any[]) => traduzirPedido(pedidoLoja({ transactions })).taxaConfirmada;
+  assert.equal(taxa(cobranca("9.99", "failed"), { status: "paid", info: { merchant_charges: [{ amount: { value: "4.61" } }, { amount: { value: "0.35" } }] } }), 496);
+  assert.equal(taxa(cobranca("9.99", "failed")), null);
+  assert.equal(taxa({ status: "paid", info: { merchant_charges: [] } }), null);
+  assert.equal(taxa(cobranca("1.00"), { status: "paid", info: {} }), null);
+});
+
+test("estornos: valor informado, total sem valor e parcial sem valor", () => {
+  const ler = (payment_status: string, transactions: any[], enviado = true) => {
+    const p = traduzirPedido(pedidoLoja({ payment_status, transactions, fulfillment_orders: [envio(0, 0, enviado ? { status: "DELIVERED" } : {})] }));
+    return [p.situacao, p.estornado];
+  };
+  const estorno = { refunded_amount: { value: "30.00", currency: "BRL" } };
+  assert.deepEqual(ler("partially_refunded", [cobranca("1.00", "partially_refunded", estorno)]), ["enviado", 3000]);
+  assert.deepEqual(ler("partially_refunded", []), ["enviado", null]);
+  const semValor = { status: "partially_refunded", info: {} };
+  assert.deepEqual(ler("partially_refunded", [cobranca("1.00", "partially_refunded", estorno), semValor]), ["enviado", null]);
+  assert.deepEqual(ler("refunded", [cobranca("1.00", "refunded", estorno), { ...semValor, status: "refunded" }]), ["devolvido", 8990]);
+  assert.deepEqual(ler("refunded", []), ["devolvido", 8990]);
+  assert.deepEqual(ler("refunded", [], false), ["cancelado", 8990]);
+});
+
+test("pedido não pago fica fora de vendas e lucro", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja({ payment_status: "pending", paid_at: null, created_at: "2026-12-20T12:00:00+0000" }));
+  const { mes } = (await t.pedir("/api/resumo")).dados;
+  assert.deepEqual([mes.pedidos, mes.vendas, mes.lucro], [0, 0, 0]);
+});
+
+test("um pedido em formato inesperado falha a página inteira, sem gravar nada", async () => {
+  const t = preparar();
+  for (const defeito of [{ total: "abc" }, { total: undefined }, { products: null }, { fulfillment_orders: undefined }, { paid_at: "ontem" }, { products: [produtoPedido({ quantity: "x" })] }, { products: [produtoPedido({ quantity: false })] }, { products: [produtoPedido({ quantity: 0 })] }, { products: [produtoPedido({ id: undefined })] }]) {
+    await assert.rejects(ler(t, pedidoLoja({ id: 1 }), pedidoLoja({ id: 2, number: 77, ...defeito })), /formato pedido 77/);
+  }
+  assert.equal(t.banco.um("select count(*) as n from pedidos").n, 0);
+  assert.equal(t.banco.um("select count(*) as n from pecas").n, 0);
+});
+
+test("os dados do cliente não são pedidos nem gravados", async () => {
+  const t = preparar();
+  const cliente = { name: "Maria Silva", phone: "21999998888", email: "maria@exemplo.com", identification: "111.222.333-44", address: "Rua das Flores" };
+  await ler(t, pedidoLoja({
+    customer: cliente, contact_name: cliente.name, contact_email: cliente.email, shipping_address: cliente, note: "Rua das Flores",
+    fulfillment_orders: [envio(0, 0, { recipient: cliente, destination: cliente })], transactions: [cobranca("1.00", "paid", { payer: cliente })],
+  }));
+  assert.equal(t.banco.um("select count(*) as n from pedidos").n, 1);
+  assert.doesNotMatch(t.banco.despejo(), /Maria|99998888|maria@|111\.222|Flores/);
+  assert.doesNotMatch(t.fora()[0].url.searchParams.get("fields")!, /contact|customer|address|note/);
+  assert.match(t.fora()[0].url.searchParams.get("fields")!, /transactions/);
+  assert.equal(t.fora()[0].url.searchParams.get("aggregates"), "fulfillment_orders,transactions");
+  assert.equal(t.fora()[0].cabecalhos.get("authorization"), "Bearer segredo-loja");
+  assert.doesNotMatch(t.fora()[0].url.href, /segredo/);
+});
+
+test("produtos: tipo pelo endereço, correção à mão mantida e pedido antigo refeito", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  // No pedido só vem o nome, com o erro de digitação da loja
+  const nome = "Camiseta Scorpion";
+  await ler(t, pedidoLoja({ products: [produtoPedido({ name: nome, name_without_variants: nome })] }));
+  assert.equal(linha(t).lucro, 4291);
+  t.rede = () => ({ corpo: [
+    { id: 11, name: { pt: nome }, handle: { pt: "camisa-oversized-scorpion" } },
+    { id: 12, name: { pt: "Caneca Goku" }, handle: { pt: "caneca-goku" } },
+  ] });
+  await executarCiclo(t.ctx, [produtos]);
+  assert.deepEqual(t.banco.todos("select id, tipo from pecas order by id"), [{ id: "11", tipo: "oversized" }, { id: "12", tipo: null }]);
+  const { recalculo } = await import("../src/recalculo.ts");
+  await executarCiclo(t.ctx, [recalculo]);
+  assert.equal(linha(t).lucro, 2291);
+
+  await t.pedir("/api/ajustes/pecas/11", { corpo: { tipo: "samurai" } });
+  assert.equal(linha(t).lucro, 3791);
+  await produtos.executar(t.ctx, null);
+  assert.equal(t.banco.um("select tipo from pecas where id = '11'").tipo, "samurai");
+});
+
+test("venda lida enquanto o catálogo troca o tipo da peça também é refeita", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  const nome = "Camiseta Scorpion";
+  const catalogo = [{ id: 11, name: { pt: nome }, handle: { pt: "camisa-oversized-scorpion" } }];
+  const original = t.banco.batch.bind(t.banco);
+  let chegou = false;
+  t.banco.batch = async (sentencas) => {
+    if (!chegou) {
+      chegou = true;
+      await ler(t, pedidoLoja({ products: [produtoPedido({ name: nome, name_without_variants: nome })] }));
+    }
+    return original(sentencas);
+  };
+  t.rede = () => ({ corpo: catalogo });
+  await produtos.executar(t.ctx, null);
+  const { recalculo } = await import("../src/recalculo.ts");
+  await executarCiclo(t.ctx, [recalculo]);
+  assert.equal(linha(t).lucro, 2291);
+});
+
+test("produto apagado da loja usa o nome que está no pedido", async () => {
+  const t = preparar();
+  await ler(t, pedidoLoja({ products: [produtoPedido({ product_id: 99, name: "Camiseta Samurai Shishio - Samurai X", name_without_variants: null })] }));
+  assert.deepEqual(t.banco.um("select id, nome, tipo, serie from pecas"), { id: "99", nome: "Camiseta Samurai Shishio - Samurai X", tipo: "samurai", serie: "Samurai X" });
+});
+
+test("a lista de produtos é lida até a última página", async () => {
+  const t = preparar();
+  t.rede = ({ url }) => ({ corpo: Array.from({ length: url.searchParams.get("page") === "3" ? 5 : 100 }, (_, i) => ({ id: Number(url.searchParams.get("page")) * 1000 + i, name: { pt: "Camiseta" }, handle: { pt: "c" } })) });
+  assert.equal(await ateOFim(t, produtos), null);
+  assert.equal(t.banco.um("select count(*) as n from pecas").n, 205);
+});

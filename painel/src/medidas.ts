@@ -1,0 +1,60 @@
+import type { Contexto } from "./tipos.ts";
+import { DIA, diaDe } from "./datas.ts";
+
+export const METRICAS = ["views", "curtidas", "comentarios", "compartilhamentos", "salvos", "alcance", "tempo_medio"] as const;
+export type Metrica = (typeof METRICAS)[number];
+export interface Leitura {
+  id: string;
+  rede: "youtube" | "instagram" | "tiktok";
+  publicadoEm: string | null;
+  titulo: string | null;
+  link: string;
+  /** Métrica que a rede não informou fica de fora ou nula, nunca zero. */
+  metricas: Partial<Record<Metrica, number | null>>;
+}
+
+const RECENTE_MS = 90 * DIA;
+const campo = (nome: string) => `json_extract(value, '$.${nome}')`;
+
+/** Número informado pela rede, ou null. Os contadores do YouTube vêm em texto. */
+export function contador(valor: unknown): number | null {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const lido = Number(valor);
+  return Number.isFinite(lido) && lido >= 0 ? Math.round(lido) : null;
+}
+
+export async function gravarLeituras(ctx: Contexto, leituras: Leitura[], autor: string | null = null): Promise<void> {
+  if (!leituras.length) return;
+  const agora = ctx.agora();
+  const dados = JSON.stringify(leituras);
+  await ctx.banco.batch([
+    ctx.banco.prepare(`
+      insert into posts (id, rede, publicado_em, titulo, link, lido_em)
+      select ${["id", "rede", "publicadoEm", "titulo", "link"].map(campo).join(", ")}, ? from json_each(?) where true
+      on conflict (id) do update set
+        publicado_em = coalesce(excluded.publicado_em, posts.publicado_em), titulo = coalesce(excluded.titulo, posts.titulo),
+        link = excluded.link, lido_em = excluded.lido_em`).bind(agora.toISOString(), dados),
+    ctx.banco.prepare(`
+      insert into medidas (post_id, dia, ${METRICAS.join(", ")}, digitado_por)
+      select ${campo("id")}, ?, ${METRICAS.map((m) => campo(`metricas.${m}`)).join(", ")}, ? from json_each(?) where true
+      on conflict (post_id, dia) do update set
+        ${METRICAS.map((m) => `${m} = excluded.${m}`).join(", ")}, digitado_por = excluded.digitado_por`,
+    ).bind(diaDe(agora), autor, dados),
+  ]);
+}
+
+/** Dos posts listados, quais ler agora: até 90 dias, todo dia; mais antigos, uma vez por semana. */
+export async function filtrarParaLer<T extends { id: string; publicadoEm: string }>(ctx: Contexto, posts: T[]): Promise<T[]> {
+  const agora = ctx.agora();
+  const { results = [] } = await ctx.banco.prepare(
+    "select id, lido_em from posts where id in (select value from json_each(?))",
+  ).bind(JSON.stringify(posts.map((p) => p.id))).all<{ id: string; lido_em: string }>();
+  const lidos = new Map(results.map((p) => [p.id, p.lido_em]));
+  return posts.filter((post) => {
+    const lido = lidos.get(post.id);
+    if (!lido) return true;
+    if (agora.getTime() - Date.parse(post.publicadoEm) <= RECENTE_MS) return diaDe(lido) !== diaDe(agora);
+    // Seis dias: a leitura roda a cada 23 horas e não pode passar de sete
+    return agora.getTime() - Date.parse(lido) >= 6 * DIA;
+  });
+}

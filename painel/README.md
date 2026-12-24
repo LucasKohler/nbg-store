@@ -1,0 +1,45 @@
+# Painel da NBG
+
+Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Instagram e no TikTok. Um Worker da Cloudflare com banco D1, no plano grátis, sem dependências. O painel **só lê** a loja e as redes.
+
+- Regras e contratos: `openspec/changes/painel-lucro/`
+- Testes: `npm test`, na raiz do repositório
+- Ver com dados inventados: `node painel/previa.ts` e abrir http://localhost:8790 (`--vazio` abre sem dados)
+- Checar os tipos: `npx -p typescript@5 tsc -p painel`
+
+## Como funciona
+
+A cada 15 minutos, o serviço roda **uma** tarefa: a mais atrasada entre pedidos (de hora em hora), produtos, YouTube e Instagram (uma vez por dia). Fonte sem segredo fica como "não configurada". Depois de três falhas seguidas sai um aviso no Telegram.
+
+O lucro fica gravado em cada pedido. Custo e taxa novos valem a partir da data escolhida e refazem só os pedidos pagos dali em diante.
+
+## Publicar pela primeira vez
+
+Rode os comandos dentro de `painel/`.
+
+1. O banco `nbg-painel` já existe, e o `database_id` está no `wrangler.jsonc`. Em outra conta, crie um com `npx wrangler d1 create nbg-painel` e troque o id.
+2. `npx wrangler d1 migrations apply nbg-painel --remote`
+3. `npx wrangler deploy`. Até o passo 5, o painel recusa todo mundo com "Acesso negado", de propósito.
+4. Cadastre cada segredo com `npx wrangler secret put NOME`:
+
+| Segredo | De onde vem |
+|---|---|
+| `NUVEMSHOP_TOKEN` | Aplicativo sob medida da loja, só com leitura de pedidos e de produtos |
+| `YOUTUBE_CHAVE` | Google Cloud, chave restrita à YouTube Data API v3 |
+| `INSTAGRAM_TOKEN` | Token longo do login do Instagram, com permissão de leitura do perfil e dos insights. O painel renova sozinho |
+| `CIFRA_CHAVE` | 32 bytes aleatórios, por exemplo `openssl rand -base64 32`. Protege o token renovado |
+| `TELEGRAM_BOT_TOKEN` | Bot que manda os avisos |
+
+5. No Cloudflare Zero Trust, crie um aplicativo Access para o endereço do painel, só com os e-mails autorizados. Preencha no `wrangler.jsonc`: `ACCESS_TIME` (`nome.cloudflareaccess.com`) e `ACCESS_AUD` (o "Application Audience").
+6. Preencha também `YOUTUBE_CANAL` (começa com `UC`), `TELEGRAM_CHAT_ID` e, se quiser, `INICIO` (`AAAA-MM-DD`; sem ele, a primeira leitura busca 90 dias). Publique de novo.
+7. Em Ajustes, cadastre os custos, a embalagem e o imposto com data anterior aos pedidos, e confira as taxas.
+
+**Antes de confiar nos números:** compare 10 pedidos com a conta feita à mão, incluindo um com cupom, um parcelado e um com estorno.
+
+## Limites conhecidos
+
+- A documentação da Nuvemshop não garante que o Nuvem Pago informe a taxa cobrada. Sem ela, vale a tabela de Ajustes, e o pedido mostra "estimada".
+- O imposto incide sobre o valor das peças, sem o frete. Confirmar com o contador.
+- A Nuvemshop não diz se um estorno parcial foi da peça ou do frete. O painel trata como da peça.
+- Se a loja não informar o frete pago pelo cliente, ou o valor de um estorno, o pedido fica incompleto e fora das vendas, porque não dá para separar o que foi das peças.
+- Gastos fixos, anúncios, Shopee e TikTok Shop ainda não entram.

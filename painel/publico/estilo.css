@@ -1,0 +1,82 @@
+/* Cores e formas do design/DESIGN.md: cantos retos, borda de tinta, laranja só no botão principal. */
+:root {
+  --papel: #F7F4EE; --branco: #FFFFFF; --tinta: #140A17; --roxo: #2A0F2C; --laranja: #FF6600;
+  --ciano: #00B1CE; --amarelo: #F5B800; --verde: #0E7A4F; --vermelho: #B3261E; --apagado: #5E5266; --linha: #E3DDE6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 400 16px/1.5 "Hanken Grotesk", system-ui, sans-serif; }
+h1, h2, .marca { font-family: Anybody, "Hanken Grotesk", sans-serif; font-stretch: 125%; font-weight: 800; text-transform: uppercase; line-height: 1.1; margin: 0; }
+h1 { font-size: 28px; }
+h2 { font-size: 18px; }
+h3 { font-size: 16px; margin: 0; }
+p { margin: 0; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--ciano); outline-offset: 2px; }
+main:focus { outline: none; }
+.pular { position: absolute; left: -999px; }
+.pular:focus { left: 8px; top: 8px; background: var(--branco); padding: 8px; z-index: 2; }
+
+header { background: var(--roxo); color: var(--branco); padding: 12px 16px 0; display: flex; flex-wrap: wrap; gap: 4px 32px; align-items: center; }
+.marca { font-size: 18px; }
+.marca span { font-weight: 800; color: var(--amarelo); }
+nav { display: flex; overflow-x: auto; max-width: 100%; }
+nav a { padding: 10px 12px; min-height: 44px; text-decoration: none; font-weight: 600; border-bottom: 4px solid transparent; white-space: nowrap; }
+nav a:focus-visible { outline-offset: -3px; }
+nav a[aria-current] { border-color: var(--ciano); }
+
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.grade { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.cartao { background: var(--branco); border: 2px solid var(--tinta); padding: 16px; display: grid; gap: 8px; align-content: start; }
+.cartao dl { margin: 0; display: grid; gap: 4px; }
+.cartao dl > div { display: flex; justify-content: space-between; gap: 12px; }
+dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.principal dd { font-size: 24px; line-height: 1.2; }
+.apagado { color: var(--apagado); font-size: 14px; }
+.falta { display: block; }
+.negativo { color: var(--vermelho); }
+.positivo { color: var(--verde); }
+.aviso { background: var(--branco); border-left: 6px solid var(--amarelo); padding: 12px 16px; }
+.erro { border-color: var(--vermelho); }
+.ok { border-color: var(--verde); }
+
+.rolagem { overflow-x: auto; background: var(--branco); border: 2px solid var(--tinta); }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--linha); vertical-align: top; }
+thead th { font-size: 14px; color: var(--apagado); font-weight: 600; white-space: nowrap; }
+tbody th { font-weight: 600; min-width: 110px; }
+tr:last-child > * { border-bottom: 0; }
+tfoot > tr > * { border-top: 2px solid var(--tinta); font-weight: 700; }
+.numero { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+form, .filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; flex: 1 1 150px; max-width: 100%; }
+label.largo { flex-basis: 100%; }
+input, select, button { font: inherit; min-height: 44px; border: 2px solid var(--tinta); border-radius: 0; background: var(--branco); color: var(--tinta); padding: 8px 12px; min-width: 0; width: 100%; }
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--vermelho); }
+button { width: auto; font-weight: 700; cursor: pointer; }
+button.principal { background: var(--laranja); }
+button:disabled { opacity: .6; cursor: wait; }
+.mensagem { flex-basis: 100%; font-weight: 600; font-size: 14px; }
+.mensagem:empty { display: none; }
+details { border-top: 1px solid var(--linha); padding-top: 8px; }
+summary { cursor: pointer; min-height: 32px; font-weight: 600; }
+ul { margin: 0; padding-left: 20px; }
+
+.grafico { background: var(--branco); border: 2px solid var(--tinta); padding: 12px; }
+.grafico svg { display: block; width: 100%; height: auto; }
+.grafico .eixo { stroke: var(--linha); stroke-width: 1; }
+.grafico .traco { fill: none; stroke: var(--roxo); stroke-width: 2; }
+.grafico .ponto { fill: var(--roxo); }
+.grafico .alvo { fill: transparent; }
+.grafico g:hover .ponto { fill: var(--ciano); }
+.grafico text { font-size: 13px; fill: var(--apagado); }
+
+@media (max-width: 480px) {
+  header { padding: 12px 8px 0; }
+  .marca { padding-left: 8px; }
+  nav { width: 100%; justify-content: space-between; }
+  /* Cabe em 360 px até com a letra larga do sistema, se a fonte da marca não carregar */
+  nav a { padding: 10px 4px; font-size: 14px; }
+  th, td { padding: 10px 8px; }
+}

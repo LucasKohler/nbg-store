@@ -1,0 +1,67 @@
+// Painel local com dados inventados, sem internet e sem conta: `node painel/previa.ts` abre em http://localhost:8790
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { pedidos } from "./src/fontes/nuvemshop.ts";
+import { atender } from "./src/index.ts";
+import { gravarLeituras } from "./src/medidas.ts";
+import type { Teste } from "./test/apoio.ts";
+import { assinar, cadastrarCustos, envio, pedidoLoja, preparar, produtoPedido } from "./test/apoio.ts";
+
+const TIPOS: Record<string, string> = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
+const PASTA = new URL("publico/", import.meta.url);
+
+async function arquivo(req: Request): Promise<Response> {
+  const caminho = new URL(req.url).pathname.slice(1) || "index.html";
+  if (!/^[\w/-]+\.(html|js|css)$/.test(caminho)) return new Response("Não encontrado.", { status: 404 });
+  try {
+    return new Response(await readFile(new URL(caminho, PASTA)), { headers: { "content-type": TIPOS[caminho.split(".").pop()!] } });
+  } catch {
+    return new Response("Não encontrado.", { status: 404 });
+  }
+}
+
+export async function semear(t: Teste): Promise<void> {
+  cadastrarCustos(t.banco);
+  const oversized = produtoPedido({ id: 502, product_id: 22, name_without_variants: "Oversized Scorpion - Mortal Kombat", price: "124.90" });
+  const caneca = produtoPedido({ id: 503, product_id: 33, name_without_variants: "Caneca <img src=x onerror=alert(1)>", price: "39.90" });
+  const lista = [
+    { products: [oversized], total: "124.90", payment_details: { method: "credit_card", installments: 1 } },
+    { total: "109.90", fulfillment_orders: [envio(20, 18, { status: "DISPATCHED" })] },
+    { products: [produtoPedido(), oversized], total: "214.80", payment_details: { method: "credit_card", installments: 3 } },
+    { fulfillment_orders: [envio(0, null)] },
+    { payment_status: "refunded", fulfillment_orders: [envio(0, 18, { status: "DELIVERED" })] },
+    { products: [caneca], total: "39.90" },
+    { status: "cancelled" },
+  ];
+  t.rede = () => ({ corpo: lista.map((p, i) => pedidoLoja({ id: i + 1, number: 1041 + i, paid_at: `2026-12-${20 - i}T13:00:00+0000`, ...p })) });
+  await pedidos.executar(t.ctx, null);
+
+  const hoje = t.agora;
+  for (let dia = 9; dia >= 0; dia--) {
+    t.agora = new Date(hoje.getTime() - dia * 86_400_000);
+    await gravarLeituras(t.ctx, [
+      { id: "youtube:a", rede: "youtube", publicadoEm: "2026-12-01T12:00:00Z", titulo: "Como nasce uma estampa", link: "https://www.youtube.com/watch?v=a", metricas: { views: 5200 - dia * dia * 40, curtidas: 210 - dia * 4 } },
+      { id: "instagram:b", rede: "instagram", publicadoEm: "2026-12-08T12:00:00Z", titulo: "Prensa ao vivo", link: "https://www.instagram.com/p/b/", metricas: { views: 1800 - dia * 95, alcance: 1500 - dia * 80, salvos: 12, compartilhamentos: 4 } },
+    ]);
+  }
+}
+
+export async function abrirPrevia(porta: number, comDados = true) {
+  const teste = preparar();
+  if (comDados) await semear(teste);
+  const servidor = createServer(async (pedido, resposta) => {
+    const partes: Uint8Array[] = [];
+    for await (const parte of pedido) partes.push(parte);
+    const headers = new Headers({ "cf-access-jwt-assertion": await assinar(teste.agora) });
+    if (pedido.headers.origin) headers.set("origin", pedido.headers.origin);
+    const req = new Request(`http://${pedido.headers.host}${pedido.url}`, { method: pedido.method, headers, body: partes.length ? Buffer.concat(partes) : undefined });
+    const r = await atender(req, teste.ctx, { fetch: arquivo });
+    resposta.writeHead(r.status, Object.fromEntries(r.headers));
+    resposta.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise<void>((ok) => servidor.listen(porta, "localhost", ok));
+  const { port } = servidor.address() as { port: number };
+  return { teste, endereco: `http://localhost:${port}`, fechar: () => servidor.close() };
+}
+
+if (import.meta.main) console.log((await abrirPrevia(Number(process.env.PORT ?? 8790), !process.argv.includes("--vazio"))).endereco);
