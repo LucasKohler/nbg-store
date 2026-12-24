@@ -21,6 +21,9 @@ Migração: nenhuma
 ## Notas técnicas
 - A IA usa a mesma tela e o mesmo login da pessoa. Não há chave nova nem rota pública.
 - `pedidos.id` é `<canal>:<número>`. A peça é a do site quando o nome é igual; senão, `<canal>:<nome>`.
+- Reenvio sem todas as peças do pedido é recusado, a não ser que a pessoa escolha trocar a lista. Cada peça mantém a sua linha, e com ela a marca de "voltou".
+- Peça importada antes do catálogo do site passa a ser a do site na leitura diária de produtos ou na importação seguinte.
+- Telefone, documento, CEP e e-mail são recusados também nos campos de texto. Nome de pessoa colado na coluna da peça não dá para reconhecer: a conferência é de quem envia.
 - Em marketplace, o frete do cliente é zero: ele não passa pela loja.
 - Também entram os 2 achados baixos da última revisão do painel: pedido pendente aparecia como "refazendo a conta", e a taxa estimada velha saía durante o recálculo.
-- Prova: 132 testes no conjunto, 14 deles novos (`painel/test/importar.test.ts` e dois em `telas.test.ts`).
+- Prova: 141 testes no conjunto, 23 deles novos (21 em `painel/test/importar.test.ts` e dois em `telas.test.ts`).

@@ -1,9 +1,10 @@
-import type { Centavos, Contexto, Situacao, Tarefa } from "../tipos.ts";
+import type { Centavos, Contexto, Sentenca, Situacao, Tarefa } from "../tipos.ts";
 import { ErroServico } from "../tipos.ts";
 import { ratear, soma } from "../calculo.ts";
 import { serieDaPeca, tipoDaPeca } from "../classificar.ts";
 import { DIA, MINUTO, diaDe, inicioDoDia } from "../datas.ts";
 import { chamar, lerJson } from "../http.ts";
+import { ligarPecas } from "../pecas.ts";
 import { enfileirar, recalcular } from "../recalculo.ts";
 
 const PEDIDOS_POR_PAGINA = 50;
@@ -146,14 +147,15 @@ function traduzirPagina(brutos: any[]): PedidoLido[] {
   });
 }
 
-/** Grava pedidos já traduzidos, de qualquer canal, e refaz a conta deles. */
-export async function gravarPedidos(ctx: Contexto, pedidos: PedidoLido[], canal = "site", autor: string | null = null): Promise<void> {
+/** Grava pedidos já traduzidos, de qualquer canal, e refaz a conta deles. `trava` vai na frente, no mesmo lote: se ela falhar, nada entra. */
+export async function gravarPedidos(ctx: Contexto, pedidos: PedidoLido[], canal = "site", autor: string | null = null, trava: Sentenca[] = []): Promise<void> {
   if (!pedidos.length) return;
   const agora = ctx.agora().toISOString();
   const itens = JSON.stringify(pedidos.flatMap((p) => p.itens));
   const cabecas = JSON.stringify(pedidos.map(({ itens: _, ...p }) => p));
   // O lucro fica vazio até a conta nova: lucro velho nunca aparece junto de dado novo
   await ctx.banco.batch([
+    ...trava,
     ctx.banco.prepare(`
       insert into pecas (id, nome, tipo, serie, atualizado_em)
       select ${["peca", "nome", "tipo", "serie"].map(campo).join(", ")}, ? from json_each(?) where true
@@ -250,6 +252,7 @@ export const produtos: Tarefa = {
     ).bind(ctx.agora().toISOString(), pecas);
     await ctx.banco.batch([refazer, gravar]);
     const terminou = lote.length < PRODUTOS_POR_PAGINA;
+    if (terminou) await ligarPecas(ctx);
     return { cursor: terminou ? null : String(pagina + 1), terminou };
   },
 };

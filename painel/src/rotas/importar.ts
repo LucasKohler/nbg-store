@@ -4,10 +4,10 @@ import { diaDe, diaValido, inicioDoDia } from "../datas.ts";
 import { gravarPedidos } from "../fontes/nuvemshop.ts";
 import { ErroCampo, json, lerCorpo } from "../http.ts";
 import { gravarLeituras } from "../medidas.ts";
+import { CANAIS, chaveDoNome, ligarPecas } from "../pecas.ts";
 import { recalcular } from "../recalculo.ts";
 import { lerLink } from "./conteudo.ts";
 
-export const CANAIS: Record<string, string> = { shopee: "Shopee", tiktok_shop: "TikTok Shop" };
 /** Só estas colunas entram. Nome, endereço, telefone e documento do cliente não têm onde ser gravados. */
 const COLUNAS: Record<string, string[]> = {
   pedidos: ["pedido", "situacao", "criado_em", "pago_em", "enviado_em", "peca", "variacao", "quantidade", "pecas_por_unidade", "valor", "taxas", "frete_loja", "estorno"],
@@ -16,6 +16,8 @@ const COLUNAS: Record<string, string[]> = {
 };
 const MAXIMO_LINHAS = 200;
 const SITUACOES = ["pendente", "pago", "enviado", "cancelado", "devolvido"];
+/** Telefone, documento, CEP ou e-mail colado em campo de texto. Nome de pessoa não dá para reconhecer. */
+const PESSOAL = /(?:\d[\s().+/-]*){9}|\b\d{5}-\d{3}\b|\S@\S+\.\S/;
 const NUNCA = "9999-12-31T00:00:00.000Z";
 
 /** Uma linha da tabela. Todo erro diz a linha e a coluna, para corrigir sem adivinhar. */
@@ -32,8 +34,14 @@ class Linha {
   texto(coluna: string, maximo = 200): string | null {
     return (this.valores[coluna] ?? "").trim().slice(0, maximo) || null;
   }
-  obrigatorio(coluna: string): string {
-    const valor = this.texto(coluna);
+  /** Texto que fica gravado como veio. O erro não repete o valor. */
+  livre(coluna: string, maximo: number): string | null {
+    const valor = this.texto(coluna, 500);
+    if (valor && PESSOAL.test(valor)) throw this.erro(coluna, "parece ter telefone, documento, CEP ou e-mail. Dados de clientes não entram aqui.");
+    if (valor && valor.length > maximo) throw this.erro(coluna, `use até ${maximo} letras.`);
+    return valor;
+  }
+  obrigatorio(coluna: string, valor = this.texto(coluna)): string {
     if (!valor) throw this.erro(coluna, "falta preencher.");
     return valor;
   }
@@ -55,12 +63,13 @@ class Linha {
     return lido;
   }
   /** "2026-12-20 13:05" ou "20/12/2026", no horário de São Paulo. */
-  momento(coluna: string): string | null {
+  momento(coluna: string, hoje: string): string | null {
     const valor = this.texto(coluna);
     if (valor === null) return null;
     const p = /^(?:(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{4}))(?:[ T]([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?)?$/.exec(valor);
     const dia = p && (p[1] ? `${p[1]}-${p[2]}-${p[3]}` : `${p[6]}-${p[5]}-${p[4]}`);
     if (!p || !diaValido(dia)) throw this.erro(coluna, "use a data como 2026-12-20 13:05 ou 20/12/2026.");
+    if (dia > hoje) throw this.erro(coluna, "a data está no futuro.");
     return new Date(Date.parse(inicioDoDia(dia)) + (Number(p[7] ?? 0) * 60 + Number(p[8] ?? 0)) * 60_000).toISOString();
   }
 }
@@ -104,42 +113,69 @@ function doPedido<T>(linhas: Linha[], coluna: string, ler: (linha: Linha) => T |
 }
 const dinheiroDoPedido = (linhas: Linha[], coluna: string) => doPedido(linhas, coluna, (l) => l.dinheiro(coluna));
 
+interface Item { peca: string; variacao: string | null; quantidade: number; valor: number }
+interface Gravado {
+  id: string; versao: number; situacao: Situacao; criado_em: string; pago_em: string | null; enviado_em: string | null;
+  receita: number; estornado: number | null; taxa_confirmada: number | null; frete_loja: number | null;
+}
+
 async function lerGravados(ctx: Contexto, ids: string[]) {
-  const { results = [] } = await ctx.banco.prepare(
-    "select id, receita, estornado, taxa_confirmada, frete_loja, enviado_em from pedidos where id in (select value from json_each(?))",
-  ).bind(JSON.stringify(ids)).all<{ id: string; receita: number; estornado: number | null; taxa_confirmada: number | null; frete_loja: number | null; enviado_em: string | null }>();
-  return new Map(results.map((p) => [p.id, p]));
+  const lista = JSON.stringify(ids);
+  const [pedidos, itens] = await ctx.banco.batch([
+    ctx.banco.prepare("select * from pedidos where id in (select value from json_each(?))").bind(lista),
+    ctx.banco.prepare(`
+      select pedido_id, linha, peca_id as peca, variacao, quantidade, valor from itens
+      where pedido_id in (select value from json_each(?)) order by linha`).bind(lista),
+  ]);
+  const dosPedidos = (itens.results ?? []) as unknown as (Item & { pedido_id: string; linha: number })[];
+  return new Map(((pedidos.results ?? []) as unknown as Gravado[])
+    .map((p) => [p.id, { ...p, itens: dosPedidos.filter((i) => i.pedido_id === p.id) }]));
 }
 
-const igual = (nome: string) => nome.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
-
-/** Peças do site pelo nome. Nome repetido no site fica de fora, porque não dá para saber qual é. */
-async function pecasDoSite(ctx: Contexto): Promise<Map<string, string | null>> {
-  const { results = [] } = await ctx.banco.prepare("select id, nome from pecas where instr(id, ':') = 0").all<{ id: string; nome: string }>();
-  const porNome = new Map<string, string | null>();
-  for (const { id, nome } of results) porNome.set(igual(nome), porNome.has(igual(nome)) ? null : id);
-  return porNome;
+/**
+ * Número da linha de cada item. O item já gravado mantém o dele, onde quer que venha na tabela, e com ele a marca de "voltou".
+ * Nulo = falta na tabela uma peça que o pedido já tinha.
+ */
+function numerar(novos: Item[], gravados: (Item & { linha: number })[], trocar: boolean): number[] | null {
+  const mesma = (a: Item, b: Item) => a.peca === b.peca && a.variacao === b.variacao;
+  const criterios = [
+    (a: Item, b: Item) => mesma(a, b) && a.quantidade === b.quantidade && a.valor === b.valor,
+    (a: Item, b: Item) => mesma(a, b) && a.quantidade === b.quantidade,
+    ...(trocar ? [mesma] : []),
+  ];
+  const livres = [...gravados];
+  const linhas = novos.map(() => -1);
+  for (const igual of criterios) {
+    novos.forEach((novo, i) => {
+      const achado = linhas[i] < 0 ? livres.findIndex((g) => igual(novo, g)) : -1;
+      if (achado >= 0) linhas[i] = livres.splice(achado, 1)[0].linha;
+    });
+  }
+  if (livres.length && !trocar) return null;
+  let proxima = Math.max(-1, ...gravados.map((g) => g.linha)) + 1;
+  return linhas.map((linha) => (linha < 0 ? proxima++ : linha));
 }
 
-async function importarPedidos(ctx: Contexto, canal: string, linhas: Linha[], email: string) {
+async function importarPedidos(ctx: Contexto, canal: string, linhas: Linha[], email: string, trocar: boolean) {
+  const hoje = diaDe(ctx.agora());
   const grupos = agrupar(linhas, canal);
+  const doSite = await ligarPecas(ctx);
   const gravados = await lerGravados(ctx, [...grupos.keys()]);
-  const doSite = await pecasDoSite(ctx);
   const pedidos = [...grupos].map(([id, doGrupo]) => {
     const primeira = doGrupo[0];
     const antes = gravados.get(id);
     const situacao = doPedido(doGrupo, "situacao", (l) => l.texto("situacao")?.toLowerCase() ?? null) as Situacao | null;
     if (!situacao || !SITUACOES.includes(situacao)) throw primeira.erro("situacao", `use ${SITUACOES.join(", ")}.`);
-    const criado = doPedido(doGrupo, "criado_em", (l) => l.momento("criado_em"));
-    const pagoEm = doPedido(doGrupo, "pago_em", (l) => l.momento("pago_em"));
-    const enviadoEm = doPedido(doGrupo, "enviado_em", (l) => l.momento("enviado_em")) ?? antes?.enviado_em ?? null;
+    const data = (coluna: string) => doPedido(doGrupo, coluna, (l) => l.momento(coluna, hoje));
+    const pagoEm = data("pago_em") ?? antes?.pago_em ?? null;
+    const enviadoEm = data("enviado_em") ?? antes?.enviado_em ?? null;
     if (!pagoEm && situacao !== "pendente" && situacao !== "cancelado") throw primeira.erro("pago_em", "falta a data do pagamento.");
     if (situacao === "cancelado" && enviadoEm) throw primeira.erro("situacao", "pedido que já foi enviado entra como devolvido, e não cancelado.");
-    const criadoEm = criado ?? pagoEm;
+    const criadoEm = data("criado_em") ?? antes?.criado_em ?? pagoEm;
     if (!criadoEm) throw primeira.erro("criado_em", "falta a data do pedido.");
 
-    const itens = doGrupo.map((linha) => {
-      const nome = linha.obrigatorio("peca");
+    const lidos = doGrupo.map((linha) => {
+      const nome = linha.obrigatorio("peca", linha.livre("peca", 200));
       const unidades = linha.inteiro("quantidade", 1, 1000);
       if (unidades === null) throw linha.erro("quantidade", "falta preencher.");
       const porUnidade = linha.inteiro("pecas_por_unidade", 1, 20);
@@ -147,15 +183,20 @@ async function importarPedidos(ctx: Contexto, canal: string, linhas: Linha[], em
       const valor = linha.dinheiro("valor");
       if (valor === null) throw linha.erro("valor", "falta preencher.");
       return {
-        pedido: id, peca: doSite.get(igual(nome)) ?? `${canal}:${igual(nome)}`, nome, tipo: tipoDaPeca(nome), serie: serieDaPeca(nome),
-        variacao: linha.texto("variacao"), quantidade: unidades * (porUnidade ?? 1), valor,
+        pedido: id, peca: doSite.get(chaveDoNome(nome)) ?? `${canal}:${chaveDoNome(nome)}`, nome, tipo: tipoDaPeca(nome), serie: serieDaPeca(nome),
+        variacao: linha.livre("variacao", 60), quantidade: unidades * (porUnidade ?? 1), valor,
       };
-    // Ordem fixa: outro relatório pode trazer os itens trocados, e a marca de "voltou" é por linha
-    }).sort((a, b) => a.peca.localeCompare(b.peca) || (a.variacao ?? "").localeCompare(b.variacao ?? "") || a.valor - b.valor)
-      .map((item, linha) => ({ ...item, linha }));
+    });
+    const numeros = numerar(lidos, antes?.itens ?? [], trocar);
+    if (!numeros) {
+      throw primeira.erro("peca", "o pedido já está no painel com outras peças, variações ou quantidades. Envie todas as linhas dele ou escolha trocar a lista de peças.");
+    }
+    const itens = lidos.map((item, i) => ({ ...item, linha: numeros[i] }));
 
     const receita = itens.reduce((total, i) => total + i.valor, 0);
-    const estornado = dinheiroDoPedido(doGrupo, "estorno") ?? (antes?.estornado || (situacao === "devolvido" ? receita : 0));
+    // Devolução sem valor informado é do pedido inteiro, a não ser que o estorno dela já tenha sido gravado, mesmo zero
+    const guardado = antes && (situacao !== "devolvido" || antes.situacao === "devolvido" || antes.estornado) ? antes.estornado : null;
+    const estornado = dinheiroDoPedido(doGrupo, "estorno") ?? guardado ?? (situacao === "devolvido" ? receita : 0);
     if (estornado > receita) throw primeira.erro("estorno", "é maior que o valor do pedido.");
     return {
       id, numero: id.slice(canal.length + 1), situacao, criadoEm, pagoEm, enviadoEm, receita, estornado,
@@ -166,8 +207,23 @@ async function importarPedidos(ctx: Contexto, canal: string, linhas: Linha[], em
       itens,
     };
   });
-  await gravarPedidos(ctx, pedidos, canal, email);
+  // Se um pedido mudou desde a leitura acima, o canal vazio desta linha derruba o lote inteiro, e a importação lê de novo
+  const versoes = JSON.stringify(pedidos.map(({ id }) => ({ id, versao: gravados.get(id)?.versao ?? null })));
+  const trava = ctx.banco.prepare(`
+    insert into pedidos (id) select 'conflito' from json_each(?) n left join pedidos p on p.id = json_extract(n.value, '$.id')
+    where p.versao is not json_extract(n.value, '$.versao')`).bind(versoes);
+  await gravarPedidos(ctx, pedidos, canal, email, [trava]);
   return { gravados: pedidos.length, naoEncontrados: [] as string[] };
+}
+
+async function semConflito<T>(importar: () => Promise<T>): Promise<T> {
+  for (let vez = 1; ; vez++) {
+    try {
+      return await importar();
+    } catch (erro) {
+      if (vez === 3 || !(erro instanceof Error && /constraint/i.test(erro.message))) throw erro;
+    }
+  }
 }
 
 async function importarRepasses(ctx: Contexto, canal: string, linhas: Linha[], email: string) {
@@ -206,14 +262,13 @@ async function importarVideos(ctx: Contexto, linhas: Linha[], email: string) {
     }
     if (vistos.has(video.id)) throw linha.erro("link", "este vídeo está repetido na tabela.");
     vistos.add(video.id);
-    const publicadoEm = linha.momento("publicado_em");
-    if (publicadoEm && diaDe(publicadoEm) > hoje) throw linha.erro("publicado_em", "a data está no futuro.");
+    const publicadoEm = linha.momento("publicado_em", hoje);
     const views = linha.inteiro("views", 0, 1e12);
     if (views === null) throw linha.erro("views", "falta preencher.");
     const outras = ["curtidas", "comentarios", "compartilhamentos", "salvos"].map((m) => [m, linha.inteiro(m, 0, 1e12)]);
     return {
       id: `tiktok:${video.id}`, rede: "tiktok" as const, link: video.link, publicadoEm,
-      titulo: linha.texto("titulo", 120), metricas: { views, ...Object.fromEntries(outras) },
+      titulo: linha.livre("titulo", 120), metricas: { views, ...Object.fromEntries(outras) },
     };
   });
   await gravarLeituras(ctx, leituras, email);
@@ -230,7 +285,7 @@ export const importar: Rota = async (req, ctx, email) => {
   const linhas = lerLinhas(corpo, COLUNAS[tipo]);
   const resultado = tipo === "videos" ? await importarVideos(ctx, linhas, email)
     : tipo === "repasses" ? await importarRepasses(ctx, canal, linhas, email)
-    : await importarPedidos(ctx, canal, linhas, email);
+    : await semConflito(() => importarPedidos(ctx, canal, linhas, email, corpo.trocar === true));
   // Mostra em Hoje de quando são os dados que ninguém lê sozinho
   await ctx.banco.prepare(`
     insert into tarefas (fonte, proxima_em, ultima_ok) values (?, ?, ?)

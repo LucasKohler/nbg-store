@@ -3,7 +3,7 @@ import { ratear, soma } from "../calculo.ts";
 import { DIA, diaDe, inicioDoDia, somarDias } from "../datas.ts";
 import { NOMES } from "../fila.ts";
 import { ErroCampo, json, periodo } from "../http.ts";
-import { CANAIS } from "./importar.ts";
+import { CANAIS } from "../pecas.ts";
 import { TAREFAS } from "../tarefas.ts";
 
 const POR_PAGINA = 50;

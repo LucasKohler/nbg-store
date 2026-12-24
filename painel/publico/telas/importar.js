@@ -10,7 +10,7 @@ const ENVIOS = {
   'videos tiktok': 'TikTok: vídeos',
 }
 const REGRAS = {
-  pedidos: ['Uma linha por peça. Pedido com duas peças ocupa duas linhas, com o mesmo número.',
+  pedidos: ['Uma linha por peça. Pedido com duas peças ocupa duas linhas, com o mesmo número. Ao reenviar, mande todas as linhas do pedido.',
     'situacao: pendente, pago, enviado, cancelado ou devolvido. Cancelado é só o que não foi enviado.',
     'valor: total da linha em reais, já com o desconto dado pela loja.',
     'pecas_por_unidade: obrigatório em kit. Um kit de 2 leva 2.',
@@ -19,6 +19,9 @@ const REGRAS = {
   videos: ['Uma linha por vídeo, com o endereço completo.', 'Números inteiros: 1.234, e não 1,2 mil.', 'Os números valem para hoje.'],
 }
 const POR_VEZ = 50
+// O mesmo filtro de src/rotas/importar.ts, para o dado nem sair do navegador
+const LIVRES = ['peca', 'variacao', 'titulo']
+const PESSOAL = /(?:\d[\s().+/-]*){9}|\b\d{5}-\d{3}\b|\S@\S+\.\S/
 
 /** Tabela colada do Excel (tabulação) ou CSV com ponto e vírgula ou vírgula, com aspas. */
 export function lerTabela(texto) {
@@ -52,6 +55,8 @@ export function montarLinhas(texto, tipo) {
   if (new Set(colunas).size < colunas.length) throw new Error('Há uma coluna repetida no cabeçalho.')
   return resto.map(({ numero, valores }) => {
     if (valores.length !== colunas.length) throw new Error(`Linha ${numero}: tem ${valores.length} colunas, e o cabeçalho tem ${colunas.length}.`)
+    const suspeita = colunas.find((c, i) => LIVRES.includes(c) && PESSOAL.test(valores[i]))
+    if (suspeita) throw new Error(`Linha ${numero}, coluna ${suspeita}: parece ter telefone, documento, CEP ou e-mail. Dados de clientes não entram aqui.`)
     return { numero, ...Object.fromEntries(colunas.map((c, i) => [c, valores[i]])) }
   })
 }
@@ -86,7 +91,8 @@ export async function montar(area, { criar, buscarJson, campo, formulario, filtr
       criar('p', {}, criar('code', { id: 'colunas' }, COLUNAS[tipo].join(';'))),
       criar('ul', {}, REGRAS[tipo].map((r) => criar('li', {}, r))),
       criar('p', { class: 'apagado' }, 'Não envie nome, endereço, telefone nem documento de clientes.')),
-    criar('section', { class: 'cartao' }, formulario([criar('label', {}, 'Arquivo CSV (opcional)', arquivo), criar('label', {}, 'Tabela', texto)], 'Enviar', async ({ tabela }) => {
+    criar('section', { class: 'cartao' }, formulario([criar('label', {}, 'Arquivo CSV (opcional)', arquivo), criar('label', {}, 'Tabela', texto),
+      tipo === 'pedidos' && campo('Se o pedido já estiver no painel', 'trocar', {}, { '': 'Atualizar, com as mesmas peças', sim: 'Trocar a lista de peças' })], 'Enviar', async ({ tabela, trocar }) => {
       resultado.replaceChildren()
       const lotes = dividir(montarLinhas(tabela, tipo))
       let gravados = 0
@@ -96,7 +102,7 @@ export async function montar(area, { criar, buscarJson, campo, formulario, filtr
         faltaram.length ? criar('p', { class: 'aviso' }, `Pedidos que ainda não estão no painel: ${faltaram.join(', ')}. Envie primeiro a tabela de pedidos.`) : '')
       for (const linhas of lotes) {
         // Se um lote falhar, os anteriores já estão gravados e a contagem fica na tela
-        const r = await buscarJson('/api/importar', { tipo, canal, linhas })
+        const r = await buscarJson('/api/importar', { tipo, canal, linhas, trocar: trocar === 'sim' })
         gravados += r.gravados
         faltaram.push(...r.naoEncontrados)
         contar()
