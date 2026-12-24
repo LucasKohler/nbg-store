@@ -76,6 +76,7 @@ ul { margin: 0; padding-left: 20px; }
   header { padding: 12px 8px 0; }
   .marca { padding-left: 8px; }
   nav { width: 100%; justify-content: space-between; }
-  nav a { padding: 10px 6px; font-size: 15px; }
+  /* Cabe em 360 px até com a letra larga do sistema, se a fonte da marca não carregar */
+  nav a { padding: 10px 4px; font-size: 14px; }
   th, td { padding: 10px 8px; }
 }

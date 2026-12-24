@@ -34,8 +34,6 @@ for (const comDados of [true, false]) {
       await ir(hash, titulo);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${hash} desliza de lado`);
       assert.equal(await p.locator("nav [aria-current]").count(), 1);
-      // A fonte provisória muda com o sistema; o que precisa caber é a da marca
-      await p.evaluate(() => document.fonts.ready.then(() => null));
       const menu = await p.locator("nav a").last().boundingBox();
       assert.ok(menu.x + menu.width <= 360, "o menu não cabe");
     }
