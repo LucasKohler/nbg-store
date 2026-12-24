@@ -39,6 +39,7 @@ export const MOTIVOS = {
   taxa: 'taxa de pagamento', frete: 'frete pago pela loja', frete_cliente: 'frete pago pelo cliente', estorno: 'valor do estorno',
 }
 export const SITUACOES = { pago: 'Pago', enviado: 'Enviado', cancelado: 'Cancelado', devolvido: 'Devolvido' }
+export const CANAIS = { site: 'Site', shopee: 'Shopee', tiktok_shop: 'TikTok Shop' }
 export const TIPOS = { tradicional: 'Tradicional', samurai: 'Samurai', oversized: 'Oversized', outro: 'Outro' }
 
 export async function buscarJson(caminho, corpo) {

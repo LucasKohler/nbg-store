@@ -43,3 +43,17 @@ Rode os comandos dentro de `painel/`.
 - A Nuvemshop não diz se um estorno parcial foi da peça ou do frete. O painel trata como da peça.
 - Se a loja não informar o frete pago pelo cliente, ou o valor de um estorno, o pedido fica incompleto e fora das vendas, porque não dá para separar o que foi das peças.
 - Gastos fixos, anúncios, Shopee e TikTok Shop ainda não entram.
+
+## Importar o que não tem leitura automática
+
+Shopee, TikTok Shop e vídeos do TikTok entram pela tela **Importar** (`/#importar`), à mão ou por uma IA que usa o navegador de quem já está logado no painel. Não há chave própria nem rota pública.
+
+Roteiro para a IA:
+
+1. Prefira o relatório oficial da Central do Vendedor à leitura página por página. Baixar um arquivo precisa do ok da pessoa. Se aparecer captcha ou pedido de senha, pare e chame a pessoa.
+2. Guarde o relatório fora deste repositório, que é público. Apague do que vai enviar nome, endereço, telefone e documento de clientes.
+3. Abra `/#importar?envio=pedidos+shopee` (ou `repasses+shopee`, `pedidos+tiktok_shop`, `repasses+tiktok_shop`, `videos+tiktok`). As colunas e as regras estão na própria tela.
+4. Monte a tabela com o cabeçalho pedido, em CSV com ponto e vírgula, cole em **Tabela** e clique em **Enviar**. O que a página não informa fica vazio, nunca zero.
+5. Confira a contagem de gravados com o relatório. Repasse de pedido que ainda não entrou aparece na lista: envie antes a tabela de pedidos.
+
+Enviar de novo atualiza, sem duplicar. A tela divide a tabela em lotes; se um falhar, os anteriores ficam gravados, e basta corrigir e enviar tudo outra vez.

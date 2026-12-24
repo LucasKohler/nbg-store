@@ -23,6 +23,7 @@ export function contador(valor: unknown): number | null {
   return Number.isFinite(lido) && lido >= 0 ? Math.round(lido) : null;
 }
 
+/** Com autor, os números foram enviados por alguém: o que ficou vazio não apaga o que já entrou no mesmo dia. */
 export async function gravarLeituras(ctx: Contexto, leituras: Leitura[], autor: string | null = null): Promise<void> {
   if (!leituras.length) return;
   const agora = ctx.agora();
@@ -38,7 +39,7 @@ export async function gravarLeituras(ctx: Contexto, leituras: Leitura[], autor: 
       insert into medidas (post_id, dia, ${METRICAS.join(", ")}, digitado_por)
       select ${campo("id")}, ?, ${METRICAS.map((m) => campo(`metricas.${m}`)).join(", ")}, ? from json_each(?) where true
       on conflict (post_id, dia) do update set
-        ${METRICAS.map((m) => `${m} = excluded.${m}`).join(", ")}, digitado_por = excluded.digitado_por`,
+        ${METRICAS.map((m) => `${m} = ${autor ? `coalesce(excluded.${m}, medidas.${m})` : `excluded.${m}`}`).join(", ")}, digitado_por = excluded.digitado_por`,
     ).bind(diaDe(agora), autor, dados),
   ]);
 }

@@ -52,8 +52,11 @@ tfoot > tr > * { border-top: 2px solid var(--tinta); font-weight: 700; }
 form, .filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; flex: 1 1 150px; max-width: 100%; }
 label.largo { flex-basis: 100%; }
-input, select, button { font: inherit; min-height: 44px; border: 2px solid var(--tinta); border-radius: 0; background: var(--branco); color: var(--tinta); padding: 8px 12px; min-width: 0; width: 100%; }
-input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--vermelho); }
+code { overflow-wrap: anywhere; }
+textarea { font-family: monospace; resize: vertical; }
+label:has(textarea) { flex-basis: 100%; }
+input, select, textarea, button { font: inherit; min-height: 44px; border: 2px solid var(--tinta); border-radius: 0; background: var(--branco); color: var(--tinta); padding: 8px 12px; min-width: 0; width: 100%; }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--vermelho); }
 button { width: auto; font-weight: 700; cursor: pointer; }
 button.principal { background: var(--laranja); }
 button:disabled { opacity: .6; cursor: wait; }

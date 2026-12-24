@@ -28,6 +28,7 @@ export async function montar(area, k) {
   area.append(
     criar('h1', {}, 'Ajustes'),
     criar('p', { class: 'apagado' }, 'Um valor novo vale a partir da data escolhida. Use uma data passada para completar pedidos antigos.'),
+    criar('p', {}, criar('a', { href: '#importar' }, 'Importar pedidos da Shopee e do TikTok Shop, ou vídeos do TikTok')),
     criar('section', {}, criar('h2', {}, 'Custos'),
       ...historico('Custos', comAtual(custos, 'alvo'), nomeDoCusto, (c) => (c.alvo === 'imposto' ? taxa(c.valor) : dinheiro(c.valor))),
       criar('div', { class: 'grade' },

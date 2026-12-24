@@ -3,6 +3,7 @@ import { ratear, soma } from "../calculo.ts";
 import { DIA, diaDe, inicioDoDia, somarDias } from "../datas.ts";
 import { NOMES } from "../fila.ts";
 import { ErroCampo, json, periodo } from "../http.ts";
+import { CANAIS } from "../pecas.ts";
 import { TAREFAS } from "../tarefas.ts";
 
 const POR_PAGINA = 50;
@@ -10,7 +11,7 @@ const POR_PAGINA = 50;
 const VENDIDOS = "o.pago_em is not null and o.situacao not in ('pendente', 'cancelado')";
 
 interface Pedido {
-  id: string; numero: string; situacao: Situacao; criado_em: string; pago_em: string | null; enviado_em: string | null;
+  id: string; canal: string; numero: string; situacao: Situacao; criado_em: string; pago_em: string | null; enviado_em: string | null;
   receita: number; estornado: number | null; frete_cliente: number | null; frete_loja: number | null; frete_digitado: number | null;
   forma_pagamento: string | null; parcelas: number | null; taxa_estimada: number | null; taxa_confirmada: number | null;
   embalagem: number | null; imposto: number | null; lucro: number | null; pendencias: string;
@@ -35,6 +36,13 @@ async function ler<T>(ctx: Contexto, sql: string, ...valores: unknown[]): Promis
 async function lerJuntos<A, B>(ctx: Contexto, primeira: Sentenca, segunda: Sentenca): Promise<[A[], B[]]> {
   const [a, b] = await ctx.banco.batch([primeira, segunda]);
   return [(a.results ?? []) as A[], (b.results ?? []) as B[]];
+}
+
+/** Canal do filtro: vazio são todos. */
+function lerCanal(url: URL): string {
+  const canal = url.searchParams.get("canal") ?? "";
+  if (canal && canal !== "site" && !Object.hasOwn(CANAIS, canal)) throw new ErroCampo("canal", "Canal inválido.");
+  return canal;
 }
 
 function resumir(pedidos: Pedido[]) {
@@ -68,7 +76,11 @@ async function resumo(ctx: Contexto) {
       situacao: !t.configurada(ctx) ? "nao_configurada" : atrasada ? "atrasada" : estado!.falhas ? "falhando" : "ok",
     };
   });
-  return { hoje: desde(hoje), seteDias: desde(semana), mes: desde(mes), primeiroDia: primeiro, tarefas };
+  const doMes = pedidos.filter((p) => diaDe(p.pago_em!) >= mes);
+  const canais = ["site", ...Object.keys(CANAIS)].map((canal) => ({ canal, ...resumir(doMes.filter((p) => p.canal === canal)) })).filter((c) => c.pedidos);
+  const envios = [...Object.entries(CANAIS), ["tiktok", "Vídeos do TikTok"]].map(([canal, nome]) => (
+    { nome, ultimo: estados.find((e) => e.fonte === `importar-${canal}`)?.ultima_ok ?? null }));
+  return { hoje: desde(hoje), seteDias: desde(semana), mes: desde(mes), primeiroDia: primeiro, canais, tarefas, envios };
 }
 
 async function listarPedidos(ctx: Contexto, url: URL) {
@@ -79,12 +91,12 @@ async function listarPedidos(ctx: Contexto, url: URL) {
   if (!["", "pago", "enviado", "cancelado", "devolvido", "incompleto"].includes(situacao)) throw new ErroCampo("situacao", "Situação inválida.");
   const linhas = await ler<Pedido>(ctx, `
     select * from pedidos o where o.pago_em >= ?1 and o.pago_em < ?2 and o.situacao <> 'pendente'
-      and (?3 = '' or o.situacao = ?3 or (?3 = 'incompleto' and o.lucro is null))
+      and (?3 = '' or o.situacao = ?3 or (?3 = 'incompleto' and o.lucro is null)) and (?6 = '' or o.canal = ?6)
     order by o.pago_em desc, o.id desc limit ?4 offset ?5`,
-  inicioDoDia(de), inicioDoDia(somarDias(ate, 1)), situacao, POR_PAGINA + 1, (pagina - 1) * POR_PAGINA);
+  inicioDoDia(de), inicioDoDia(somarDias(ate, 1)), situacao, POR_PAGINA + 1, (pagina - 1) * POR_PAGINA, lerCanal(url));
   return {
     pedidos: linhas.slice(0, POR_PAGINA).map((p) => ({
-      id: p.id, numero: p.numero, situacao: p.situacao, pagoEm: p.pago_em,
+      id: p.id, canal: p.canal, numero: p.numero, situacao: p.situacao, pagoEm: p.pago_em,
       vendas: vendido(p), lucro: p.lucro, pendencias: JSON.parse(p.pendencias),
     })),
     proxima: linhas.length > POR_PAGINA ? pagina + 1 : null,
@@ -100,7 +112,7 @@ async function abrirPedido(ctx: Contexto, id: string) {
   const freteLoja = p.frete_loja ?? p.frete_digitado;
   const pendencias = JSON.parse(p.pendencias) as Pendencia[];
   // Gravado e ainda sem a conta nova: as parcelas guardadas são da conta velha
-  const refazendo = p.lucro === null && !pendencias.length;
+  const refazendo = p.lucro === null && !pendencias.length && p.situacao !== "pendente";
   // Cancelado antes do envio não tem conta: tudo é zero
   const conta = p.situacao === "cancelado" || refazendo ? [] : [
     { rotulo: "Peças vendidas", valor: p.frete_cliente === null ? null : p.receita },
@@ -113,9 +125,9 @@ async function abrirPedido(ctx: Contexto, id: string) {
     { rotulo: "Imposto", valor: menos(p.imposto) },
   ];
   return {
-    id: p.id, numero: p.numero, situacao: p.situacao, pagoEm: p.pago_em, enviadoEm: p.enviado_em,
+    id: p.id, canal: p.canal, numero: p.numero, situacao: p.situacao, pagoEm: p.pago_em, enviadoEm: p.enviado_em,
     forma: p.forma_pagamento, parcelas: p.parcelas,
-    taxaEstimada: p.taxa_estimada, taxaConfirmada: p.taxa_confirmada,
+    taxaEstimada: refazendo ? null : p.taxa_estimada, taxaConfirmada: p.taxa_confirmada,
     podeDigitarFrete: p.frete_loja === null && p.situacao !== "cancelado", freteDigitado: p.frete_digitado,
     temEstorno: p.estornado !== 0, lucro: p.lucro, pendencias, refazendo, conta,
     itens: itens.map((i) => ({ linha: i.linha, peca: i.peca_id, nome: i.nome, variacao: i.variacao, quantidade: i.quantidade, valor: i.valor, voltou: i.voltou })),
@@ -124,8 +136,8 @@ async function abrirPedido(ctx: Contexto, id: string) {
 
 async function produtos(ctx: Contexto, url: URL) {
   const { de, ate } = periodo(ctx, url);
-  const limites = [inicioDoDia(de), inicioDoDia(somarDias(ate, 1))];
-  const filtro = `${VENDIDOS} and o.pago_em >= ? and o.pago_em < ?`;
+  const limites = [inicioDoDia(de), inicioDoDia(somarDias(ate, 1)), lerCanal(url)];
+  const filtro = `${VENDIDOS} and o.pago_em >= ?1 and o.pago_em < ?2 and (?3 = '' or o.canal = ?3)`;
   const [pedidos, itens] = await lerJuntos<Pedido, Item>(ctx, ctx.banco.prepare(`select * from pedidos o where ${filtro}`).bind(...limites), ctx.banco.prepare(`
     select i.*, p.nome, p.tipo, p.serie from itens i join pecas p on p.id = i.peca_id join pedidos o on o.id = i.pedido_id
     where ${filtro} order by i.pedido_id, i.linha`).bind(...limites));
@@ -182,8 +194,9 @@ export const consulta: Rota = async (req, ctx) => {
   if (url.pathname === "/api/resumo") return json(await resumo(ctx));
   if (url.pathname === "/api/pedidos") return json(await listarPedidos(ctx, url));
   if (url.pathname === "/api/produtos") return json(await produtos(ctx, url));
-  const pedido = /^\/api\/pedidos\/([\w-]+)$/.exec(url.pathname);
+  // O id de outro canal tem dois-pontos: shopee:2412ABC
+  const pedido = /^\/api\/pedidos\/([\w-]+(?:(?::|%3A)[\w-]+)?)$/i.exec(url.pathname);
   if (!pedido) return null;
-  const aberto = await abrirPedido(ctx, pedido[1]);
+  const aberto = await abrirPedido(ctx, decodeURIComponent(pedido[1]));
   return aberto && json(aberto);
 };

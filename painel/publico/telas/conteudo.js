@@ -17,6 +17,7 @@ export async function montar(area, k) {
     posts.length === 100 ? criar('p', { class: 'apagado' }, 'Mostrando os 100 posts que mais cresceram. Filtre por rede para ver outros.') : '',
     criar('section', { class: 'cartao' }, criar('h2', {}, 'Números do TikTok'),
       criar('p', { class: 'apagado' }, 'Uma vez por semana, copie os números do aplicativo. O mesmo link soma ao histórico do post.'),
+      criar('p', {}, criar('a', { href: '#importar?envio=videos+tiktok' }, 'Enviar vários vídeos de uma vez')),
       formulario([
         campo('Link do vídeo', 'link', { type: 'url', placeholder: 'https://www.tiktok.com/@perfil/video/…' }),
         campo('Título (opcional)', 'titulo', { maxlength: 120 }), campo('Publicado em (opcional)', 'publicadoEm', { type: 'date' }),

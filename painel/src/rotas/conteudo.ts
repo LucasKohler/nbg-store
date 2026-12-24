@@ -41,7 +41,7 @@ async function mostrar(ctx: Contexto, url: URL) {
 }
 
 /** Só o endereço completo traz o código do vídeo; o link curto do aplicativo não. */
-function lerLink(valor: unknown): { id: string; link: string } {
+export function lerLink(valor: unknown): { id: string; link: string } {
   let url: URL | null = null;
   try {
     url = new URL(String(valor ?? "").trim());

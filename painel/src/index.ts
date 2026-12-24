@@ -6,9 +6,10 @@ import { ErroCampo, json } from "./http.ts";
 import { ajustes } from "./rotas/ajustes.ts";
 import { consulta } from "./rotas/consulta.ts";
 import { conteudo } from "./rotas/conteudo.ts";
+import { importar } from "./rotas/importar.ts";
 import { TAREFAS } from "./tarefas.ts";
 
-const ROTAS: Rota[] = [consulta, ajustes, conteudo];
+const ROTAS: Rota[] = [consulta, ajustes, conteudo, importar];
 interface Arquivos { fetch(req: Request): Promise<Response> }
 
 const PROTECAO = {

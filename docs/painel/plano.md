@@ -123,7 +123,7 @@ O checklist abaixo e uma **leitura de teste** com 5 pedidos reais do site. Ela r
 
 ### 2. Shopee
 
-- **Agora, por planilha:** pedidos e valores exportados da Central do Vendedor. O formato sai de um arquivo real, sem dados de clientes.
+- **Agora, pela tela Importar:** pedidos e repasses copiados da Central do Vendedor, à mão ou por uma IA no navegador, sem dados de clientes. Proposta em `openspec/changes/painel-importacao/`.
 - **Depois da migração para o CNPJ:** a API assume, com aviso no Telegram de prazo de postagem perto de vencer. Uma planilha não serve para esse aviso, porque chega tarde.
 
 **Migração da conta:** quem é titular da conta hoje precisa constar como administrador da empresa, conforme o suporte confirmou em 24/12/2026. Ficou para depois.
@@ -139,7 +139,7 @@ Gastos fixos, valores a receber, fechamento congelado e base do percentual. Depo
 ### 4. Anúncios e TikTok Shop
 
 - **Anúncios:** Meta e Google Ads, quando houver campanha. Até lá, o gasto pode ser digitado.
-- **TikTok Shop:** planilha de repasses, quando a loja estiver vendendo. Antes, uma tentativa de cadastro na API. O erro `36010071` confirma que está fechada.
+- **TikTok Shop:** pela mesma tela Importar, quando a loja estiver vendendo. Antes, uma tentativa de cadastro na API. O erro `36010071` confirma que está fechada.
 
 ## O que já está pronto
 
