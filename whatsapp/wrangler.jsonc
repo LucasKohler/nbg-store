@@ -17,8 +17,8 @@
     "enabled": true
   },
   "vars": {
-    "ENTREGA": "cartao",
-    "AVISOS_AUTOMATICOS": "rastreio,motoboy,retirada,pix",
+    "ENTREGA": "meta",
+    "AVISOS_AUTOMATICOS": "",
     "TESTE_TELEFONES": "",
     "NUVEMSHOP_LOJA_ID": "418247",
     "META_PHONE_NUMBER_ID": "1581340195054639",
