@@ -1,0 +1,249 @@
+import type { Centavos, Contexto, Situacao, Tarefa } from "../tipos.ts";
+import { ErroServico } from "../tipos.ts";
+import { ratear, soma } from "../calculo.ts";
+import { serieDaPeca, tipoDaPeca } from "../classificar.ts";
+import { DIA, MINUTO, diaDe, inicioDoDia } from "../datas.ts";
+import { chamar, lerJson } from "../http.ts";
+import { enfileirarRecalculo, recalcular } from "../recalculo.ts";
+
+const PEDIDOS_POR_PAGINA = 50;
+const PRODUTOS_POR_PAGINA = 100;
+const SOBREPOSICAO_MS = 5 * MINUTO;
+// Sem contato, endereço nem documento do cliente. O que vier a mais nas entregas é descartado em `traduzirPedido`.
+const CAMPOS_PEDIDO = [
+  "id", "number", "status", "payment_status", "payment_details", "shipping_status", "total", "created_at",
+  "paid_at", "updated_at", "products", "fulfillments", "fulfillment_orders", "transactions",
+].join(",");
+const ENVIADOS = new Set(["DISPATCHED", "IN_TRANSIT_TO_PICKUP", "READY_FOR_PICKUP", "DELIVERED"]);
+const LIQUIDADAS = new Set(["paid", "partially_refunded", "refunded"]);
+
+const formato = (detalhe = "") => new ErroServico("nuvemshop", `formato${detalhe && ` ${detalhe}`}`);
+
+/** "109.90" ou 109.9 para 10990, sem passar por conta com vírgula flutuante. */
+export function centavos(valor: unknown): Centavos {
+  const partes = typeof valor === "string" || typeof valor === "number" ? /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(valor).trim()) : null;
+  if (!partes) throw formato();
+  const decimais = (partes[3] ?? "").padEnd(3, "0");
+  const total = Number(partes[2]) * 100 + Number(decimais.slice(0, 2)) + (decimais[2] >= "5" ? 1 : 0);
+  if (!Number.isSafeInteger(total)) throw formato();
+  return partes[1] ? -total : total;
+}
+
+function momento(valor: unknown): string {
+  const data = new Date(typeof valor === "string" ? valor : NaN);
+  if (Number.isNaN(data.getTime())) throw formato();
+  return data.toISOString();
+}
+
+function numero(valor: unknown): number {
+  const lido = typeof valor === "number" || (typeof valor === "string" && valor) ? Number(valor) : NaN;
+  if (!Number.isSafeInteger(lido) || lido < 0) throw formato();
+  return lido;
+}
+
+function identificador(valor: unknown): string {
+  if ((typeof valor !== "string" && typeof valor !== "number") || valor === "") throw formato();
+  return String(valor);
+}
+
+async function lerPagina(ctx: Contexto, recurso: string, parametros: Record<string, string>): Promise<any[]> {
+  const url = new URL(`https://api.nuvemshop.com.br/2026-11/${encodeURIComponent(ctx.config.nuvemshopLojaId)}/${recurso}`);
+  url.search = new URLSearchParams(parametros).toString();
+  const resposta = await chamar(ctx, "nuvemshop", url, {
+    headers: { Authorization: `Bearer ${ctx.config.nuvemshopToken}`, "User-Agent": "nbg-painel", Accept: "application/json" },
+  });
+  // Página além do fim é 404 com este texto, e não uma lista vazia
+  if (resposta.status === 404 && (await resposta.text()).includes("Last page is")) return [];
+  if (!resposta.ok) throw new ErroServico("nuvemshop", resposta.status);
+  const lista = await lerJson("nuvemshop", resposta);
+  if (!Array.isArray(lista)) throw formato();
+  return lista;
+}
+
+export function traduzirPedido(bruto: any) {
+  const total = centavos(bruto.total);
+  const criadoEm = momento(bruto.created_at);
+  const envios: any[] = [bruto.fulfillment_orders, bruto.fulfillments].find((lista) => Array.isArray(lista) && lista.length)
+    ?? bruto.fulfillment_orders ?? bruto.fulfillments;
+  const produtos: any[] = bruto.products;
+  if (!Array.isArray(envios) || !Array.isArray(produtos) || !produtos.length) throw formato();
+
+  // Envio sem valor deixa o frete desconhecido, e o pedido incompleto, em vez de contar como zero
+  const somarFrete = (campo: "consumer_cost" | "merchant_cost"): number | null => {
+    const valores = envios.map(({ shipping }) => shipping?.[campo]?.value ?? (shipping?.type === "pickup" ? 0 : null));
+    return !valores.length || valores.includes(null) ? null : soma(valores.map(centavos));
+  };
+  const freteCliente = somarFrete("consumer_cost");
+  const freteLoja = somarFrete("merchant_cost");
+  if ((freteCliente ?? 0) > total) throw formato();
+  const receita = total - (freteCliente ?? 0);
+
+  // Transação recusada ou pendente não cobrou nada
+  const transacoes: any[] = (bruto.transactions ?? []).filter((t: any) => LIQUIDADAS.has(t.status));
+  const cobrancas = transacoes.map((t) => t.info?.merchant_charges);
+  const taxaConfirmada = cobrancas.length && cobrancas.every((lista) => Array.isArray(lista) && lista.length)
+    ? soma(cobrancas.flat().map((c) => centavos(c.amount?.value)))
+    : null;
+
+  const pagamento = bruto.payment_status;
+  let estornado: number | null = 0;
+  if (pagamento === "refunded") estornado = total;
+  else {
+    const estornos = transacoes.filter((t) => t.status !== "paid" || t.refunded_amount?.value != null).map((t) => t.refunded_amount?.value ?? null);
+    const somados = estornos.includes(null) ? null : soma(estornos.map(centavos));
+    // "Estorno parcial" sem nenhum valor também é desconhecido
+    estornado = pagamento === "partially_refunded" && !somados ? null : somados === null ? null : Math.min(somados, total);
+  }
+
+  const enviados = envios.filter((e) => ENVIADOS.has(e.status));
+  const enviado = enviados.length > 0 || ["shipped", "delivered"].includes(bruto.shipping_status);
+  const enviadoEm = enviado ? momento(enviados.find((e) => e.fulfilled_at)?.fulfilled_at ?? bruto.updated_at) : null;
+  const pago = LIQUIDADAS.has(pagamento);
+  const situacao: Situacao = !enviado && (bruto.status === "cancelled" || pagamento === "refunded") ? "cancelado"
+    : !pago ? "pendente"
+    : pagamento === "refunded" ? "devolvido"
+    : enviado ? "enviado" : "pago";
+
+  const quantidades = produtos.map((p) => numero(p.quantity));
+  if (quantidades.includes(0)) throw formato();
+  const valores = ratear(receita, produtos.map((p, i) => centavos(p.price) * quantidades[i]));
+  return {
+    id: identificador(bruto.id),
+    numero: identificador(bruto.number),
+    situacao, criadoEm, enviadoEm,
+    pagoEm: pago ? momento(bruto.paid_at ?? bruto.created_at) : null,
+    receita, estornado, freteCliente, freteLoja,
+    forma: typeof bruto.payment_details?.method === "string" ? bruto.payment_details.method : null,
+    parcelas: Number(bruto.payment_details?.installments) || null,
+    taxaConfirmada,
+    itens: produtos.map((p, i) => {
+      const nome = String(p.name_without_variants || p.name || "Produto sem nome");
+      return {
+        pedido: identificador(bruto.id),
+        linha: numero(p.id),
+        peca: p.product_id == null ? `avulso:${nome}` : identificador(p.product_id),
+        nome, tipo: tipoDaPeca(nome), serie: serieDaPeca(nome),
+        variacao: (p.variant_values ?? []).filter((v: unknown) => typeof v === "string").join(" / ") || null,
+        quantidade: quantidades[i],
+        valor: valores[i],
+      };
+    }),
+  };
+}
+
+const campo = (nome: string) => `json_extract(value, '$.${nome}')`;
+
+async function gravarPedidos(ctx: Contexto, brutos: any[]): Promise<void> {
+  const pedidos = brutos.map((bruto) => {
+    try {
+      return traduzirPedido(bruto);
+    } catch {
+      // O número do pedido não identifica o cliente e diz onde olhar
+      throw formato(`pedido ${Number(bruto?.number) || "?"}`);
+    }
+  });
+  if (!pedidos.length) return;
+  const agora = ctx.agora().toISOString();
+  const itens = JSON.stringify(pedidos.flatMap((p) => p.itens));
+  const cabecas = JSON.stringify(pedidos.map(({ itens: _, ...p }) => p));
+  await ctx.banco.batch([
+    ctx.banco.prepare(`
+      insert into pecas (id, nome, tipo, serie, atualizado_em)
+      select ${["peca", "nome", "tipo", "serie"].map(campo).join(", ")}, ? from json_each(?) where true
+      on conflict (id) do nothing`).bind(agora, itens),
+    ctx.banco.prepare(`
+      insert into pedidos (id, canal, numero, situacao, criado_em, pago_em, enviado_em, receita, estornado,
+        frete_cliente, frete_loja, forma_pagamento, parcelas, taxa_confirmada, atualizado_em)
+      select ${campo("id")}, 'site', ${["numero", "situacao", "criadoEm", "pagoEm", "enviadoEm", "receita", "estornado",
+        "freteCliente", "freteLoja", "forma", "parcelas", "taxaConfirmada"].map(campo).join(", ")}, ?
+      from json_each(?) where true
+      on conflict (id) do update set
+        numero = excluded.numero, situacao = excluded.situacao, criado_em = excluded.criado_em, pago_em = excluded.pago_em,
+        enviado_em = excluded.enviado_em, receita = excluded.receita, estornado = excluded.estornado,
+        frete_cliente = excluded.frete_cliente, frete_loja = excluded.frete_loja, forma_pagamento = excluded.forma_pagamento,
+        parcelas = excluded.parcelas, taxa_confirmada = excluded.taxa_confirmada, atualizado_em = excluded.atualizado_em`,
+    ).bind(agora, cabecas),
+    // Item tirado do pedido na loja sai daqui também
+    ctx.banco.prepare(`
+      delete from itens where pedido_id in (select ${campo("id")} from json_each(?1))
+        and (pedido_id, linha) not in (select ${campo("pedido")}, ${campo("linha")} from json_each(?2))`,
+    ).bind(cabecas, itens),
+    ctx.banco.prepare(`
+      insert into itens (pedido_id, linha, peca_id, variacao, quantidade, valor)
+      select ${["pedido", "linha", "peca", "variacao", "quantidade", "valor"].map(campo).join(", ")} from json_each(?) where true
+      on conflict (pedido_id, linha) do update set
+        peca_id = excluded.peca_id, variacao = excluded.variacao, quantidade = excluded.quantidade, valor = excluded.valor,
+        voltou = case when itens.peca_id = excluded.peca_id then min(itens.voltou, excluded.quantidade) else 0 end`,
+    ).bind(itens),
+  ]);
+  await recalcular(ctx, pedidos.map((p) => p.id));
+}
+
+const configurada = (ctx: Contexto) => Boolean(ctx.config.nuvemshopToken && ctx.config.nuvemshopLojaId);
+
+export const pedidos: Tarefa = {
+  fonte: "nuvemshop-pedidos",
+  intervaloMin: 55, // com o cron de 15 minutos, dá uma leitura por hora
+  configurada,
+  async executar(ctx, cursor) {
+    const agora = ctx.agora();
+    const inicial = ctx.config.inicio ? inicioDoDia(ctx.config.inicio) : new Date(agora.getTime() - 90 * DIA).toISOString();
+    const { desde, pagina, inicio } = cursor
+      ? JSON.parse(cursor)
+      : { desde: inicial, pagina: 1, inicio: null };
+    const comecou = inicio ?? agora.toISOString();
+    const lote = await lerPagina(ctx, "orders", {
+      updated_at_min: desde, status: "any", aggregates: "fulfillment_orders,transactions",
+      fields: CAMPOS_PEDIDO, per_page: String(PEDIDOS_POR_PAGINA), page: String(pagina),
+    });
+    await gravarPedidos(ctx, lote);
+    if (lote.length === PEDIDOS_POR_PAGINA) {
+      return { cursor: JSON.stringify({ desde, pagina: pagina + 1, inicio: comecou }), terminou: false };
+    }
+    const proximo = new Date(Date.parse(comecou) - SOBREPOSICAO_MS).toISOString();
+    return { cursor: JSON.stringify({ desde: proximo, pagina: 1, inicio: null }), terminou: true };
+  },
+};
+
+/** Os textos da loja vêm por idioma: { pt: "..." }. */
+function emPortugues(texto: unknown): string {
+  if (typeof texto === "string") return texto;
+  const porIdioma = Object(texto) as Record<string, unknown>;
+  const valor = porIdioma.pt ?? Object.values(porIdioma)[0];
+  return typeof valor === "string" ? valor : "";
+}
+
+export const produtos: Tarefa = {
+  fonte: "nuvemshop-produtos",
+  intervaloMin: 23 * 60,
+  configurada,
+  async executar(ctx, cursor) {
+    const pagina = Number(cursor ?? 1);
+    const lote = await lerPagina(ctx, "products", {
+      fields: "id,name,handle", sort_by: "created-at-ascending", per_page: String(PRODUTOS_POR_PAGINA), page: String(pagina),
+    });
+    const pecas = JSON.stringify(lote.map((bruto) => {
+      const nome = emPortugues(bruto.name);
+      const endereco = emPortugues(bruto.handle);
+      if (!nome) throw formato();
+      return { id: identificador(bruto.id), nome, tipo: tipoDaPeca(nome, endereco), serie: serieDaPeca(nome), link: endereco || null };
+    }));
+    // Pedidos já lidos com o tipo antigo precisam de nova conta
+    const mudou = await ctx.banco.prepare(`
+      select min(o.pago_em) as desde from json_each(?) n
+      join pecas p on p.id = json_extract(n.value, '$.id') and p.tipo_manual = 0 and p.tipo is not json_extract(n.value, '$.tipo')
+      join itens i on i.peca_id = p.id join pedidos o on o.id = i.pedido_id`,
+    ).bind(pecas).first<{ desde: string | null }>();
+    const gravar = ctx.banco.prepare(`
+      insert into pecas (id, nome, tipo, serie, link, atualizado_em)
+      select ${["id", "nome", "tipo", "serie", "link"].map(campo).join(", ")}, ? from json_each(?) where true
+      on conflict (id) do update set
+        nome = excluded.nome, serie = excluded.serie, link = excluded.link, atualizado_em = excluded.atualizado_em,
+        tipo = case when pecas.tipo_manual then pecas.tipo else excluded.tipo end`,
+    ).bind(ctx.agora().toISOString(), pecas);
+    // Juntos: o tipo novo nunca fica gravado sem o recálculo na fila
+    await ctx.banco.batch(mudou?.desde ? [gravar, enfileirarRecalculo(ctx, diaDe(mudou.desde))] : [gravar]);
+    const terminou = lote.length < PRODUTOS_POR_PAGINA;
+    return { cursor: terminou ? null : String(pagina + 1), terminou };
+  },
+};
