@@ -9,5 +9,6 @@
 ## Onda 3
 - [x] 3.1 [worker] Testes de carrinho, avaliação, saída, teto e medição (cenários 21 a 27). ALVOS: `whatsapp/test/`. VALIDADOR: `npm test`. DEPENDE DE: 2.1
 - [x] 3.2 [worker] Carrinho, avaliação, saída, teto e medição, sem alterar os testes de 3.1. ALVOS: `whatsapp/src/`. VALIDADOR: `npm test`. DEPENDE DE: 3.1
+- [x] 3.3 [worker] Formato real da Nuvemshop: campos, origem `mobile`, datas do envio e da entrega. ALVOS: `whatsapp/src/`, `whatsapp/test/formato-real.test.ts`, `whatsapp/test/marketing.test.ts`. VALIDADOR: `npm test`. DEPENDE DE: 3.2
 
 Próximo passo: a mesma sessão do Claude segue, por pedido direto do Lucas.

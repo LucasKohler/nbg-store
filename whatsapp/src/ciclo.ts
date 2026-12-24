@@ -335,6 +335,7 @@ async function entregarPelaMeta(
 
 async function entregarPendentes(
   ctx: Contexto,
+  inicio: Date,
   agora: Date,
   restantes: () => number,
 ): Promise<void> {
@@ -384,6 +385,19 @@ async function entregarPendentes(
         await descartar(ctx, pendente.id, agora);
         processados++;
         continue;
+      }
+      if (
+        aviso.tipo === "rastreio" ||
+        aviso.tipo === "motoboy" ||
+        aviso.tipo === "retirada"
+      ) {
+        const envio = envioDoAviso(pedido, aviso);
+        const despacho = envio ? dataDoEnvio(envio) : null;
+        if (despacho && despacho.getTime() < inicio.getTime()) {
+          await descartar(ctx, pendente.id, agora);
+          processados++;
+          continue;
+        }
       }
       const motivo = pendente.motivo ? String(pendente.motivo) : null;
       const modo = motivo ? "cartao" : caminho(aviso, ctx.config);
@@ -499,7 +513,7 @@ async function executarCiclo(
 
   marcarEtapa("avaliacoes");
   try {
-    await lerAvaliacoesDoCiclo(ctx, inicio, inicioCiclo);
+    await lerAvaliacoesDoCiclo(ctx, inicio, inicioCiclo, limite.restantes);
   } catch (erro) {
     if (
       (erro instanceof ErroServico && erro.servico === "limite") ||
@@ -515,7 +529,7 @@ async function executarCiclo(
   }
 
   marcarEtapa("entregas");
-  await entregarPendentes(ctx, inicioCiclo, limite.restantes);
+  await entregarPendentes(ctx, inicio, inicioCiclo, limite.restantes);
 }
 
 async function tratarErroCiclo(

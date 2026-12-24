@@ -2,7 +2,7 @@ import type { Checkout, Cliente, Contexto, Pedido } from "./tipos.ts";
 import { ErroServico } from "./tipos.ts";
 
 export const CAMPOS_PEDIDO =
-  "id,number,origin,channel,status,payment_status,payment_details,total,currency,contact_name,contact_phone,contact_email,created_at,paid_at,cancelled_at,updated_at,products,fulfillment_orders,fulfillments";
+  "id,number,origin,channel,status,payment_status,payment_details,total,currency,contact_name,contact_phone,contact_email,created_at,paid_at,cancelled_at,updated_at,products,fulfillments";
 
 export const CAMPOS_CHECKOUT =
   "id,storefront,contact_name,contact_phone,contact_email,abandoned_checkout_url,created_at,completed_at,products";

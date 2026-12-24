@@ -44,13 +44,13 @@ Qualquer outra rota responde `404`.
 5. **Avaliação:** uma vez por dia, às 10h, envios entregues há 5 dias.
 6. Para cada aviso novo, gravar a chave e entregar pela Meta ou por cartão.
 
-`fields` traz só o necessário, porque o plano grátis dá 10 ms de processamento por ciclo; esperar a rede não conta. Se `aggregates` não trouxer o código de rastreio, consultar `/orders/{id}/fulfillment-orders` **(verificar)**. Limite da API: 2 chamadas por segundo.
+`fields` traz só o necessário, porque o plano grátis dá 10 ms de processamento por ciclo; esperar a rede não conta. **Formato visto na loja em 24/12/2026:** com `aggregates=fulfillment_orders`, os envios vêm na chave `fulfillments`; pedir `fulfillment_orders` em `fields` dá 404. A lista traz status, frete e rastreio, mas não as datas do envio; elas só vêm em `GET /orders/{id}`. Limite da API: 2 chamadas por segundo.
 
 Na primeira execução, o cursor começa no momento atual e não gera avisos do passado.
 
 ## Avisos
 
-Só entram pedidos com `origin = "store"` e `channel = "not-provided"`. Shopee, TikTok Shop e origem desconhecida ficam de fora, inclusive do alerta, porque têm prazo e canal próprios.
+Só entram pedidos com `origin` igual a `store` ou `mobile` (compra do site pelo celular) e `channel = "not-provided"`. Shopee, TikTok Shop e origem desconhecida ficam de fora, inclusive do alerta, porque têm prazo e canal próprios.
 
 | Aviso | Condição | Chave única |
 |---|---|---|
@@ -63,7 +63,7 @@ Só entram pedidos com `origin = "store"` e `channel = "not-provided"`. Shopee, 
 | `avaliacao` | Ver "Carrinho e avaliação" | `pedido:{id}:avaliacao` |
 
 - A chave usa o envio (`fulfillment_order`), porque um pedido pode sair em dois pacotes. Com o código na chave, a correção de um rastreio errado gera novo cartão.
-- **Pix:** sai 30 min após o pedido quando a validade passa de 60 min; com validade de 30 a 60 min, sai 15 min antes de vencer; abaixo de 30 min, não sai. A validade vem de `PIX_VALIDADE_MIN`, igual à do painel. O valor que identifica Pix em `payment_details.method` precisa ser visto em um pedido real **(verificar)**.
+- **Pix:** sai 30 min após o pedido quando a validade passa de 60 min; com validade de 30 a 60 min, sai 15 min antes de vencer; abaixo de 30 min, não sai. A validade vem de `PIX_VALIDADE_MIN`, igual à do painel. O Pix aparece como `pix` em `payment_details.method` (conferido em pedidos reais).
 - **Sem telefone válido:** o cartão sai sem o botão, com o aviso "sem telefone, use o e-mail".
 
 ## Carrinho e avaliação
@@ -72,7 +72,7 @@ Só saem com `ENTREGA=meta` ou `teste`. Nunca viram cartão.
 
 **Carrinho**, categoria marketing. Reler o checkout logo antes e enviar só se:
 
-- `storefront = "store"`, `completed_at` vazio e criado há menos de 24 h;
+- `storefront` igual a `store` ou `mobile`, `completed_at` vazio e criado há menos de 24 h;
 - tem telefone, e o cliente com o mesmo e-mail tem `accepts_marketing` verdadeiro. Sem cadastro ou sem o dado, não envia;
 - não há pedido posterior com o mesmo e-mail ou telefone;
 - o cliente não pediu para sair e não recebeu marketing nas últimas 48 h;

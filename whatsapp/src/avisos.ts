@@ -5,6 +5,17 @@ import { formatarValor, mensagemAlerta, mensagemMotoboy, mensagemPix, mensagemRa
 
 const STATUS_DESPACHADOS = new Set(["DISPATCHED", "READY_FOR_PICKUP", "DELIVERED"]);
 const QUARENTA_E_OITO_HORAS_MS = 48 * 60 * 60 * 1000;
+const ORIGENS_ACEITAS = new Set(["store", "mobile"]);
+
+/**
+ * Origem aceita em pedidos e checkouts: "store" ou "mobile".
+ * Em pedidos, informe o canal para exigir "not-provided".
+ */
+export function origemValida(origem: unknown, ...canal: [] | [unknown]): boolean {
+  if (typeof origem !== "string" || !ORIGENS_ACEITAS.has(origem)) return false;
+  if (canal.length === 0) return true;
+  return canal[0] === "not-provided";
+}
 
 export function enviosDoPedido(pedido: Pedido): Envio[] {
   const principais = Array.isArray(pedido.fulfillment_orders)
@@ -128,7 +139,7 @@ function alerta48hAviso(
 
 /** Pura: decide os avisos a partir do pedido lido da API. */
 export function avisosDoPedido(pedido: Pedido, config: Config, agora: Date): Aviso[] {
-  if (pedido.origin !== "store" || pedido.channel !== "not-provided") return [];
+  if (!origemValida(pedido.origin, pedido.channel)) return [];
 
   const origemId = String(pedido.id ?? "");
   const numero = String(pedido.number ?? pedido.id ?? "");

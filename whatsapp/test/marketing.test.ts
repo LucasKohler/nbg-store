@@ -536,7 +536,7 @@ test("carrinho: só gera linha para checkout recente, loja, aberto, com telefone
     criarCheckout({
       id: 102,
       created_at: "2026-12-20T04:00:00+0000",
-      storefront: "mobile",
+      storefront: "meli",
     }),
     criarCheckout({
       id: 103,

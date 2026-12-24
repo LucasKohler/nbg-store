@@ -1,4 +1,5 @@
 import type { Aviso, Checkout, Cliente, Config, Contexto, Envio, Pedido } from "./tipos.ts";
+import { ErroServico } from "./tipos.ts";
 import { gravarEstado, lerEstado } from "./banco.ts";
 import { dataBrasilia, horaBrasilia, intervaloMesBrasilia, lerData, mesBrasilia } from "./horario.ts";
 import { enviarModeloMeta } from "./meta.ts";
@@ -11,7 +12,7 @@ import {
   listarPedidosDoCliente,
 } from "./nuvemshop.ts";
 import { enviarMensagem } from "./telegram.ts";
-import { enviosDoPedido, dataDoEnvio } from "./avisos.ts";
+import { enviosDoPedido, dataDoEnvio, origemValida } from "./avisos.ts";
 import {
   normalizarTelefone,
   primeiroNome,
@@ -27,6 +28,8 @@ const OITO_DIAS_MS = 8 * DIA_MS;
 const TRES_DIAS_MS = 3 * DIA_MS;
 const QUARENTA_E_OITO_HORAS_MS = 48 * HORA_MS;
 const INTERVALO_CARRINHO_MS = 15 * MINUTO_MS;
+const MAX_DETALHES_AVALIACAO = 20;
+const MIN_CHAMADAS_AVALIACAO = 15;
 
 export const TEXTO_SAIDA =
   "Pronto! Você não vai mais receber ofertas da NBG Store. Os avisos dos seus pedidos continuam chegando por aqui.";
@@ -82,10 +85,6 @@ function vazio(valor: unknown): boolean {
   return valor === null || valor === undefined || String(valor).trim() === "";
 }
 
-function origemValida(pedido: Pedido): boolean {
-  return pedido.origin === "store" && pedido.channel === "not-provided";
-}
-
 function caminhoDaUrl(valor: string | null | undefined): string | null {
   const bruto = String(valor ?? "").trim();
   if (!bruto) return null;
@@ -117,7 +116,7 @@ function checkoutValidoParaLinha(
   agora: Date,
 ): boolean {
   if (String(checkout.id ?? "").trim() === "") return false;
-  if (String(checkout.storefront ?? "") !== "store") return false;
+  if (!origemValida(checkout.storefront)) return false;
   if (!vazio(checkout.completed_at)) return false;
   const criado = lerData(checkout.created_at);
   if (!criado) return false;
@@ -148,17 +147,24 @@ function resultadoEntregaPedido(
     const data = dataDoEnvio(envio) ?? lerData(envio.fulfilled_at);
     if (data && (!maior || data.getTime() > maior.getTime())) maior = data;
   }
-  return { ok: maior !== null, entregueEm: maior };
+  return { ok: true, entregueEm: maior };
 }
 
-function pedidoValidoAvaliacao(pedido: Pedido): boolean {
-  if (!origemValida(pedido)) return false;
+function pedidoElegivelBase(pedido: Pedido): boolean {
+  if (!origemValida(pedido.origin, pedido.channel)) return false;
   if (String(pedido.payment_status ?? "").trim().toLowerCase() !== "paid") return false;
   const status = String(pedido.status ?? "").trim().toLowerCase();
   if (status === "cancelled" || status === "refunded") return false;
   const entrega = resultadoEntregaPedido(pedido);
-  if (!entrega.ok || !entrega.entregueEm) return false;
+  if (!entrega.ok) return false;
+  if (!normalizarTelefone(pedido.contact_phone)) return false;
   return true;
+}
+
+function pedidoValidoAvaliacao(pedido: Pedido): boolean {
+  if (!pedidoElegivelBase(pedido)) return false;
+  const entrega = resultadoEntregaPedido(pedido);
+  return entrega.entregueEm !== null;
 }
 
 function pedidoElegivelGeracao(
@@ -166,13 +172,12 @@ function pedidoElegivelGeracao(
   inicio: Date,
   agora: Date,
 ): boolean {
-  if (!pedidoValidoAvaliacao(pedido)) return false;
+  if (!pedidoElegivelBase(pedido)) return false;
   const entrega = resultadoEntregaPedido(pedido);
   if (!entrega.entregueEm) return false;
   const idade = agora.getTime() - entrega.entregueEm.getTime();
   if (idade < CINCO_DIAS_MS || idade > OITO_DIAS_MS) return false;
   if (entrega.entregueEm.getTime() < inicio.getTime()) return false;
-  if (!normalizarTelefone(pedido.contact_phone)) return false;
   return true;
 }
 
@@ -456,6 +461,7 @@ export async function lerAvaliacoesDoCiclo(
   ctx: Contexto,
   inicio: Date,
   agora: Date,
+  restantes: () => number = () => Number.POSITIVE_INFINITY,
 ): Promise<void> {
   if (!avisoHabilitado(ctx.config, "avaliacao")) return;
   if (horaBrasilia(agora) < 10) return;
@@ -466,11 +472,9 @@ export async function lerAvaliacoesDoCiclo(
   const desde = new Date(agora.getTime() - 10 * DIA_MS);
   const pedidos = await listarPedidosAvaliacao(ctx, desde);
   const criadoEm = agora.toISOString();
-  for (const pedido of pedidos) {
-    const id = String(pedido.id ?? "").trim();
-    if (!id) continue;
-    if (!pedidoElegivelGeracao(pedido, inicio, agora)) continue;
-    const numero = String(pedido.number ?? pedido.id ?? "");
+  const candidatosDetalhe: { id: string; pedido: Pedido }[] = [];
+
+  const gravar = async (id: string, numero: string): Promise<void> => {
     await ctx.banco
       .prepare(
         `INSERT INTO avisos
@@ -480,7 +484,54 @@ export async function lerAvaliacoesDoCiclo(
       )
       .bind(`pedido:${id}:avaliacao`, numero, id, criadoEm, criadoEm)
       .run();
+  };
+
+  for (const pedido of pedidos) {
+    const id = String(pedido.id ?? "").trim();
+    if (!id) continue;
+    if (!pedidoElegivelBase(pedido)) continue;
+    const entrega = resultadoEntregaPedido(pedido);
+    if (entrega.entregueEm) {
+      if (!pedidoElegivelGeracao(pedido, inicio, agora)) continue;
+      const numero = String(pedido.number ?? pedido.id ?? "");
+      await gravar(id, numero);
+      continue;
+    }
+    candidatosDetalhe.push({ id, pedido });
   }
+
+  candidatosDetalhe.sort((a, b) => {
+    const dataA = lerData(a.pedido.updated_at)?.getTime() ?? 0;
+    const dataB = lerData(b.pedido.updated_at)?.getTime() ?? 0;
+    return dataA - dataB;
+  });
+
+  let detalhesLidos = 0;
+  for (const candidato of candidatosDetalhe) {
+    if (detalhesLidos >= MAX_DETALHES_AVALIACAO) break;
+    if (restantes() < MIN_CHAMADAS_AVALIACAO) break;
+    const chave = `pedido:${candidato.id}:avaliacao`;
+    const existente = await ctx.banco
+      .prepare("SELECT 1 AS x FROM avisos WHERE chave = ?")
+      .bind(chave)
+      .first();
+    if (existente) continue;
+
+    detalhesLidos++;
+    let detalhe: Pedido | null;
+    try {
+      detalhe = await lerPedido(ctx, candidato.id);
+    } catch (erro) {
+      const status = erro instanceof ErroServico ? erro.status : "erro";
+      console.error(`etapa=avaliacoes status=${String(status)}`);
+      continue;
+    }
+    if (!detalhe) continue;
+    if (!pedidoElegivelGeracao(detalhe, inicio, agora)) continue;
+    const numero = String(detalhe.number ?? detalhe.id ?? candidato.id);
+    await gravar(candidato.id, numero);
+  }
+
   await gravarEstado(ctx.banco, "ultima_avaliacao", hoje);
 }
 
@@ -491,7 +542,7 @@ export async function medirRecuperados(
 ): Promise<void> {
   void agora;
   for (const pedido of pedidos) {
-    if (!origemValida(pedido)) continue;
+    if (!origemValida(pedido.origin, pedido.channel)) continue;
     if (String(pedido.payment_status ?? "").trim().toLowerCase() !== "paid") continue;
     const criado = lerData(pedido.created_at);
     if (!criado) continue;
@@ -557,7 +608,7 @@ async function entregarCarrinho(
     await descartar(ctx, pendente.id, agora);
     return "processado";
   }
-  if (String(checkout.storefront ?? "") !== "store" || !vazio(checkout.completed_at)) {
+  if (!origemValida(checkout.storefront) || !vazio(checkout.completed_at)) {
     await descartar(ctx, pendente.id, agora);
     return "processado";
   }
