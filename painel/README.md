@@ -30,7 +30,7 @@ Rode os comandos dentro de `painel/`.
 | `CIFRA_CHAVE` | 32 bytes aleatórios, por exemplo `openssl rand -base64 32`. Protege o token renovado |
 | `TELEGRAM_BOT_TOKEN` | Bot que manda os avisos |
 
-5. No Cloudflare Zero Trust, crie um aplicativo Access para o endereço do painel, só com os e-mails autorizados. Ligue também um modo de entrada, como o código por e-mail (One-time PIN). Preencha `ACCESS_TIME` (`nome.cloudflareaccess.com`) no `wrangler.jsonc` e grave `ACCESS_AUD` (o "Application Audience") com `wrangler secret put ACCESS_AUD`: não é segredo, mas a checagem do repositório o confunde com uma chave.
+5. No Cloudflare Zero Trust, crie um aplicativo Access para o endereço do painel, só com os e-mails autorizados. Ligue também um modo de entrada, como o código por e-mail (One-time PIN). Preencha `ACCESS_TIME` (`nome.cloudflareaccess.com`) no `wrangler.jsonc`, publique e só depois grave `ACCESS_AUD` (o "Application Audience") com `npx wrangler secret put ACCESS_AUD`. Se uma versão antiga, com `ACCESS_AUD` em `vars`, for publicada, ela apaga o valor: publique a atual e grave de novo. Ele não é segredo, mas a checagem do repositório o confunde com uma chave.
 6. Preencha também `YOUTUBE_CANAL` (começa com `UC`), `TELEGRAM_CHAT_ID` e, se quiser, `INICIO` (`AAAA-MM-DD`; sem ele, a primeira leitura busca 90 dias). Publique de novo.
 7. Em Ajustes, cadastre os custos, a embalagem e o imposto com data anterior aos pedidos, e confira as taxas.
 
