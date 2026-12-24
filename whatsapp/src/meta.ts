@@ -43,7 +43,7 @@ export function montarModelo(aviso: Aviso, config: Config): Modelo | null {
     }
     case "motoboy":
       return {
-        name: "pedido_saiu_motoboy",
+        name: "pedido_saiu_entregador",
         parametros: [nome, aviso.pedido],
       };
     case "retirada": {

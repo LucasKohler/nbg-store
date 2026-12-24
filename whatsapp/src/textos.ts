@@ -21,7 +21,7 @@ export function mensagemRastreio(
 }
 
 export function mensagemMotoboy(nome: string, numero: string): string {
-  return `Oi, ${nome}! Seu pedido ${numero} da NBG Store saiu com o motoboy e chega ainda hoje. Tem alguém para receber?`;
+  return `Oi, ${nome}! Seu pedido ${numero} da NBG Store saiu com o entregador e chega ainda hoje. Tem alguém para receber?`;
 }
 
 export function mensagemRetirada(

@@ -5,7 +5,7 @@ import { enviarMensagem } from "./telegram.ts";
 
 const ROTULOS: Record<string, string> = {
   rastreio: "Rastreio",
-  motoboy: "Motoboy",
+  motoboy: "Entregador",
   retirada: "Retirada",
   pix: "Pix",
   alerta48h: "Alerta 7 dias",

@@ -38,7 +38,7 @@ test("motoboy gera aviso de motoboy mesmo com código e não gera rastreio", () 
   assert.equal(avisos.length, 1);
   assert.equal(avisos[0].tipo, "motoboy");
   assert.equal(avisos[0].chave, "fo:701:motoboy");
-  assert.match(avisos[0].texto, /saiu com o motoboy/);
+  assert.match(avisos[0].texto, /saiu com o entregador/);
 });
 
 test("aceita envios em fulfillments e retirada em pickup READY_FOR_PICKUP", () => {

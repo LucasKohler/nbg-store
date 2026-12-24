@@ -117,8 +117,8 @@ Todos em `pt_BR`. Os quatro primeiros são de **utilidade**. Modelo não pode co
 **`pedido_despachado_rastreio`**
 > Oi, {{1}}! Seu pedido {{2}} da NBG Store foi postado. Código de rastreio: {{3}}. Acompanhe em {{4}} e, se precisar, responda esta mensagem.
 
-**`pedido_saiu_motoboy`**
-> Oi, {{1}}! Seu pedido {{2}} da NBG Store saiu com o motoboy e chega ainda hoje. Tem alguém para receber?
+**`pedido_saiu_entregador`**
+> Oi, {{1}}! Seu pedido {{2}} da NBG Store saiu com o entregador e chega ainda hoje. Tem alguém para receber?
 
 **`pedido_pronto_retirada`**
 > Oi, {{1}}! Seu pedido {{2}} da NBG Store está pronto para retirada em Nova Iguaçu. Horário e endereço: {{3}}. Leve um documento com foto.
@@ -132,7 +132,7 @@ Todos em `pt_BR`. Os quatro primeiros são de **utilidade**. Modelo não pode co
 **`carrinho_lembrete`** · marketing · botões *Voltar ao carrinho* e *Não quero mais ofertas*
 > Oi, {{1}}! Seu carrinho na NBG Store continua te esperando, com {{2}}. Ficou com dúvida no tamanho ou no frete? É só responder aqui.
 
-O botão *Voltar ao carrinho* usa `abandoned_checkout_url`. O começo do endereço precisa ser fixo no modelo **(verificar)**; se não for, o link vai no meio do texto.
+O botão *Voltar ao carrinho* usa `abandoned_checkout_url`. O começo do endereço é fixo no modelo: `https://www.nbgstore.com.br/` (conferido no painel em 24/12/2026).
 
 ## Atendimento pelo Telegram
 
@@ -178,7 +178,7 @@ O texto abre no WhatsApp e pode ser ajustado antes de enviar.
 > Oi, {nome}! Seu pedido {numero} da NBG Store foi postado. Código: {codigo}. Acompanhe aqui: {link}. Qualquer dúvida, é só chamar!
 
 **motoboy**
-> Oi, {nome}! Seu pedido {numero} da NBG Store saiu com o motoboy e chega ainda hoje. Tem alguém para receber?
+> Oi, {nome}! Seu pedido {numero} da NBG Store saiu com o entregador e chega ainda hoje. Tem alguém para receber?
 
 **retirada**
 > Oi, {nome}! Seu pedido {numero} da NBG Store está pronto para retirada em Nova Iguaçu. {instrucoes}
