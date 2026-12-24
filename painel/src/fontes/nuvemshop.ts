@@ -11,9 +11,10 @@ const PEDIDOS_POR_PAGINA = 50;
 const PRODUTOS_POR_PAGINA = 100;
 const SOBREPOSICAO_MS = 5 * MINUTO;
 // Sem contato, endereço nem documento do cliente. O que vier a mais nas entregas é descartado em `traduzirPedido`.
+// Os envios vêm em `fulfillments`. Pedir `fulfillment_orders` aqui dá 404: ele só vale em `aggregates`.
 const CAMPOS_PEDIDO = [
   "id", "number", "status", "payment_status", "payment_details", "shipping_status", "total", "created_at",
-  "paid_at", "updated_at", "products", "fulfillments", "fulfillment_orders", "transactions",
+  "paid_at", "updated_at", "products", "fulfillments", "transactions",
 ].join(",");
 const ENVIADOS = new Set(["DISPATCHED", "IN_TRANSIT_TO_PICKUP", "READY_FOR_PICKUP", "DELIVERED"]);
 const LIQUIDADAS = new Set(["paid", "partially_refunded", "refunded"]);

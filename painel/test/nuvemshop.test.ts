@@ -64,6 +64,17 @@ test("loja sem pedidos termina sem falha; outro 404 é falha", async () => {
   await assert.rejects(pedidos.executar(t.ctx, null), /nuvemshop 404/);
 });
 
+test("lê os envios como a loja manda: em fulfillments, sem pedir fulfillment_orders nos campos", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  const { fulfillment_orders: fulfillments, ...pedido } = pedidoLoja({ fulfillment_orders: [envio(0, 18)] });
+  t.rede = ({ url }) => url.searchParams.get("fields")!.split(",").includes("fulfillment_orders")
+    ? { status: 404, texto: '{"description":"Invalid fields for this resource: fulfillment_orders"}' }
+    : { corpo: [{ ...pedido, fulfillments }] };
+  await pedidos.executar(t.ctx, null);
+  assert.deepEqual([linha(t).frete_loja, linha(t).lucro], [1800, 2491]);
+});
+
 test("com 429 a leitura volta depois, na mesma página", async () => {
   const t = preparar();
   t.rede = () => ({ corpo: Array.from({ length: 50 }, (_, i) => pedidoLoja({ id: i + 1 })) });
