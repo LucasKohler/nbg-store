@@ -557,3 +557,192 @@ export function requisicaoMetaGet(parametros: Record<string, string>): Request {
   }
   return new Request(url.toString(), { method: "GET" });
 }
+
+export interface CheckoutFalso {
+  id: number | string;
+  storefront?: string | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  contact_email?: string | null;
+  abandoned_checkout_url?: string | null;
+  created_at?: string | null;
+  completed_at?: string | null;
+  products?: { name?: string | null }[] | null;
+  [chave: string]: unknown;
+}
+
+export function criarCheckout(parcial: Partial<CheckoutFalso> = {}): CheckoutFalso {
+  return {
+    id: 5001,
+    storefront: "store",
+    contact_name: "Maria Silva",
+    contact_phone: "21 99999-8888",
+    contact_email: "maria@exemplo.com",
+    abandoned_checkout_url: "https://nbgstore.com.br/checkouts/5001",
+    created_at: "2026-12-20T11:00:00+0000",
+    completed_at: null,
+    products: [{ name: "Oversized Scorpion P" }],
+    ...parcial,
+  };
+}
+
+export interface ClienteFalso {
+  id?: number | string;
+  email?: string | null;
+  phone?: string | null;
+  accepts_marketing?: unknown;
+  [chave: string]: unknown;
+}
+
+export function criarCliente(parcial: Partial<ClienteFalso> = {}): ClienteFalso {
+  return {
+    id: 1,
+    email: "maria@exemplo.com",
+    phone: "5521999998888",
+    accepts_marketing: true,
+    ...parcial,
+  };
+}
+
+export interface OpcoesNuvemshopMarketing {
+  pedidos?: Pedido[];
+  porId?: Record<string, Pedido | null>;
+  checkouts?: CheckoutFalso[];
+  checkoutPorId?: Record<string, CheckoutFalso | null>;
+  clientes?: ClienteFalso[];
+  falhar?: (url: URL, chamada: Chamada) => RespostaFalsa | null;
+}
+
+/** Servidor Nuvemshop falso com pedidos, checkouts e clientes para marketing. */
+export function servirNuvemshopMarketing(
+  rede: RedeFalsa,
+  opcoes: OpcoesNuvemshopMarketing = {},
+) {
+  const estado = {
+    pedidos: opcoes.pedidos ?? [],
+    porId: opcoes.porId ?? {},
+    checkouts: opcoes.checkouts ?? [],
+    checkoutPorId: opcoes.checkoutPorId ?? {},
+    clientes: opcoes.clientes ?? [],
+    falhar: opcoes.falhar ?? null,
+  };
+
+  rede.quando(
+    (url) => url.hostname === "api.nuvemshop.com.br",
+    (url, _init, _corpo, chamada) => {
+      if (estado.falhar) {
+        const falha = estado.falhar(url, chamada);
+        if (falha) return falha;
+      }
+      const partes = url.pathname.split("/").filter(Boolean);
+      const indiceOrders = partes.indexOf("orders");
+      const indiceCheckouts = partes.indexOf("checkouts");
+      const indiceClientes = partes.indexOf("customers");
+
+      if (indiceOrders >= 0 && partes.length > indiceOrders + 1) {
+        const id = decodeURIComponent(partes[indiceOrders + 1]);
+        if (id in estado.porId) {
+          const pedido = estado.porId[id];
+          if (pedido === null) return { status: 404, texto: "Pedido não encontrado" };
+          return { json: pedido };
+        }
+        const achado = estado.pedidos.find(
+          (pedido) => String(pedido.id) === id,
+        );
+        if (!achado) return { status: 404, texto: "Pedido não encontrado" };
+        return { json: achado };
+      }
+
+      if (indiceCheckouts >= 0) {
+        if (partes.length > indiceCheckouts + 1) {
+          const id = decodeURIComponent(partes[indiceCheckouts + 1]);
+          if (id in estado.checkoutPorId) {
+            const checkout = estado.checkoutPorId[id];
+            if (checkout === null) {
+              return { status: 404, texto: "Checkout não encontrado" };
+            }
+            return { json: checkout };
+          }
+          const achado = estado.checkouts.find((item) => String(item.id) === id);
+          if (!achado) return { status: 404, texto: "Checkout não encontrado" };
+          return { json: achado };
+        }
+        const porPagina = Number(url.searchParams.get("per_page") ?? "50");
+        const pagina = Number(url.searchParams.get("page") ?? "1");
+        const inicio = (pagina - 1) * porPagina;
+        return { json: estado.checkouts.slice(inicio, inicio + porPagina) };
+      }
+
+      if (indiceClientes >= 0) {
+        let lista = estado.clientes.slice();
+        const email = url.searchParams.get("email");
+        if (email) {
+          const procurado = email.trim().toLowerCase();
+          lista = lista.filter(
+            (cliente) => String(cliente.email ?? "").trim().toLowerCase() === procurado,
+          );
+        }
+        const porPagina = Number(url.searchParams.get("per_page") ?? "50");
+        const pagina = Number(url.searchParams.get("page") ?? "1");
+        const inicio = (pagina - 1) * porPagina;
+        return { json: lista.slice(inicio, inicio + porPagina) };
+      }
+
+      if (indiceOrders >= 0) {
+        let lista = estado.pedidos.slice();
+        const pagamento = url.searchParams.get("payment_status");
+        if (pagamento && pagamento.toLowerCase() !== "any") {
+          lista = lista.filter(
+            (pedido) =>
+              String(pedido.payment_status ?? "").trim().toLowerCase() ===
+              pagamento.trim().toLowerCase(),
+          );
+        }
+        const status = url.searchParams.get("status");
+        if (status && status.toLowerCase() !== "any") {
+          lista = lista.filter(
+            (pedido) =>
+              String(pedido.status ?? "").trim().toLowerCase() ===
+              status.trim().toLowerCase(),
+          );
+        }
+        const atualizadoMin = url.searchParams.get("updated_at_min");
+        if (atualizadoMin) {
+          const limite = limparData(atualizadoMin) ?? 0;
+          lista = lista.filter(
+            (pedido) => (limparData(pedido.updated_at) ?? 0) >= limite,
+          );
+        }
+        const criadoMin = url.searchParams.get("created_at_min");
+        if (criadoMin) {
+          const limite = limparData(criadoMin) ?? 0;
+          lista = lista.filter(
+            (pedido) => (limparData(pedido.created_at) ?? 0) >= limite,
+          );
+        }
+        const q = url.searchParams.get("q");
+        if (q) {
+          const termo = q.trim().toLowerCase();
+          const digitosTermo = termo.replace(/\D/g, "");
+          lista = lista.filter((pedido) => {
+            const email = String(pedido.contact_email ?? "").trim().toLowerCase();
+            const telefone = String(pedido.contact_phone ?? "").replace(/\D/g, "");
+            const nome = String(pedido.contact_name ?? "").trim().toLowerCase();
+            if (email && (email === termo || email.includes(termo))) return true;
+            if (nome && nome.includes(termo)) return true;
+            if (digitosTermo.length >= 8 && telefone.includes(digitosTermo)) return true;
+            return false;
+          });
+        }
+        const porPagina = Number(url.searchParams.get("per_page") ?? "200");
+        const pagina = Number(url.searchParams.get("page") ?? "1");
+        const inicio = (pagina - 1) * porPagina;
+        return { json: lista.slice(inicio, inicio + porPagina) };
+      }
+
+      return { status: 404, texto: "Rota não encontrada" };
+    },
+  );
+
+  return estado;
+}

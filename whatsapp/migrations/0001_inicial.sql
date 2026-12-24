@@ -14,7 +14,7 @@ create table avisos (
   enviado_em   text,
   enviado_por  text,                   -- nome de quem tocou, ou 'automatico'
   custo        real not null default 0, -- estimado; soma do mês controla o teto
-  recuperado   text                    -- número do pedido feito após o lembrete
+  recuperado   text                    -- ID (Nuvemshop) do pedido feito após o lembrete
 );
 
 create table conversas (
