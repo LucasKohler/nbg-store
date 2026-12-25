@@ -98,12 +98,13 @@ test("o frete da lista vale para o que a consulta do pedido não informar", asyn
   const detalhes: Record<string, any> = { 1: envio(20, 18), 2: envio(null, 18), 3: envio(null, 18) };
   const lista = [pedidoLoja({ id: 1, total: "109.90", fulfillment_orders: [envio(20, null)] }),
     pedidoLoja({ id: 2, total: "109.90", fulfillment_orders: [envio(20, null)] }),
-    { ...pedidoLoja({ id: 3, total: "109.90" }), fulfillment_orders: undefined, fulfillments: [envio(20, null)] }];
+    { ...pedidoLoja({ id: 3, total: "109.90" }), fulfillment_orders: [envio(null, null)], fulfillments: [envio(20, null, { status: "DISPATCHED", fulfilled_at: "2026-12-11T12:00:00+0000" })] }];
   t.rede = ({ url }) => ({ corpo: url.pathname.endsWith("/orders") ? lista : [detalhes[url.pathname.split("/").at(-2)!]] });
   await pedidos.executar(t.ctx, null);
   for (const id of ["1", "2", "3"]) {
     assert.deepEqual([linha(t, id).frete_cliente, linha(t, id).frete_loja, linha(t, id).receita], [2000, 1800, 8990]);
   }
+  assert.deepEqual([linha(t, "2").situacao, linha(t, "3").situacao], ["pago", "enviado"]);
 });
 
 test("pedido sem nenhum envio na loja entra incompleto", async () => {
@@ -114,18 +115,22 @@ test("pedido sem nenhum envio na loja entra incompleto", async () => {
 });
 
 test("erro que insiste na consulta de um pedido não prende a página", async () => {
-  const t = preparar();
-  const lista = [pedidoLoja({ id: 1, fulfillment_orders: [envio(0, null)] }), pedidoLoja({ id: 2 })];
-  t.rede = ({ url }) => (url.pathname.endsWith("/orders") ? { corpo: lista } : { status: 500 });
-  const lidos = () => t.banco.um("select count(*) as n from pedidos").n;
-  for (let vez = 0; vez < 3; vez++) {
-    await executarCiclo(t.ctx, [pedidos]);
+  for (const defeito of [{ status: 500 }, { corpo: [envio(0, "abc")] }]) {
+    const t = preparar();
+    const lista = [pedidoLoja({ id: 1, fulfillment_orders: [envio(0, null)] }), pedidoLoja({ id: 2 })];
+    const lidos = () => t.banco.um("select count(*) as n from pedidos").n;
+    const ciclo = async () => { await executarCiclo(t.ctx, [pedidos]); t.avancar(15); };
+    // Falhas da lista não contam como insistência no pedido
+    t.rede = () => ({ status: 500 });
+    for (let vez = 0; vez < 3; vez++) await ciclo();
+    t.rede = ({ url }) => (url.pathname.endsWith("/orders") ? { corpo: lista } : defeito);
+    await ciclo();
     assert.equal(lidos(), 0);
-    t.avancar(15);
+    assert.match(t.banco.um("select ultimo_erro from tarefas").ultimo_erro, /^nuvemshop (500|formato) frete$/);
+    await ciclo();
+    assert.deepEqual([lidos(), linha(t, "1").frete_loja, linha(t, "2").frete_loja], [2, null, 0]);
+    assert.equal(t.banco.um("select falhas from tarefas").falhas, 0);
   }
-  await executarCiclo(t.ctx, [pedidos]);
-  assert.deepEqual([lidos(), linha(t, "1").frete_loja, linha(t, "2").frete_loja], [2, null, 0]);
-  assert.equal(t.banco.um("select falhas from tarefas").falhas, 0);
 });
 
 test("sem permissão para ler os envios, os pedidos entram e a loja é consultada uma vez só", async () => {

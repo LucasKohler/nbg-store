@@ -71,7 +71,8 @@ async function lerPagina(ctx: Contexto, recurso: string, parametros: Record<stri
 
 type Custo = "consumer_cost" | "merchant_cost";
 const CUSTOS: Custo[] = ["consumer_cost", "merchant_cost"];
-const listasDeEnvio = (bruto: any): any[][] => [bruto.fulfillment_orders, bruto.fulfillments].filter((lista) => Array.isArray(lista) && lista.length);
+/** Primeiro a consulta do pedido, que é completa, e depois o que veio na lista. */
+const listasDeEnvio = (bruto: any): any[][] => [bruto.enviosDoPedido, bruto.fulfillment_orders, bruto.fulfillments].filter((lista) => Array.isArray(lista) && lista.length);
 
 /** Soma o frete dos envios. Um envio sem valor deixa o total desconhecido, em vez de contar como zero. */
 function somarFrete(envios: any[], campo: Custo): number | null {
@@ -81,24 +82,23 @@ function somarFrete(envios: any[], campo: Custo): number | null {
 
 /** A lista pode trazer os envios sem os valores do frete. Eles vêm completos na consulta de cada pedido. */
 async function completarEnvios(ctx: Contexto, brutos: any[]): Promise<void> {
-  const tarefa = await ctx.banco.prepare("select falhas from tarefas where fonte = 'nuvemshop-pedidos'").first<{ falhas: number }>();
+  const tarefa = await ctx.banco.prepare("select falhas, ultimo_erro from tarefas where fonte = 'nuvemshop-pedidos'").first<{ falhas: number; ultimo_erro: string | null }>();
   // O erro passageiro refaz a página. O que insiste é de um pedido só, e não pode prender os outros
-  const insistiu = (tarefa?.falhas ?? 0) >= 3;
+  const insistiu = Boolean(tarefa && tarefa.falhas >= 3 && tarefa.ultimo_erro?.endsWith(" frete"));
   let semPermissao = false;
   for (const bruto of brutos) {
-    const listas = listasDeEnvio(bruto);
-    if (listas.some((envios) => CUSTOS.every((campo) => somarFrete(envios, campo) !== null))) continue;
-    // O que a lista já trouxe continua valendo para o que a consulta não informar
-    bruto.fulfillments = listas[0] ?? [];
-    bruto.fulfillment_orders = [];
+    if (listasDeEnvio(bruto).some((envios) => CUSTOS.every((campo) => somarFrete(envios, campo) !== null))) continue;
+    bruto.enviosDoPedido = [];
     if (semPermissao) continue;
     try {
-      bruto.fulfillment_orders = await lerPagina(ctx, `orders/${encodeURIComponent(identificador(bruto.id))}/fulfillment-orders`, {});
+      const envios = await lerPagina(ctx, `orders/${encodeURIComponent(identificador(bruto.id))}/fulfillment-orders`, {});
+      for (const campo of CUSTOS) somarFrete(envios, campo); // valor inválido falha aqui, e não na página
+      bruto.enviosDoPedido = envios;
     } catch (erro) {
       if (!(erro instanceof ErroServico)) throw erro;
       semPermissao = erro.codigo === 403;
       const doPedido = Number(erro.codigo) >= 500 || erro.codigo === "timeout" || erro.codigo === "formato";
-      if (!semPermissao && erro.codigo !== "404" && !(insistiu && doPedido)) throw erro;
+      if (!semPermissao && erro.codigo !== "404" && !(insistiu && doPedido)) throw new ErroServico("nuvemshop", `${erro.codigo} frete`);
       if (erro.codigo !== "404") console.error(`frete não lido: nuvemshop ${erro.codigo}`);
     }
   }
@@ -108,7 +108,7 @@ export function traduzirPedido(bruto: any) {
   const total = centavos(bruto.total);
   const criadoEm = momento(bruto.created_at);
   const listas = listasDeEnvio(bruto);
-  const envios: any[] = listas[0] ?? bruto.fulfillment_orders ?? bruto.fulfillments;
+  const envios: any[] = listas[0] ?? bruto.enviosDoPedido ?? bruto.fulfillment_orders ?? bruto.fulfillments;
   const produtos: any[] = bruto.products;
   if (!Array.isArray(envios) || !Array.isArray(produtos) || !produtos.length) throw formato();
 
@@ -134,7 +134,7 @@ export function traduzirPedido(bruto: any) {
     estornado = pagamento === "partially_refunded" && !somados ? null : somados === null ? null : Math.min(somados, total);
   }
 
-  const enviados = envios.filter((e) => ENVIADOS.has(e.status));
+  const enviados = listas.flat().filter((e) => ENVIADOS.has(e.status));
   const enviado = enviados.length > 0 || ["shipped", "delivered"].includes(bruto.shipping_status);
   const enviadoEm = enviado ? momento(enviados.find((e) => e.fulfilled_at)?.fulfilled_at ?? bruto.updated_at) : null;
   const pago = LIQUIDADAS.has(pagamento);
