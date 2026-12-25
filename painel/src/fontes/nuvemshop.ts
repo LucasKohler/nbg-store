@@ -11,10 +11,10 @@ const PEDIDOS_POR_PAGINA = 50;
 const PRODUTOS_POR_PAGINA = 100;
 const SOBREPOSICAO_MS = 5 * MINUTO;
 // Sem contato, endereço nem documento do cliente. O que vier a mais nas entregas é descartado em `traduzirPedido`.
-// Os envios vêm em `fulfillments`. Pedir `fulfillment_orders` aqui dá 404: ele só vale em `aggregates`.
+// `fulfillment_orders` e `transactions` só valem em `aggregates`: não são campos do pedido, e a loja recusa com 404.
 const CAMPOS_PEDIDO = [
   "id", "number", "status", "payment_status", "payment_details", "shipping_status", "total", "created_at",
-  "paid_at", "updated_at", "products", "fulfillments", "transactions",
+  "paid_at", "updated_at", "products", "fulfillments",
 ].join(",");
 const ENVIADOS = new Set(["DISPATCHED", "IN_TRANSIT_TO_PICKUP", "READY_FOR_PICKUP", "DELIVERED"]);
 const LIQUIDADAS = new Set(["paid", "partially_refunded", "refunded"]);
@@ -55,7 +55,13 @@ async function lerPagina(ctx: Contexto, recurso: string, parametros: Record<stri
     headers: { Authorization: `Bearer ${ctx.config.nuvemshopToken}`, "User-Agent": "nbg-painel", Accept: "application/json" },
   });
   // Página além do fim é 404 com este texto, e não uma lista vazia
-  if (resposta.status === 404 && (await resposta.text()).includes("Last page is")) return [];
+  if (resposta.status === 404) {
+    const texto = await resposta.text();
+    if (texto.includes("Last page is")) return [];
+    // Do texto da loja só sai o nome de campo que o próprio painel pediu
+    const recusados = (parametros.fields ?? "").split(",").filter((c) => new RegExp(`\\b${c}\\b`).test(texto));
+    throw new ErroServico("nuvemshop", ["404", ...recusados].join(" "));
+  }
   if (!resposta.ok) throw new ErroServico("nuvemshop", resposta.status);
   const lista = await lerJson("nuvemshop", resposta);
   if (!Array.isArray(lista)) throw formato();

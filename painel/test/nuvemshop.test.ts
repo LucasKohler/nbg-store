@@ -64,15 +64,23 @@ test("loja sem pedidos termina sem falha; outro 404 é falha", async () => {
   await assert.rejects(pedidos.executar(t.ctx, null), /nuvemshop 404/);
 });
 
-test("lê os envios como a loja manda: em fulfillments, sem pedir fulfillment_orders nos campos", async () => {
+test("não pede em fields o que só vale em aggregates, e lê os envios em fulfillments", async () => {
   const t = preparar();
   cadastrarCustos(t.banco);
   const { fulfillment_orders: fulfillments, ...pedido } = pedidoLoja({ fulfillment_orders: [envio(0, 18)] });
-  t.rede = ({ url }) => url.searchParams.get("fields")!.split(",").includes("fulfillment_orders")
-    ? { status: 404, texto: '{"description":"Invalid fields for this resource: fulfillment_orders"}' }
-    : { corpo: [{ ...pedido, fulfillments }] };
+  t.rede = ({ url }) => {
+    const recusado = url.searchParams.get("fields")!.split(",").find((c) => ["fulfillment_orders", "transactions"].includes(c));
+    return recusado ? { status: 404, texto: `{"description":"${recusado}"}` } : { corpo: [{ ...pedido, fulfillments }] };
+  };
   await pedidos.executar(t.ctx, null);
+  assert.equal(t.fora()[0].url.searchParams.get("aggregates"), "fulfillment_orders,transactions");
   assert.deepEqual([linha(t).frete_loja, linha(t).lucro], [1800, 2491]);
+});
+
+test("a recusa da loja diz só o campo pedido, sem o resto do texto", async () => {
+  const t = preparar();
+  t.rede = () => ({ status: 404, texto: "Invalid field paid_at for fulano@exemplo.com" });
+  await assert.rejects(pedidos.executar(t.ctx, null), (erro: Error) => erro.message === "nuvemshop 404 paid_at");
 });
 
 test("com 429 a leitura volta depois, na mesma página", async () => {
@@ -165,7 +173,6 @@ test("os dados do cliente não são pedidos nem gravados", async () => {
   assert.equal(t.banco.um("select count(*) as n from pedidos").n, 1);
   assert.doesNotMatch(t.banco.despejo(), /Maria|99998888|maria@|111\.222|Flores/);
   assert.doesNotMatch(t.fora()[0].url.searchParams.get("fields")!, /contact|customer|address|note/);
-  assert.match(t.fora()[0].url.searchParams.get("fields")!, /transactions/);
   assert.equal(t.fora()[0].url.searchParams.get("aggregates"), "fulfillment_orders,transactions");
   assert.equal(t.fora()[0].cabecalhos.get("authorization"), "Bearer segredo-loja");
   assert.doesNotMatch(t.fora()[0].url.href, /segredo/);
