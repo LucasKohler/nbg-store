@@ -53,6 +53,12 @@ export function inteiro(corpo: Record<string, unknown>, campo: string, maximo: n
   return valor;
 }
 
+/** 'AAAA-MM'. */
+export function lerMes(valor: unknown): string {
+  if (typeof valor !== "string" || !diaValido(`${valor}-01`)) throw new ErroCampo("mes", "Mês inválido.");
+  return valor;
+}
+
 /** `de` e `ate` da consulta. Sem eles, o mês atual. */
 export function periodo(ctx: Contexto, url: URL): { de: string; ate: string } {
   const hoje = diaDe(ctx.agora());

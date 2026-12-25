@@ -1,6 +1,7 @@
 import type { Contexto } from "../tipos.ts";
 import { soma } from "../calculo.ts";
-import { DIA, diaDe, inicioDoDia, somarDias } from "../datas.ts";
+import { DIA, diaDe, inicioDoDia, somarDias, somarMeses } from "../datas.ts";
+import { comFechamento, lerFechamentos, mesInteiro } from "../fechamento.ts";
 import { NOMES } from "../fila.ts";
 import { comGastos, fimDoMes, lerLancados } from "../gastos.ts";
 import { lerCanal, periodo } from "../http.ts";
@@ -75,7 +76,7 @@ export async function resumo(ctx: Contexto, url: URL) {
   // Uma leitura só, para o período, o anterior e os meses saírem do mesmo instante
   const inicio = [`${primeiroMes}-01`, anterior.de].sort()[0];
   const fim = [hoje, ate].sort()[1];
-  const [{ pedidos, itens }, posts, views, estados, [fila], motivos, lancados] = await Promise.all([
+  const [{ pedidos, itens }, posts, views, estados, [fila], motivos, lancados, fechamentos] = await Promise.all([
     lerVendas(ctx, inicioDoDia(inicio), inicioDoDia(somarDias(fim, 1)), canal),
     ler<{ publicado_em: string }>(ctx, "select publicado_em from posts where publicado_em >= ? and publicado_em < ?", inicioDoDia(de), inicioDoDia(somarDias(ate, 1))),
     viewsPorDia(ctx, de, ate, ""),
@@ -85,6 +86,7 @@ export async function resumo(ctx: Contexto, url: URL) {
       select m.value as motivo, count(*) as total, min(o.pago_em) as desde from pedidos o, json_each(o.pendencias) m
       where ${VENDIDOS} group by m.value order by total desc`),
     lerLancados(ctx),
+    lerFechamentos(ctx),
   ]);
 
   const entre = (a: string, b: string) => pedidos.filter((p) => diaDe(p.pago_em!) >= a && diaDe(p.pago_em!) <= b);
@@ -100,21 +102,25 @@ export async function resumo(ctx: Contexto, url: URL) {
       situacao: !t.configurada(ctx) ? "nao_configurada" : atrasada ? "atrasada" : estado!.falhas ? "falhando" : "ok",
     };
   });
+  /** A conta do período, com os gastos. Mês inteiro já fechado, com todos os canais, vem do que foi guardado. */
+  const conta = (lista: Pedido[], inicio: string, fim: string) => comFechamento(
+    comGastos(somarPedidos(lista, itens), lancados, inicio, fim, canal), canal ? undefined : fechamentos.get(mesInteiro(inicio, fim) ?? ""));
+  const contaAntes = conta(antes, anterior.de, anterior.ate);
   const meses = Array.from({ length: MESES }, (_, i) => somarMeses(hoje, 1 - MESES + i));
   const pecas = somarPecas(agora, itens).map(mostrar);
   return {
     hoje, periodo: { de, ate },
-    atual: comGastos(somarPedidos(agora, itens), lancados, de, ate, canal),
+    atual: conta(agora, de, ate),
     // Sem pedido no período anterior não há o que comparar: "+100%" seria falso
-    antes: antes.length ? { ...anterior, ...comGastos(somarPedidos(antes, itens), lancados, anterior.de, anterior.ate, canal), dias: porDia(antes, anterior.de, anterior.ate) } : null,
+    antes: contaAntes.pedidos ? { ...anterior, ...contaAntes, dias: porDia(antes, anterior.de, anterior.ate) } : null,
     dias, formas: porForma(agora), horarios: porHorario(agora),
     canais: ["site", ...Object.keys(CANAIS)].map((c) => ({ canal: c, ...somarPedidos(agora.filter((p) => p.canal === c), itens) })).filter((c) => c.pedidos),
     meses: meses.map((mes) => {
       const fim = mes === hoje.slice(0, 7) ? hoje : fimDoMes(mes);
-      const total = comGastos(somarPedidos(pedidos.filter((p) => diaDe(p.pago_em!).startsWith(mes)), itens), lancados, `${mes}-01`, fim, canal);
-      // Mês sem pedido pode ser de antes da primeira leitura: não vira prejuízo
-      const temConta = total.incompletos.total < total.pedidos;
-      return { mes, lucro: temConta ? total.lucro : null, lucroFinal: temConta ? total.lucroFinal : null, faltaGasto: total.faltaGasto, pedidos: total.pedidos, incompletos: total.incompletos.total };
+      const total = conta(pedidos.filter((p) => diaDe(p.pago_em!).startsWith(mes)), `${mes}-01`, fim);
+      // Mês sem pedido pode ser de antes da primeira leitura: só vira prejuízo se foi conferido e fechado
+      const temConta = total.fechamento !== null || total.incompletos.total < total.pedidos;
+      return { mes, lucro: temConta ? total.lucro : null, lucroFinal: temConta ? total.lucroFinal : null, faltaGasto: total.faltaGasto, pedidos: total.pedidos, incompletos: total.incompletos.total, fechado: Boolean(total.fechamento) };
     }),
     melhores: pecas.filter((p) => p.lucro !== null && p.lucro > 0).slice(0, 4),
     redes: ["instagram", "youtube", "tiktok"].map((rede) => {
@@ -130,10 +136,4 @@ export async function resumo(ctx: Contexto, url: URL) {
     envios: [...Object.entries(CANAIS), ["tiktok", "Vídeos do TikTok"]].map(([c, nome]) => (
       { canal: c, nome, ultimo: estados.find((e) => e.fonte === `importar-${c}`)?.ultima_ok ?? null })),
   };
-}
-
-/** "2026-12-24" e -1 dão "2026-11". */
-function somarMeses(dia: string, meses: number): string {
-  const total = Number(dia.slice(0, 4)) * 12 + Number(dia.slice(5, 7)) - 1 + meses;
-  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
 }

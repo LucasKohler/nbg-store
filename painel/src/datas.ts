@@ -16,6 +16,12 @@ export function somarDias(dia: string, dias: number): string {
   return new Date(Date.parse(`${dia}T00:00:00.000Z`) + dias * DIA).toISOString().slice(0, 10);
 }
 
+/** "2026-12-24" e -1 dão "2026-11". */
+export function somarMeses(dia: string, meses: number): string {
+  const total = Number(dia.slice(0, 4)) * 12 + Number(dia.slice(5, 7)) - 1 + meses;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}
+
 export function diaValido(valor: unknown): valor is string {
   if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
   const data = new Date(`${valor}T00:00:00.000Z`);

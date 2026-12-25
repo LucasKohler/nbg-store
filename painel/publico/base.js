@@ -39,6 +39,13 @@ export function horaCurta(valor) {
 export const diaCurto = (dia) => ou(dia, (d) => (d.length > 10 ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' }) : `${d.slice(8)}/${d.slice(5, 7)}`))
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 export const nomeDoMes = (mes) => MESES[Number(mes.slice(5, 7)) - 1]
+export const mesAno = (mes) => `${nomeDoMes(mes)} de ${mes.slice(0, 4)}`
+/** Opções de mês, do mais novo ao mais antigo: 12 para trás e `frente` para a frente. */
+export function opcoesDeMes(hoje, escolhido, frente = 0) {
+  const total = Number(hoje.slice(0, 4)) * 12 + Number(hoje.slice(5, 7)) - 1
+  const lista = Array.from({ length: 13 + frente }, (_, i) => total + frente - i).map((t) => `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`)
+  return Object.fromEntries((lista.includes(escolhido) ? lista : [...lista, escolhido].sort().reverse()).map((m) => [m, mesAno(m)]))
+}
 /** "1 a 24 de dezembro", "24 de dezembro" ou "20/11 a 24/12". */
 export function nomeDoPeriodo({ de, ate }) {
   const dia = (d) => Number(d.slice(8))
@@ -136,6 +143,15 @@ export function proporcao(rotulo, partes) {
 }
 /** "24 de 31 dias", quando o período não cobre o mês inteiro. */
 export const diasDosGastos = (gastos) => gastos.dias < gastos.diasDosMeses && `${gastos.dias} de ${gastos.diasDosMeses} dias`
+/** O que dizer quando a conta de hoje de um mês fechado já não é a guardada. */
+export function mudouDepois(guardado, { lucroFinal }) {
+  if (lucroFinal === null) return 'Este mês mudou depois de fechado, e hoje falta dado para refazer o lucro final.'
+  if (lucroFinal === guardado) return 'Este mês mudou depois de fechado. O lucro final continua igual, mas alguma linha da conta é outra.'
+  return `Este mês mudou depois de fechado. Hoje a conta daria ${dinheiro(lucroFinal)}, ${dinheiro(Math.abs(lucroFinal - guardado))} a ${lucroFinal > guardado ? 'mais' : 'menos'}.`
+}
+/** Aviso das telas de um mês fechado que mudou, com o caminho para reabrir. */
+export const avisoDeFechado = ({ lucroFinal, fechamento }, href) => (fechamento?.diferenca
+  ? aviso('atencao', mudouDepois(lucroFinal, fechamento.diferenca), criar('a', { class: 'btn', href }, 'Ver fechamento')) : null)
 /** Para onde foi o que entrou. `conta` vem do servidor, e as linhas dela somam o lucro. `gastos` só existe com lucro final. */
 export const partesDaConta = (conta, lucro, taxasEstimadas, gastos) => [
   { rotulo: 'Custo das peças', valor: -conta.custo, classe: 'custo-1' },

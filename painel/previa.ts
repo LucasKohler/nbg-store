@@ -42,6 +42,9 @@ export async function semear(t: Teste): Promise<void> {
     insert into gastos_fixos (nome, valor, vale_desde, criado_por, criado_em) values ('Plano da loja', 3100, '2026-11', 'teste', '2026-11-01T12:00:00Z'), ('Aplicativos', 1550, '2026-12', 'teste', '2026-12-01T12:00:00Z');
     insert into anuncios (plataforma, de, ate, valor, criado_por, criado_em) values ('meta', '2026-12-01', '2026-12-20', 2000, 'teste', '2026-12-20T12:00:00Z')`);
 
+  // A leitura da loja em dia, para os meses passados poderem fechar
+  t.banco.db.exec(`insert into tarefas (fonte, cursor, proxima_em, ultima_ok) values ('nuvemshop-pedidos', '{"desde":"${t.agora.toISOString()}","pagina":1,"inicio":null}', '9999', '${t.agora.toISOString()}')`);
+
   const hoje = t.agora;
   for (let dia = 9; dia >= 0; dia--) {
     t.agora = new Date(hoje.getTime() - dia * 86_400_000);

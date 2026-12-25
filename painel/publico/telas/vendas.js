@@ -3,13 +3,14 @@ const DIAS_LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta'
 const faixa = (i) => `${i * 4}h às ${i * 4 + 4}h`
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, variacao, barras, colunas, tabela, faltaConectar, lucroDe, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REGRAS } = k
-  const { atual, antes, dias, horarios, formas, canais } = await buscarJson(`/api/resumo?${parametros}`)
+  const { criar, por, buscarJson, parametros, ir, para, avisoDeFechado, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, variacao, barras, colunas, tabela, faltaConectar, lucroDe, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REGRAS } = k
+  const { periodo, atual, antes, dias, horarios, formas, canais } = await buscarJson(`/api/resumo?${parametros}`)
   const maior = Math.max(...horarios.flat())
   const picos = horarios.flatMap((linha, i) => linha.map((n, d) => [n, i, d])).filter(([n]) => n && n === maior)
   const kpi = (nome, valor, agora, passado, formatar) => criar('section', { class: 'cartao kpi-cartao c4' }, criar('h2', {}, nome), criar('div', { class: 'linha-valor' }, criar('p', { class: 'kpi' }, valor), variacao(agora, passado)), antes && criar('p', { class: 'apagado' }, `antes: ${formatar(passado)}`))
   por(area,
     cabecalho('Vendas', filtroDePeriodo(parametros, ir, { anterior: comparacao(antes) })),
+    avisoDeFechado(atual, para('fechar', { mes: periodo.ate.slice(0, 7) })),
     criar('div', { class: 'grade' },
       kpi('Vendas', dinheiro(atual.vendas), atual.vendas, antes?.vendas, dinheiro), kpi('Pedidos', numero(atual.pedidos), atual.pedidos, antes?.pedidos, numero), kpi('Ticket médio', dinheiro(atual.medio), atual.medio, antes?.medio, dinheiro),
       atual.pedidos ? [
