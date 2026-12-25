@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { executarCiclo } from "../src/fila.ts";
 import { centavos, pedidos, produtos, traduzirPedido } from "../src/fontes/nuvemshop.ts";
 import type { Teste } from "./apoio.ts";
-import { ateOFim, cadastrarCustos, envio, pedidoLoja, preparar, produtoPedido } from "./apoio.ts";
+import { ateOFim, cadastrarCustos, envio, pedidoLoja, preparar, produtoPedido, redeDaLoja } from "./apoio.ts";
 
 async function ler(t: Teste, ...lista: any[]) {
-  t.rede = () => ({ corpo: lista });
+  t.rede = redeDaLoja(lista);
   await pedidos.executar(t.ctx, null);
 }
 const linha = (t: Teste, id = "9001") => t.banco.um("select * from pedidos where id = ?", id);
@@ -38,7 +38,7 @@ test("pedido alterado na loja é atualizado, e item removido sai", async () => {
 
 test("a leitura segue por páginas e recomeça cinco minutos antes de quando começou", async () => {
   const t = preparar();
-  const muitos = Array.from({ length: 50 }, (_, i) => pedidoLoja({ id: i + 1 }));
+  const muitos = Array.from({ length: 40 }, (_, i) => pedidoLoja({ id: i + 1 }));
   t.rede = ({ url }) => {
     if (url.searchParams.get("page") === "1") return { corpo: muitos };
     // A loja responde assim quando a página não existe
@@ -52,7 +52,7 @@ test("a leitura segue por páginas e recomeça cinco minutos antes de quando com
   const [a, b] = t.fora().map((c) => c.url.searchParams);
   assert.equal(a.get("updated_at_min"), "2026-09-21T15:00:00.000Z");
   assert.deepEqual([b.get("page"), b.get("updated_at_min")], ["2", a.get("updated_at_min")]);
-  assert.equal(t.banco.um("select count(*) as n from pedidos").n, 50);
+  assert.equal(t.banco.um("select count(*) as n from pedidos").n, 40);
 });
 
 test("loja sem pedidos termina sem falha; outro 404 é falha", async () => {
@@ -64,9 +64,103 @@ test("loja sem pedidos termina sem falha; outro 404 é falha", async () => {
   await assert.rejects(pedidos.executar(t.ctx, null), /nuvemshop 404/);
 });
 
+test("não pede em fields o que só vale em aggregates, e lê os envios em fulfillments", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  const { fulfillment_orders: fulfillments, ...pedido } = pedidoLoja({ fulfillment_orders: [envio(0, 18)] });
+  t.rede = ({ url }) => {
+    const recusado = url.searchParams.get("fields")!.split(",").find((c) => ["fulfillment_orders", "transactions"].includes(c));
+    return recusado ? { status: 404, texto: `{"description":"${recusado}"}` } : { corpo: [{ ...pedido, fulfillments }] };
+  };
+  await pedidos.executar(t.ctx, null);
+  assert.equal(t.fora()[0].url.searchParams.get("aggregates"), "fulfillment_orders,transactions");
+  assert.deepEqual([linha(t).frete_loja, linha(t).lucro], [1800, 2491]);
+});
+
+test("envio sem os valores do frete na lista é completado na consulta do pedido", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  const lista = [{ ...pedidoLoja(), fulfillment_orders: undefined, fulfillments: ["01FH"] },
+    { ...pedidoLoja({ id: 9002, number: 1043 }), fulfillment_orders: undefined, fulfillments: [{ id: "01FJ", status: "UNPACKED" }] }];
+  t.rede = ({ url }) => url.pathname.endsWith("/orders") ? { corpo: lista }
+    : url.pathname.endsWith("/orders/9001/fulfillment-orders") ? { corpo: [envio(0, 18)] }
+    : { status: 404, texto: "Not Found" };
+  await pedidos.executar(t.ctx, null);
+  assert.deepEqual([linha(t).frete_cliente, linha(t).frete_loja, linha(t).lucro], [0, 1800, 2491]);
+  // Sem envios na loja, o frete segue desconhecido e o pedido incompleto
+  assert.deepEqual([linha(t, "9002").frete_loja, linha(t, "9002").lucro], [null, null]);
+  await ler(t, pedidoLoja());
+  assert.equal(t.fora().filter((c) => c.url.pathname.includes("fulfillment-orders")).length, 2);
+});
+
+test("o frete da lista vale para o que a consulta do pedido não informar", async () => {
+  const t = preparar();
+  const detalhes: Record<string, any> = { 1: envio(20, 18), 2: envio(null, 18), 3: envio(null, 18) };
+  const lista = [pedidoLoja({ id: 1, total: "109.90", fulfillment_orders: [envio(20, null)] }),
+    pedidoLoja({ id: 2, total: "109.90", fulfillment_orders: [envio(20, null)] }),
+    { ...pedidoLoja({ id: 3, total: "109.90" }), fulfillment_orders: [envio(null, null)], fulfillments: [envio(20, null, { status: "DISPATCHED", fulfilled_at: "2026-12-11T12:00:00+0000" })] }];
+  t.rede = ({ url }) => ({ corpo: url.pathname.endsWith("/orders") ? lista : [detalhes[url.pathname.split("/").at(-2)!]] });
+  await pedidos.executar(t.ctx, null);
+  for (const id of ["1", "2", "3"]) {
+    assert.deepEqual([linha(t, id).frete_cliente, linha(t, id).frete_loja, linha(t, id).receita], [2000, 1800, 8990]);
+  }
+  assert.deepEqual([linha(t, "2").situacao, linha(t, "3").situacao], ["pago", "enviado"]);
+});
+
+test("pedido sem nenhum envio na loja entra incompleto", async () => {
+  const t = preparar();
+  t.rede = redeDaLoja([{ ...pedidoLoja(), fulfillment_orders: undefined }]);
+  await pedidos.executar(t.ctx, null);
+  assert.deepEqual([linha(t).frete_loja, linha(t).lucro], [null, null]);
+});
+
+test("erro que insiste na consulta de um pedido não prende a página", async () => {
+  for (const defeito of [{ status: 500 }, { corpo: [envio(0, "abc")] }]) {
+    const t = preparar();
+    const lista = [pedidoLoja({ id: 1, fulfillment_orders: [envio(0, null)] }), pedidoLoja({ id: 2 })];
+    const lidos = () => t.banco.um("select count(*) as n from pedidos").n;
+    const ciclo = async () => { await executarCiclo(t.ctx, [pedidos]); t.avancar(15); };
+    // Falhas da lista não contam como insistência no pedido
+    t.rede = () => ({ status: 500 });
+    for (let vez = 0; vez < 3; vez++) await ciclo();
+    t.rede = ({ url }) => (url.pathname.endsWith("/orders") ? { corpo: lista } : defeito);
+    for (const vez of [1, 2, 3]) {
+      await ciclo();
+      assert.equal(lidos(), 0);
+      assert.match(t.banco.um("select ultimo_erro from tarefas").ultimo_erro, new RegExp(`^nuvemshop (500|formato) frete ${vez}$`));
+    }
+    await ciclo();
+    assert.deepEqual([lidos(), linha(t, "1").frete_loja, linha(t, "2").frete_loja], [2, null, 0]);
+    assert.equal(t.banco.um("select falhas from tarefas").falhas, 0);
+  }
+});
+
+test("sem permissão para ler os envios, os pedidos entram e a loja é consultada uma vez só", async () => {
+  const t = preparar();
+  const lista = [1, 2].map((id) => ({ ...pedidoLoja({ id }), fulfillment_orders: undefined, fulfillments: [{}] }));
+  t.rede = ({ url }) => (url.pathname.endsWith("/orders") ? { corpo: lista } : { status: 403 });
+  await pedidos.executar(t.ctx, null);
+  assert.deepEqual([t.banco.um("select count(*) as n from pedidos").n, t.fora().length], [2, 2]);
+  assert.equal(linha(t, "1").frete_loja, null);
+});
+
+test("uma página cheia sem frete cabe nas 50 chamadas do plano grátis", async () => {
+  const t = preparar();
+  const lista = Array.from({ length: 40 }, (_, i) => ({ ...pedidoLoja({ id: i + 1 }), fulfillment_orders: undefined, fulfillments: [] }));
+  t.rede = ({ url }) => ({ corpo: url.pathname.endsWith("/orders") ? lista : [envio()] });
+  await pedidos.executar(t.ctx, null);
+  assert.equal(t.fora().length, 41);
+});
+
+test("a recusa da loja diz só o campo pedido, sem o resto do texto", async () => {
+  const t = preparar();
+  t.rede = () => ({ status: 404, texto: "Invalid field paid_at for fulano@exemplo.com" });
+  await assert.rejects(pedidos.executar(t.ctx, null), (erro: Error) => erro.message === "nuvemshop 404 paid_at");
+});
+
 test("com 429 a leitura volta depois, na mesma página", async () => {
   const t = preparar();
-  t.rede = () => ({ corpo: Array.from({ length: 50 }, (_, i) => pedidoLoja({ id: i + 1 })) });
+  t.rede = () => ({ corpo: Array.from({ length: 40 }, (_, i) => pedidoLoja({ id: i + 1 })) });
   await executarCiclo(t.ctx, [pedidos]);
   const { cursor } = t.banco.um("select cursor from tarefas");
   t.avancar(15);
@@ -137,7 +231,7 @@ test("pedido não pago fica fora de vendas e lucro", async () => {
 
 test("um pedido em formato inesperado falha a página inteira, sem gravar nada", async () => {
   const t = preparar();
-  for (const defeito of [{ total: "abc" }, { total: undefined }, { products: null }, { fulfillment_orders: undefined }, { paid_at: "ontem" }, { products: [produtoPedido({ quantity: "x" })] }, { products: [produtoPedido({ quantity: false })] }, { products: [produtoPedido({ quantity: 0 })] }, { products: [produtoPedido({ id: undefined })] }]) {
+  for (const defeito of [{ total: "abc" }, { total: undefined }, { products: null }, { paid_at: "ontem" }, { products: [produtoPedido({ quantity: "x" })] }, { products: [produtoPedido({ quantity: false })] }, { products: [produtoPedido({ quantity: 0 })] }, { products: [produtoPedido({ id: undefined })] }]) {
     await assert.rejects(ler(t, pedidoLoja({ id: 1 }), pedidoLoja({ id: 2, number: 77, ...defeito })), /formato pedido 77/);
   }
   assert.equal(t.banco.um("select count(*) as n from pedidos").n, 0);
@@ -154,7 +248,6 @@ test("os dados do cliente não são pedidos nem gravados", async () => {
   assert.equal(t.banco.um("select count(*) as n from pedidos").n, 1);
   assert.doesNotMatch(t.banco.despejo(), /Maria|99998888|maria@|111\.222|Flores/);
   assert.doesNotMatch(t.fora()[0].url.searchParams.get("fields")!, /contact|customer|address|note/);
-  assert.match(t.fora()[0].url.searchParams.get("fields")!, /transactions/);
   assert.equal(t.fora()[0].url.searchParams.get("aggregates"), "fulfillment_orders,transactions");
   assert.equal(t.fora()[0].cabecalhos.get("authorization"), "Bearer segredo-loja");
   assert.doesNotMatch(t.fora()[0].url.href, /segredo/);

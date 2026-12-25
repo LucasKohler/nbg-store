@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pedidos } from "../src/fontes/nuvemshop.ts";
 import type { Teste } from "./apoio.ts";
-import { EMAIL, cadastrarCustos, envio, pedidoLoja, preparar, produtoPedido } from "./apoio.ts";
+import { EMAIL, cadastrarCustos, envio, pedidoLoja, preparar, produtoPedido, redeDaLoja } from "./apoio.ts";
 
 async function ler(t: Teste, ...lista: any[]) {
-  t.rede = () => ({ corpo: lista });
+  t.rede = redeDaLoja(lista);
   await pedidos.executar(t.ctx, null);
 }
 const HOJE = "2026-12-20T13:00:00+0000";

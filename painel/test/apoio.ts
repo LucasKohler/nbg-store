@@ -167,6 +167,10 @@ export function envio(cliente: unknown = 0, loja: unknown = 0, mudar: Record<str
   return { status: "UNPACKED", fulfilled_at: null, shipping: { type: "ship", consumer_cost: custo(cliente), merchant_cost: custo(loja) }, ...mudar };
 }
 
+/** A lista de pedidos da loja, sem nada a mais na consulta de cada pedido. */
+export const redeDaLoja = (lista: any[]) => ({ url }: Chamada): Resposta =>
+  url.pathname.endsWith("/fulfillment-orders") ? { status: 404, texto: "Not Found" } : { corpo: lista };
+
 /** Os custos dos exemplos da especificação. */
 export function cadastrarCustos(banco: BancoFalso, desde = "2026-01-01"): void {
   const linhas = { "tipo:tradicional": 3500, "tipo:samurai": 4000, "tipo:oversized": 5500, embalagem: 750, imposto: 400 };
