@@ -47,7 +47,7 @@ main:focus { outline: none; }
 .menu .btn { width: 100%; margin-top: 12px; }
 
 /* Página */
-main { padding: 24px 32px 48px; max-width: 1272px; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; }
+main { padding: 24px 32px 48px; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; }
 main[aria-busy] { opacity: .6; transition: opacity .2s .15s; }
 .cabecalho { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; }
 .cabecalho h1 { margin-right: auto; }
