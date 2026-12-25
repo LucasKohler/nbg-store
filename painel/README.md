@@ -2,7 +2,7 @@
 
 Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Instagram e no TikTok. Um Worker da Cloudflare com banco D1, no plano grátis, sem dependências. O painel **só lê** a loja e as redes.
 
-- Regras e contratos: `openspec/changes/painel-lucro/`
+- Regras e contratos: `openspec/changes/painel-lucro/` e `openspec/changes/painel-gastos/`
 - Testes: `npm test`, na raiz do repositório
 - Ver com dados inventados: `node painel/previa.ts` e abrir http://localhost:8790 (`--vazio` abre sem dados)
 - Checar os tipos: `npx -p typescript@5 tsc -p painel`
@@ -12,6 +12,12 @@ Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Inst
 A cada 15 minutos, o serviço roda **uma** tarefa: a mais atrasada entre pedidos (de hora em hora), produtos, YouTube e Instagram (uma vez por dia). Fonte sem segredo fica como "não configurada". Depois de três falhas seguidas sai um aviso no Telegram.
 
 O lucro fica gravado em cada pedido. Custo e taxa novos valem a partir da data escolhida e refazem só os pedidos pagos dali em diante.
+
+O **lucro final** é o lucro dos pedidos menos anúncios e gastos fixos, e só aparece quando todos os meses do período têm gasto fixo cadastrado.
+
+## Publicar uma versão com migração nova
+
+Aplique a migração antes de publicar: `npx wrangler d1 migrations apply nbg-painel --remote` e depois `npx wrangler deploy`.
 
 ## Publicar pela primeira vez
 
@@ -42,7 +48,8 @@ Rode os comandos dentro de `painel/`.
 - O imposto incide sobre o valor das peças, sem o frete. Confirmar com o contador.
 - A Nuvemshop não diz se um estorno parcial foi da peça ou do frete. O painel trata como da peça.
 - Se a loja não informar o frete pago pelo cliente, ou o valor de um estorno, o pedido fica incompleto e fora das vendas, porque não dá para separar o que foi das peças.
-- Gastos fixos, anúncios, Shopee e TikTok Shop ainda não entram.
+- Gastos fixos e anúncios são digitados em **Financeiro > Gastos e anúncios**. O painel não lê o gerenciador de anúncios.
+- Cada gasto entra na proporção dos dias do período, e não na data em que foi pago.
 
 ## Importar o que não tem leitura automática
 

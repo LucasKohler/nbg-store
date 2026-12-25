@@ -38,6 +38,10 @@ export async function semear(t: Teste): Promise<void> {
   t.rede = redeDaLoja(lista.map((p, i) => pedidoLoja({ id: i + 1, number: 1041 + i, paid_at: `2026-12-${20 - i}T13:00:00+0000`, ...p })));
   await pedidos.executar(t.ctx, null);
 
+  t.banco.db.exec(`
+    insert into gastos_fixos (nome, valor, vale_desde, criado_por, criado_em) values ('Plano da loja', 3100, '2026-11', 'teste', '2026-11-01T12:00:00Z'), ('Aplicativos', 1550, '2026-12', 'teste', '2026-12-01T12:00:00Z');
+    insert into anuncios (plataforma, de, ate, valor, criado_por, criado_em) values ('meta', '2026-12-01', '2026-12-20', 2000, 'teste', '2026-12-20T12:00:00Z')`);
+
   const hoje = t.agora;
   for (let dia = 9; dia >= 0; dia--) {
     t.agora = new Date(hoje.getTime() - dia * 86_400_000);

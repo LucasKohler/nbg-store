@@ -6,7 +6,7 @@
   --acao: #FF6600; --acao-hover: #E65C00;
   --instagram: #7B2D8E; --youtube: #D98200; --tiktok: #0091B3;
   --bom: #0E7A4F; --bom-fundo: #EAF5F0; --atencao: #8A5A00; --atencao-fundo: #FDF5E6; --ruim: #B3261E; --ruim-fundo: #FCECEB;
-  --custo-1: #2A0F2C; --custo-2: #4E2352; --custo-3: #714476; --custo-4: #956D99; --custo-5: #B799BA; --custo-6: #D9C7DD;
+  --custo-1: #2A0F2C; --custo-2: #4E2352; --custo-3: #714476; --custo-4: #956D99; --custo-5: #B799BA; --custo-6: #D9C7DD; --fora-1: #7A5200; --fora-2: #C48A1E;
   --calor-1: #F1E6F4; --calor-2: #D8BDD9; --calor-3: #B78BBF; --calor-4: #8A4E94; --calor-5: #5B1D5C;
   --canto: 4px; --toque: 44px; --barra: 60px;
 }
@@ -87,6 +87,7 @@ a.cartao[aria-current] { border-color: var(--nav); box-shadow: inset 0 0 0 1px v
 .custo-1::before, .fatia.custo-1 { background: var(--custo-1); } .custo-2::before, .fatia.custo-2 { background: var(--custo-2); }
 .custo-3::before, .fatia.custo-3 { background: var(--custo-3); } .custo-4::before, .fatia.custo-4 { background: var(--custo-4); }
 .custo-5::before, .fatia.custo-5 { background: var(--custo-5); } .custo-6::before, .fatia.custo-6 { background: var(--custo-6); }
+.fora-1::before, .fatia.fora-1 { background: var(--fora-1); } .fora-2::before, .fatia.fora-2 { background: var(--fora-2); }
 .sobrou::before, .fatia.sobrou { background: var(--bom); }
 
 /* Botões e campos */
@@ -145,7 +146,7 @@ details[open] > summary::after { transform: rotate(180deg); }
 .proporcao { display: grid; gap: 16px; }
 .faixa { display: flex; gap: 2px; height: 38px; border-radius: var(--canto); overflow: hidden; }
 .fatia { flex: 1 1 0; min-width: 3px; display: grid; place-items: center; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; }
-.fatia.custo-5, .fatia.custo-6 { color: var(--tinta); }
+.fatia.custo-5, .fatia.custo-6, .fatia.fora-2 { color: var(--tinta); }
 .legenda-valores { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 16px; }
 .legenda-valores dt { color: var(--tinta-2); }
 .legenda-valores dd { font-weight: 600; }

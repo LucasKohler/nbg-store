@@ -64,6 +64,7 @@ export const REDES = { instagram: 'Instagram', youtube: 'YouTube', tiktok: 'TikT
 export const REGRAS = { pix: 'Pix', boleto: 'Boleto', debito: 'Débito', outro: 'Outra forma', ...Object.fromEntries(Array.from({ length: 24 }, (_, i) => [`cartao_${i + 1}x`, `Cartão ${i + 1}x`])) }
 export const SITUACOES = { pago: 'Pago', enviado: 'Enviado', cancelado: 'Cancelado', devolvido: 'Devolvido' }
 export const CANAIS = { site: 'Site', shopee: 'Shopee', tiktok_shop: 'TikTok Shop' }
+export const PLATAFORMAS = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', shopee: 'Shopee', outra: 'Outra' }
 export const TIPOS = { tradicional: 'Tradicional', samurai: 'Samurai', oversized: 'Oversized', outro: 'Outro' }
 
 export async function buscarJson(caminho, corpo) {
@@ -133,14 +134,17 @@ export function proporcao(rotulo, partes) {
       visiveis.map((p) => criar('span', { class: `fatia ${p.classe}`, estilo: { 'flex-grow': p.valor } }, p.valor / total > 0.14 && criar('span', {}, dinheiro(p.valor))))),
     criar('dl', { class: 'legenda-valores' }, partes.filter((p) => p.valor).map((p) => criar('div', {}, criar('dt', { class: `ponto-cor ${p.classe}` }, p.rotulo), criar('dd', {}, dinheiro(p.valor), p.nota && etiqueta(p.nota))))))
 }
-/** Para onde foi o que entrou. `conta` vem do servidor, e as linhas dela somam o lucro. */
-export const partesDaConta = (conta, lucro, taxasEstimadas) => [
+/** "24 de 31 dias", quando o período não cobre o mês inteiro. */
+export const diasDosGastos = (gastos) => gastos.dias < gastos.diasDosMeses && `${gastos.dias} de ${gastos.diasDosMeses} dias`
+/** Para onde foi o que entrou. `conta` vem do servidor, e as linhas dela somam o lucro. `gastos` só existe com lucro final. */
+export const partesDaConta = (conta, lucro, taxasEstimadas, gastos) => [
   { rotulo: 'Custo das peças', valor: -conta.custo, classe: 'custo-1' },
   { rotulo: 'Frete da loja', valor: -conta.freteLoja, classe: 'custo-2' },
   { rotulo: 'Taxas', valor: -conta.taxas, classe: 'custo-3', nota: taxasEstimadas > 0 && 'parte estimada' },
   { rotulo: 'Imposto', valor: -conta.imposto, classe: 'custo-4', nota: 'estimado' },
   { rotulo: 'Embalagem', valor: -conta.embalagem, classe: 'custo-5' },
   { rotulo: 'Estornos', valor: -conta.estorno, classe: 'custo-6' },
+  ...(gastos ? [{ rotulo: 'Anúncios', valor: gastos.totalAnuncios, classe: 'fora-1' }, { rotulo: 'Gastos fixos', valor: gastos.totalFixos, classe: 'fora-2', nota: diasDosGastos(gastos) }] : []),
   { rotulo: lucro < 0 ? 'Faltou' : 'Sobrou', valor: lucro, classe: 'sobrou' },
 ]
 

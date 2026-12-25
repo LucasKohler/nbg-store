@@ -23,6 +23,8 @@ export function vendido(p: Pedido): number | null {
   return p.frete_cliente === null || p.estornado === null ? null : Math.max(0, p.receita - p.estornado);
 }
 export const margem = (lucro: number, receita: number) => (receita > 0 ? lucro / receita : null);
+/** Lucro de um grupo de pedidos. Com todos incompletos, não há o que somar. */
+export const lucroDe = (t: { pedidos: number; lucro: number; incompletos: { total: number } }) => (t.pedidos && t.incompletos.total === t.pedidos ? null : t.lucro);
 export const taxaDe = (p: Pedido) => p.taxa_confirmada ?? p.taxa_estimada;
 
 export async function ler<T>(ctx: Contexto, sql: string, ...valores: unknown[]): Promise<T[]> {
