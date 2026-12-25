@@ -46,6 +46,10 @@ O painel MUST guardar e mostrar, separados dos números sem anúncio, as views, 
 - **WHEN** o Instagram recusa os números com anúncio de um post
 - **THEN** eles aparecem como "sem dado", e os números sem anúncio são gravados
 
+#### Scenario: Erro ao ler os números com anúncio
+- **WHEN** a leitura dos números com anúncio falha por outro motivo, como falta de permissão
+- **THEN** os números sem anúncio dos posts são gravados, e a tela de conexões mostra o erro
+
 ### Requirement: Economia de chamadas
 O painel MUST ler diariamente os posts de até 90 dias e semanalmente os mais antigos.
 

@@ -139,6 +139,16 @@ test("Instagram: recusar os números com anúncio não derruba os outros, e recu
   ]);
 });
 
+test("Instagram: erro nos números com anúncio aparece, mas os outros entram e a leitura segue", async () => {
+  const t = preparar();
+  perfil(t, [postIg("1"), postIg("2")], (metricas) => (metricas[0].startsWith("total_") ? { status: 403, corpo: { error: { code: 10 } } } : null));
+  await assert.rejects(instagram.executar(t.ctx, null), /instagram 403\/10/);
+  assert.deepEqual(t.banco.todos("select views, views_com_anuncio from medidas"), Array(2).fill({ views: 500, views_com_anuncio: null }));
+  // Já recusado uma vez, não insiste em cada post; e o ciclo seguinte passa adiante
+  assert.equal(t.fora().filter((c) => c.url.searchParams.get("metric")?.startsWith("total_")).length, 1);
+  assert.equal((await instagram.executar(t.ctx, null)).cursor, null);
+});
+
 test("Instagram: token vencido ou limite param a leitura, mas o que já foi lido fica", async () => {
   const t = preparar();
   perfil(t, [postIg("1"), postIg("2")], (_m, c) => (c.url.pathname.includes("/2/") ? { status: 400, corpo: { error: { code: 190 } } } : null));
