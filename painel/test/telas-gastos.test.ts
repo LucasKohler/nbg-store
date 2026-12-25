@@ -11,6 +11,8 @@ after(() => chrome?.close());
 /** Começa sem nenhum gasto, para o teste mandar nos números. */
 async function abrir(t: any, tela: string, { largura = 360, sql = "" } = {}) {
   const previa = await abrirPrevia(0);
+  // Antes de tudo: se o preparo falhar, o servidor aberto prenderia o teste para sempre
+  t.after(() => previa.fechar());
   previa.teste.banco.db.exec(`delete from gastos_fixos; delete from anuncios; ${sql}`);
   const contexto = await chrome.newContext({ viewport: { width: largura, height: 740 } });
   await contexto.route((u: URL) => u.hostname !== "localhost", (r: any) => r.abort());
@@ -19,7 +21,7 @@ async function abrir(t: any, tela: string, { largura = 360, sql = "" } = {}) {
   await p.clock.setFixedTime(new Date("2026-12-20T15:00:00Z"));
   const erros: string[] = [];
   p.on("pageerror", (e: Error) => erros.push(String(e)));
-  t.after(async () => { await contexto.close(); previa.fechar(); assert.deepEqual(erros, []); });
+  t.after(async () => { await contexto.close(); assert.deepEqual(erros, []); });
   const ir = async (hash: string, titulo: string) => {
     await p.goto(`${previa.endereco}/#${hash}`);
     await p.locator("main h1", { hasText: titulo }).first().waitFor({ timeout: 5000 });
