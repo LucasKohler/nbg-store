@@ -9,7 +9,7 @@ export function planilha(linhas) {
 }
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, etiqueta, variacao, colunas, faltaConectar, lucroDe, diasDosGastos, dinheiro, margem, plural, numero, nomeDoMes, nomeDoPeriodo, sinal, REGRAS } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, etiqueta, variacao, colunas, faltaConectar, lucroDe, diasDosGastos, mudouDepois, status, data, dinheiro, margem, plural, numero, nomeDoMes, nomeDoPeriodo, sinal, REGRAS } = k
   const { atual, antes, periodo, meses, formas, hoje } = await buscarJson(`/api/resumo?${parametros}`)
   const [lucro, lucroAntes] = [lucroDe(atual), antes ? lucroDe(antes) : null]
   // Sem nenhum pedido completo, a conta não existe: na tela e na planilha
@@ -44,6 +44,7 @@ export async function montar(area, k) {
   const [pix, pior] = [formas.find((f) => f.regra === 'pix' && f.taxa), formas.filter((f) => f.regra !== 'pix' && f.taxa).sort((a, b) => b.taxa - a.taxa)[0]]
   const incompletos = atual.incompletos.total
   const paraGastos = para('gastos', { mes: atual.faltaGasto ?? periodo.ate.slice(0, 7) })
+  const paraFechar = para('fechar', { mes: periodo.ate.slice(0, 7) })
   // Um gráfico só mostra um tipo de lucro: mês sem gasto fica sem valor, e não com o lucro dos pedidos
   const campoDoMes = meses.some((m) => m.lucroFinal !== null) ? 'lucroFinal' : 'lucro'
   const tituloDoMes = campoDoMes === 'lucroFinal' ? 'Lucro final por mês' : 'Lucro dos pedidos por mês'
@@ -53,9 +54,10 @@ export async function montar(area, k) {
     incompletos > 0 && aviso('atencao', `${plural(incompletos, 'pedido está', 'pedidos estão')} fora desta conta por falta de dado.`, criar('a', { class: 'btn', href: para('pedidos', { situacao: 'incompleto' }) }, 'Completar')),
     atual.faltaGasto && aviso('atencao', `Cadastre os gastos fixos de ${nomeDoMes(atual.faltaGasto)} para ver o lucro final da loja.`, criar('a', { class: 'btn', href: paraGastos }, 'Cadastrar gastos')),
     parametros.get('canal') && criar('p', { class: 'apagado' }, 'Anúncios e gastos fixos são da loja inteira. Para ver o lucro final, escolha todos os canais.'),
+    atual.fechamento?.diferenca && aviso('atencao', mudouDepois(atual.lucroFinal, atual.fechamento.diferenca), criar('a', { class: 'btn', href: paraFechar }, 'Ver fechamento')),
     criar('section', { class: 'cartao' },
-      criar('div', { class: 'cartao-topo' }, criar('div', {}, criar('h2', {}, 'Demonstrativo'), criar('p', { class: 'apagado' }, `${nomeDoPeriodo(periodo)}${antes ? `, comparado com ${nomeDoPeriodo(antes)}` : ', sem período anterior para comparar'}`)),
-        criar('div', { class: 'filtros' }, criar('a', { class: 'btn', href: paraGastos }, 'Gastos e anúncios'), criar('button', { class: 'btn', type: 'button', 'data-icone': 'download', onclick: baixar, disabled: !atual.pedidos && !temFinal }, 'Baixar planilha'))),
+      criar('div', { class: 'cartao-topo' }, criar('div', {}, criar('h2', {}, 'Demonstrativo'), criar('p', { class: 'apagado' }, `${nomeDoPeriodo(periodo)}${antes ? `, comparado com ${nomeDoPeriodo(antes)}` : ', sem período anterior para comparar'}`), atual.fechamento && status('bom', `Fechado em ${data(atual.fechamento.em)}`)),
+        criar('div', { class: 'filtros' }, criar('a', { class: 'btn', href: paraGastos }, 'Gastos e anúncios'), criar('a', { class: 'btn', href: paraFechar }, atual.fechamento ? 'Ver fechamento' : 'Fechar mês'), criar('button', { class: 'btn', type: 'button', 'data-icone': 'download', onclick: baixar, disabled: !atual.pedidos && !temFinal }, 'Baixar planilha'))),
       atual.pedidos || temFinal ? criar('div', { class: 'rolagem', role: 'region', 'aria-label': 'Demonstrativo', tabindex: 0 }, criar('table', { class: 'vira-cartao demonstrativo' },
         criar('thead', {}, criar('tr', {}, ['Linha', 'Este período', antes && 'Antes', antes && 'Variação', '% das vendas'].filter(Boolean).map((t, i) => criar('th', { scope: 'col', class: i && 'numero' }, t)))),
         criar('tbody', {}, linhas.map(([nome, chave, custo]) => criar('tr', {}, celulas(nome, valor(atual, chave), valor(antes, chave), custo, estimado[chave]))),
@@ -68,7 +70,7 @@ export async function montar(area, k) {
         itens: meses.map((m) => ({ nome: nomeDoMes(m.mes).slice(0, 3), valor: m[campoDoMes], incompleta: m.mes === hoje.slice(0, 7) || m.incompletos > 0 })),
         frase: (i) => {
           const m = meses[i]
-          return [criar('strong', {}, nomeDoMes(m.mes)), `${m.faltaGasto && campoDoMes === 'lucroFinal' ? 'sem gastos cadastrados' : dinheiro(m[campoDoMes])}, ${plural(m.pedidos, 'pedido', 'pedidos')}${m.incompletos ? `, ${numero(m.incompletos)} fora da conta` : ''}${m.mes === hoje.slice(0, 7) ? ', mês em andamento' : ''}`]
+          return [criar('strong', {}, nomeDoMes(m.mes)), `${m.faltaGasto && campoDoMes === 'lucroFinal' ? 'sem gastos cadastrados' : dinheiro(m[campoDoMes])}, ${plural(m.pedidos, 'pedido', 'pedidos')}${m.incompletos ? `, ${numero(m.incompletos)} fora da conta` : ''}${m.mes === hoje.slice(0, 7) ? ', mês em andamento' : m.fechado ? ', mês fechado' : ''}`]
         },
       }) : vazio('Nenhum mês com a conta completa.')),
       cartao('Taxa por forma de pagamento', { classe: 'c5', lado: 'só no site' }, formas.length ? [

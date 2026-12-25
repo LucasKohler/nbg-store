@@ -1,16 +1,8 @@
-/** Doze meses para trás e um para a frente, do mais novo ao mais antigo. */
-function mesesPara(hoje, escolhido) {
-  const total = Number(hoje.slice(0, 4)) * 12 + Number(hoje.slice(5, 7)) - 1
-  const lista = Array.from({ length: 14 }, (_, i) => total + 1 - i).map((t) => `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`)
-  return lista.includes(escolhido) ? lista : [...lista, escolhido].sort().reverse()
-}
-
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, campo, formulario, tabela, cartao, aviso, vazio, avisar, recarregar, lerDecimal, dinheiro, nomeDoMes, diaCurto, data, plural, PLATAFORMAS } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, campo, formulario, tabela, cartao, aviso, vazio, avisar, recarregar, lerDecimal, dinheiro, nomeDoMes, mesAno, opcoesDeMes, diaCurto, data, plural, PLATAFORMAS } = k
   const mesPedido = parametros.get('mes')
   const g = await buscarJson(`/api/gastos${mesPedido ? `?mes=${encodeURIComponent(mesPedido)}` : ''}`)
-  const mesAno = (mes) => `${nomeDoMes(mes)} de ${mes.slice(0, 4)}`
-  const opcoes = Object.fromEntries(mesesPara(g.hoje, g.mes).map((m) => [m, mesAno(m)]))
+  const opcoes = opcoesDeMes(g.hoje, g.mes, 1)
   const total = (linhas) => linhas.reduce((s, l) => s + l.valor, 0)
   // Valor ilegível segue como texto, e o servidor aponta o campo
   const centavos = (texto) => lerDecimal(texto) ?? ''

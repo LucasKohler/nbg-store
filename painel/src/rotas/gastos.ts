@@ -1,15 +1,10 @@
 import type { Contexto, Rota } from "../tipos.ts";
 import { diaDe, diaValido } from "../datas.ts";
 import { PLATAFORMAS, chaveDoNome, fixosDoMes, lerLancados } from "../gastos.ts";
-import { ErroCampo, inteiro, json, lerCorpo } from "../http.ts";
+import { ErroCampo, inteiro, json, lerCorpo, lerMes } from "../http.ts";
 
 const MAXIMO = 10_000_000; // R$ 100.000,00
 const diaCurto = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
-
-function lerMes(valor: unknown): string {
-  if (typeof valor !== "string" || !diaValido(`${valor}-01`)) throw new ErroCampo("mes", "Mês inválido.");
-  return valor;
-}
 
 async function mostrar(ctx: Contexto, url: URL) {
   const hoje = diaDe(ctx.agora());

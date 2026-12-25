@@ -17,7 +17,7 @@ function pendencias({ pendencias: p, tarefas, hoje, atual }, { MOTIVOS, para, pl
 }
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, status, variacao, barras, proporcao, partesDaConta, diasDosGastos, lucroDe, linhas, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REDES } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, status, variacao, barras, proporcao, partesDaConta, diasDosGastos, mudouDepois, data, lucroDe, linhas, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REDES } = k
   const r = await buscarJson(`/api/resumo?${parametros}`)
   const { atual, antes } = r
   // Com os gastos cadastrados, o destaque é o que sobrou de verdade
@@ -27,6 +27,8 @@ export async function montar(area, k) {
   const margemAtual = final ? atual.margemFinal : atual.margem
   const { gastos, incompletos } = atual
   const notas = [
+    atual.fechamento && `Mês fechado em ${data(atual.fechamento.em)}.`,
+    atual.fechamento?.diferenca && mudouDepois(atual.lucroFinal, atual.fechamento.diferenca),
     final && `${dinheiro(lucroDe(atual))} dos pedidos, menos ${dinheiro(gastos.totalAnuncios)} de anúncios e ${dinheiro(gastos.totalFixos)} de gastos fixos${diasDosGastos(gastos) ? ` (${diasDosGastos(gastos)})` : ''}.`,
     incompletos.total > 0 && `${plural(incompletos.total, 'pedido está', 'pedidos estão')} fora do lucro por falta de dado.`,
     atual.faltaGasto && 'Anúncios e gastos fixos ainda não entram.',

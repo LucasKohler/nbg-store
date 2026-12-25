@@ -15,6 +15,8 @@ O lucro fica gravado em cada pedido. Custo e taxa novos valem a partir da data e
 
 O **lucro final** é o lucro dos pedidos menos anúncios e gastos fixos, e só aparece quando todos os meses do período têm gasto fixo cadastrado.
 
+**Fechar o mês** guarda os números conferidos na tabela `fechamentos`. Dali em diante, o mês inteiro com todos os canais mostra o que foi guardado, com um aviso se a conta de hoje for outra. Reabrir não apaga o registro.
+
 ## Publicar uma versão com migração nova
 
 Aplique a migração antes de publicar: `npx wrangler d1 migrations apply nbg-painel --remote` e depois `npx wrangler deploy`.
