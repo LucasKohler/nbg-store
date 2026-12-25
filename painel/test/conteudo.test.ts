@@ -89,10 +89,10 @@ test("YouTube: canal com mais de 50 vídeos é lido em páginas", async () => {
 });
 
 const INSIGHTS: Record<string, number> = { views: 500, reach: 400, saved: 3, shares: 2, ig_reels_avg_watch_time: 7000 };
-function perfil(t: Teste, posts: any[], recusa: (metricas: string[], c: Chamada) => any = () => null) {
+function perfil(t: Teste, posts: any[], recusa: (metricas: string[], c: Chamada) => any = () => null, contas: any[] = [{ id: "77" }]) {
   t.rede = (c) => {
-    if (c.url.pathname === "/refresh_access_token") return { corpo: { access_token: "segredo-novo", expires_in: 60 * 86400 } };
-    if (c.url.pathname.endsWith("/me/media")) return { corpo: { data: posts, paging: { cursors: { after: "x" } } } };
+    if (c.url.pathname.endsWith("/me/assigned_instagram_accounts")) return { corpo: { data: contas } };
+    if (c.url.pathname.endsWith("/77/media")) return { corpo: { data: posts, paging: { cursors: { after: "x" } } } };
     const metricas = c.url.searchParams.get("metric")!.split(",");
     return recusa(metricas, c) ?? { corpo: { data: metricas.map((name) => ({ name, values: [{ value: INSIGHTS[name] }] })) } };
   };
@@ -133,37 +133,29 @@ test("Instagram: nunca passa de 50 chamadas por ciclo e termina todos os posts",
   assert.equal(t.banco.um("select count(*) as n from medidas").n, 25);
 });
 
-test("Instagram: o token se renova a 10 dias do fim e fica cifrado", async () => {
+test("Instagram: lê a conta que o token alcança, só no endereço da Meta, sem gravar o token", async () => {
   const t = preparar();
-  perfil(t, []);
-  const renovacoes = () => t.fora().filter((c) => c.url.pathname === "/refresh_access_token").length;
+  perfil(t, [postIg("1")]);
   await ateOFim(t, instagram);
-  assert.equal(renovacoes(), 0);
-  t.avancar(DIA);
-  await ateOFim(t, instagram);
-  assert.equal(renovacoes(), 1);
-  assert.equal(t.fora().at(-1)!.url.searchParams.get("access_token"), "segredo-novo");
-  t.avancar(49 * DIA);
-  await ateOFim(t, instagram);
-  assert.equal(renovacoes(), 1);
-  t.avancar(DIA);
-  await ateOFim(t, instagram);
-  assert.equal(renovacoes(), 2);
+  assert.ok(t.fora().every((c) => c.url.origin === "https://graph.facebook.com" && c.url.searchParams.get("access_token") === "segredo-instagram"));
+  assert.deepEqual(t.fora().map((c) => c.url.pathname), ["/v27.0/me/assigned_instagram_accounts", "/v27.0/77/media", "/v27.0/1/insights"]);
   assert.doesNotMatch(t.banco.despejo(), /segredo-/);
 });
 
-test("Instagram: renovação recusada mantém o token e avisa uma vez; trocar o segredo resolve", async () => {
+test("Instagram: sem conta, ou com mais de uma, para e diz o motivo sem gravar nada", async () => {
+  for (const [contas, motivo] of [[[], /instagram sem conta/], [[{ id: "77" }, { id: "88" }], /instagram mais de uma conta/]] as const) {
+    const t = preparar();
+    perfil(t, [postIg("1")], undefined, [...contas]);
+    await assert.rejects(instagram.executar(t.ctx, null), motivo);
+    assert.equal(t.fora().length, 1);
+    assert.equal(t.banco.um("select count(*) as n from posts").n, 0);
+  }
+});
+
+test("Instagram: token recusado ao procurar a conta aparece com o código da Meta", async () => {
   const t = preparar();
-  perfil(t, []);
-  await ateOFim(t, instagram);
-  const normal = t.rede;
-  t.rede = (c) => (c.url.pathname === "/refresh_access_token" ? { status: 400, corpo: { error: { code: 190 } } } : normal(c));
-  for (let dia = 0; dia < 3; dia++) { t.avancar(DIA); await ateOFim(t, instagram); }
-  assert.equal(t.avisos().length, 1);
-  assert.equal(t.fora().at(-1)!.url.searchParams.get("access_token"), "segredo-instagram");
-  t.ctx.config.instagramToken = "segredo-trocado";
-  await ateOFim(t, instagram);
-  assert.equal(t.fora().at(-1)!.url.searchParams.get("access_token"), "segredo-trocado");
+  t.rede = () => ({ status: 400, corpo: { error: { code: 190 } } });
+  await assert.rejects(instagram.executar(t.ctx, null), /instagram 400\/190/);
 });
 
 const video = "https://www.tiktok.com/@nbgstore.br/video/7450000000000000001";
