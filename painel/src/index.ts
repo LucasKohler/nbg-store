@@ -16,7 +16,7 @@ const ROTAS: Rota[] = [consulta, clientes, ajustes, gastos, fechamento, conteudo
 interface Arquivos { fetch(req: Request): Promise<Response> }
 
 const PROTECAO = {
-  "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; "
+  "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data: https://*.mitiendanube.com; "
     + "style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",

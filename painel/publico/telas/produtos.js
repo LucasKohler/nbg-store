@@ -4,7 +4,7 @@ const GRUPOS = [
 ]
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, status, campo, tabela, dispersao, faltaConectar, dinheiro, margem, numero, plural, sinal, TIPOS } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, status, campo, tabela, dispersao, miniatura, dinheiro, margem, numero, plural, sinal, TIPOS } = k
   const { pecas, totais, paradas, series } = await buscarJson(`/api/produtos?${parametros}`)
   const grupo = parametros.get('grupo') ?? ''
   // Se o filtro atual não tem peça no período, a série continua escolhida
@@ -12,7 +12,7 @@ export async function montar(area, k) {
   const opcoes = [...new Set([...series, ...(escolhida ? [escolhida] : [])])].map((s) => [s, s])
   const mostradas = pecas.filter((p) => !grupo || p.grupo === grupo)
   const endereco = (valor) => { const p = new URLSearchParams(parametros); if (valor) p.set('grupo', valor); else p.delete('grupo'); return `#produtos${String(p) && `?${p}`}` }
-  const nome = (p) => criar('a', { href: para('peca', { id: p.id }) }, p.nome)
+  const nome = (p) => criar('span', { class: 'com-foto' }, miniatura(p), criar('a', { href: para('peca', { id: p.id }) }, p.nome))
   const linha = (p) => [criar('span', { class: sinal(p.lucro) }, dinheiro(p.lucro)), p.margem !== null && p.margem < 0.15 ? status('ruim', margem(p.margem)) : margem(p.margem), numero(p.unidades), dinheiro(p.receita)]
   const busca = criar('input', { type: 'search', 'aria-label': 'Buscar peça', placeholder: 'Buscar peça', oninput() {
     const procurado = this.value.trim().toLowerCase()
@@ -38,6 +38,5 @@ export async function montar(area, k) {
       criar('div', { class: 'cartao-topo' }, criar('div', {}, criar('h2', {}, GRUPOS.find((g) => g[0] === grupo)?.[2] ?? 'Peças vendidas'), criar('p', { class: 'apagado' }, `${plural(total, 'peça', 'peças')}${grupo === 'parada' && total > paradas.pecas.length ? `, mostrando ${paradas.pecas.length}` : ''}`)), criar('div', {}, busca)),
       total ? lista : vazio('Nenhuma peça neste filtro.'),
       grupo !== 'parada' && criar('p', { class: 'apagado' }, 'Frete, taxa, embalagem e imposto são divididos entre as peças do pedido.')),
-    faltaConectar([['Foto, estoque e tamanho em falta', 'Entram na próxima etapa, lidos da Nuvemshop.']]),
   )
 }

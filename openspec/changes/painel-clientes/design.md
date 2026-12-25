@@ -17,6 +17,7 @@ O painel guarda pedidos sem nenhum dado do cliente. A loja já tinha cerca de 1.
 3. **O estado vem da entrega e, na falta, de `billing_province`.** O campo `shipping_address` não é pedido, porque traz o endereço completo.
 4. **O desconto do cupom é só informação.** A receita guardada já é líquida de desconto.
 5. **A ligação aponta só para peças do catálogo do site.** As de outros canais podem ser unidas a elas e deixar de existir.
+6. **A foto guardada é o endereço da versão de 240 pixels.** A original pesa cerca de oito vezes mais, e a lista pode ter mais de cem peças.
 
 ### Banco
 
@@ -57,7 +58,7 @@ Cada linha de `cupons`, `estados` e `clientes` = `{ chave, pedidos, vendas, medi
 
 ## Paralelismo
 
-1. **Arquivos por módulo.** Clientes: `painel/src/clientes.ts`, `painel/src/rotas/clientes.ts`, `painel/publico/telas/vendas.js`. Peças e posts: `painel/src/rotas/conteudo.ts`, `painel/publico/telas/produtos.js`, `painel/publico/telas/peca.js`, `painel/publico/telas/post.js`.
+1. **Arquivos por módulo.** Clientes: `painel/src/clientes.ts`, `painel/src/rotas/clientes.ts`, `painel/publico/telas/vendas.js`. Peças e posts: `painel/src/ligacao.ts`, `painel/src/rotas/conteudo.ts`, `painel/publico/telas/produtos.js`, `painel/publico/telas/peca.js`, `painel/publico/telas/post.js`.
 2. **Arquivos disputados.** As duas fatias mexem em `fontes/nuvemshop.ts`, `index.ts`, `previa.ts` e `README.md`. Por isso andam em sequência.
 3. **Contratos.** Banco e API acima estão fechados.
 4. **Sequencial.** Cada onda tem uma tarefa só: a mesma sessão implementa tudo, e os testes vêm antes do código no mesmo worktree, porque há dado pessoal e dinheiro envolvidos.
