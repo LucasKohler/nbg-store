@@ -127,3 +127,21 @@ test("a fonte que falha não repete na mesma execução, e as outras seguem", as
   assert.deepEqual([tentativas, partes], [1, 4]);
   assert.equal(t.banco.um("select falhas from tarefas where fonte = 'a'").falhas, 1);
 });
+
+test("uma leitura cortada no meio da execução volta já na seguinte", async () => {
+  const t = preparar();
+  let comecou = () => {};
+  const rodando = new Promise<void>((ok) => { comecou = ok; });
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => { soltar = ok; });
+  const cortada = executarFila(t.ctx, [
+    tarefa("a", async () => { t.avancar(4); return { cursor: null, terminou: true }; }),
+    tarefa("b", async () => { comecou(); await espera; return { cursor: "velho", terminou: true }; }),
+  ]);
+  await rodando;
+  t.avancar(11); // 15 minutos desde o começo da execução
+  assert.equal(await executarCiclo(t.ctx, [tarefa("b", async () => ({ cursor: "novo", terminou: true }))]), "b");
+  soltar();
+  await cortada;
+  assert.equal(t.banco.um("select cursor from tarefas where fonte = 'b'").cursor, "novo");
+});
