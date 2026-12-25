@@ -2,7 +2,7 @@
 
 Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Instagram e no TikTok. Um Worker da Cloudflare com banco D1, no plano grátis, sem dependências. O painel **só lê** a loja e as redes.
 
-- Regras e contratos: `openspec/changes/painel-lucro/` e `openspec/changes/painel-gastos/`
+- Regras e contratos: `painel-lucro/`, `painel-gastos/` e `painel-clientes/`, em `openspec/changes/`
 - Testes: `npm test`, na raiz do repositório
 - Ver com dados inventados: `node painel/previa.ts` e abrir http://localhost:8790 (`--vazio` abre sem dados)
 - Checar os tipos: `npx -p typescript@5 tsc -p painel`
@@ -16,6 +16,10 @@ O lucro fica gravado em cada pedido. Custo e taxa novos valem a partir da data e
 O **lucro final** é o lucro dos pedidos menos anúncios e gastos fixos, e só aparece quando todos os meses do período têm gasto fixo cadastrado.
 
 **Fechar o mês** guarda os números conferidos na tabela `fechamentos`. Dali em diante, o mês inteiro com todos os canais mostra o que foi guardado, com um aviso se a conta de hoje for outra. Reabrir não apaga o registro.
+
+**Clientes, cupons e estados** aparecem em Vendas, só para o site. Para saber quem voltou a comprar, o painel troca o CPF (ou o e-mail) por um código calculado com `CIFRA_CHAVE` e guarda só o código, na tabela `compras`. Do endereço fica só a sigla do estado. A tarefa `nuvemshop-clientes` lê uma vez todos os pedidos da loja, inclusive os que não estão no painel, uma página por execução.
+
+Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` e apague a linha `nuvemshop-clientes` de `tarefas`, para o histórico ser lido de novo.
 
 ## Publicar uma versão com migração nova
 
@@ -35,7 +39,7 @@ Rode os comandos dentro de `painel/`.
 | `NUVEMSHOP_TOKEN` | Aplicativo sob medida da loja, só com leitura de pedidos e de produtos |
 | `YOUTUBE_CHAVE` | Google Cloud, chave restrita à YouTube Data API v3 |
 | `INSTAGRAM_TOKEN` | Token longo do login do Instagram, com permissão de leitura do perfil e dos insights. O painel renova sozinho |
-| `CIFRA_CHAVE` | 32 bytes aleatórios, por exemplo `openssl rand -base64 32`. Protege o token renovado |
+| `CIFRA_CHAVE` | 32 bytes aleatórios, por exemplo `openssl rand -base64 32`. Protege o token renovado e gera o código dos clientes |
 | `TELEGRAM_BOT_TOKEN` | Bot que manda os avisos |
 
 5. No Cloudflare Zero Trust, crie um aplicativo Access para o endereço do painel, só com os e-mails autorizados. Ligue também um modo de entrada, como o código por e-mail (One-time PIN). Preencha `ACCESS_TIME` (`nome.cloudflareaccess.com`) no `wrangler.jsonc`, publique e só depois grave `ACCESS_AUD` (o "Application Audience") com `npx wrangler secret put ACCESS_AUD`. Se uma versão antiga, com `ACCESS_AUD` em `vars`, for publicada, ela apaga o valor: publique a atual e grave de novo. Ele não é segredo, mas a checagem do repositório o confunde com uma chave.

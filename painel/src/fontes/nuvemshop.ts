@@ -1,6 +1,7 @@
 import type { Centavos, Contexto, Sentenca, Situacao, Tarefa } from "../tipos.ts";
 import { ErroServico } from "../tipos.ts";
 import { ratear, soma } from "../calculo.ts";
+import { cuponsDe, gravarCompras, lerCompras, siglaDoEstado } from "../clientes.ts";
 import { serieDaPeca, tipoDaPeca } from "../classificar.ts";
 import { DIA, MINUTO, diaDe, inicioDoDia } from "../datas.ts";
 import { chamar, lerJson } from "../http.ts";
@@ -10,12 +11,14 @@ import { enfileirar, recalcular } from "../recalculo.ts";
 // Cada pedido pode pedir mais uma chamada, e o plano grátis permite 50 por execução
 const PEDIDOS_POR_PAGINA = 40;
 const PRODUTOS_POR_PAGINA = 100;
+const HISTORICO_POR_PAGINA = 100;
 const SOBREPOSICAO_MS = 5 * MINUTO;
-// Sem contato, endereço nem documento do cliente. O que vier a mais nas entregas é descartado em `traduzirPedido`.
+// Sem nome, telefone nem endereço. Documento e e-mail viram um código em `lerCompras` e somem aqui mesmo.
+// O que vier a mais nas entregas é descartado em `traduzirPedido`, que só tira delas a sigla do estado.
+const CAMPOS_COMPRA = ["id", "status", "payment_status", "shipping_status", "created_at", "paid_at", "contact_identification", "contact_email"];
 // `fulfillment_orders` e `transactions` só valem em `aggregates`: não são campos do pedido, e a loja recusa com 404.
 const CAMPOS_PEDIDO = [
-  "id", "number", "status", "payment_status", "payment_details", "shipping_status", "total", "created_at",
-  "paid_at", "updated_at", "products", "fulfillments",
+  ...CAMPOS_COMPRA, "number", "payment_details", "total", "updated_at", "products", "fulfillments", "coupon", "discount_coupon", "billing_province",
 ].join(",");
 const ENVIADOS = new Set(["DISPATCHED", "IN_TRANSIT_TO_PICKUP", "READY_FOR_PICKUP", "DELIVERED"]);
 const LIQUIDADAS = new Set(["paid", "partially_refunded", "refunded"]);
@@ -144,6 +147,7 @@ export function traduzirPedido(bruto: any) {
     : pagamento === "refunded" ? "devolvido"
     : enviado ? "enviado" : "pago";
 
+  const cupom = cuponsDe(bruto.coupon);
   const quantidades = produtos.map((p) => numero(p.quantity));
   if (quantidades.includes(0)) throw formato();
   const valores = ratear(receita, produtos.map((p, i) => centavos(p.price) * quantidades[i]));
@@ -156,6 +160,8 @@ export function traduzirPedido(bruto: any) {
     forma: typeof bruto.payment_details?.method === "string" ? bruto.payment_details.method : null,
     parcelas: Number(bruto.payment_details?.installments) || null,
     taxaConfirmada,
+    uf: listas.flat().map((e) => siglaDoEstado(e?.destination?.province?.code) ?? siglaDoEstado(e?.destination?.province?.name)).find(Boolean) ?? siglaDoEstado(bruto.billing_province),
+    cupom, descontoCupom: cupom ? centavos(bruto.discount_coupon ?? 0) : null,
     itens: produtos.map((p, i) => {
       const nome = String(p.name_without_variants || p.name || "Produto sem nome");
       return {
@@ -173,7 +179,8 @@ export function traduzirPedido(bruto: any) {
 
 const campo = (nome: string) => `json_extract(value, '$.${nome}')`;
 
-type PedidoLido = ReturnType<typeof traduzirPedido>;
+type DoSite = "uf" | "cupom" | "descontoCupom";
+type PedidoLido = Omit<ReturnType<typeof traduzirPedido>, DoSite> & Partial<Pick<ReturnType<typeof traduzirPedido>, DoSite>>;
 
 function traduzirPagina(brutos: any[]): PedidoLido[] {
   return brutos.map((bruto) => {
@@ -201,15 +208,16 @@ export async function gravarPedidos(ctx: Contexto, pedidos: PedidoLido[], canal 
       on conflict (id) do nothing`).bind(agora, itens),
     ctx.banco.prepare(`
       insert into pedidos (id, numero, situacao, criado_em, pago_em, enviado_em, receita, estornado,
-        frete_cliente, frete_loja, forma_pagamento, parcelas, taxa_confirmada, atualizado_em, canal, ajustado_por)
+        frete_cliente, frete_loja, forma_pagamento, parcelas, taxa_confirmada, uf, cupom, desconto_cupom, atualizado_em, canal, ajustado_por)
       select ${campo("id")}, ${["numero", "situacao", "criadoEm", "pagoEm", "enviadoEm", "receita", "estornado",
-        "freteCliente", "freteLoja", "forma", "parcelas", "taxaConfirmada"].map(campo).join(", ")}, ?, ?, ?
+        "freteCliente", "freteLoja", "forma", "parcelas", "taxaConfirmada", "uf", "cupom", "descontoCupom"].map(campo).join(", ")}, ?, ?, ?
       from json_each(?) where true
       on conflict (id) do update set
         numero = excluded.numero, situacao = excluded.situacao, criado_em = excluded.criado_em, pago_em = excluded.pago_em,
         enviado_em = excluded.enviado_em, receita = excluded.receita, estornado = excluded.estornado,
         frete_cliente = excluded.frete_cliente, frete_loja = excluded.frete_loja, forma_pagamento = excluded.forma_pagamento,
-        parcelas = excluded.parcelas, taxa_confirmada = excluded.taxa_confirmada, atualizado_em = excluded.atualizado_em,
+        parcelas = excluded.parcelas, taxa_confirmada = excluded.taxa_confirmada,
+        uf = excluded.uf, cupom = excluded.cupom, desconto_cupom = excluded.desconto_cupom, atualizado_em = excluded.atualizado_em,
         ajustado_por = coalesce(excluded.ajustado_por, pedidos.ajustado_por), versao = pedidos.versao + 1, lucro = null, pendencias = '[]'`,
     ).bind(agora, canal, autor, cabecas),
     // Item tirado do pedido na loja sai daqui também
@@ -246,12 +254,40 @@ export const pedidos: Tarefa = {
       fields: CAMPOS_PEDIDO, per_page: String(PEDIDOS_POR_PAGINA), page: String(pagina),
     });
     await completarEnvios(ctx, lote);
-    await gravarPedidos(ctx, traduzirPagina(lote));
+    const lidos = traduzirPagina(lote);
+    // As compras entram no mesmo lote dos pedidos: ou valem os dois, ou nenhum
+    const pagos = new Map(lidos.map((p) => [p.id, p.situacao === "cancelado" ? null : p.pagoEm]));
+    await gravarPedidos(ctx, lidos, "site", null, gravarCompras(ctx, await lerCompras(ctx, lote, (bruto) => pagos.get(String(bruto.id)) ?? null)));
     if (lote.length === PEDIDOS_POR_PAGINA) {
       return { cursor: JSON.stringify({ desde, pagina: pagina + 1, inicio: comecou }), terminou: false };
     }
     const proximo = new Date(Date.parse(comecou) - SOBREPOSICAO_MS).toISOString();
     return { cursor: JSON.stringify({ desde: proximo, pagina: 1, inicio: null }), terminou: true };
+  },
+};
+
+/** Quando o pedido foi pago, se ele vale como compra. Um pedido antigo com data estranha fica de fora, em vez de prender a leitura. */
+function pagoNoHistorico(bruto: any): string | null {
+  const enviado = ["shipped", "delivered"].includes(bruto.shipping_status);
+  if (!LIQUIDADAS.has(bruto.payment_status) || (!enviado && (bruto.status === "cancelled" || bruto.payment_status === "refunded"))) return null;
+  const data = new Date(bruto.paid_at ?? bruto.created_at ?? NaN);
+  return Number.isNaN(data.getTime()) ? null : data.toISOString();
+}
+
+/** Lê uma vez todos os pedidos da loja, só para saber quem já tinha comprado. Eles não entram em `pedidos`. */
+export const historico: Tarefa = {
+  fonte: "nuvemshop-clientes",
+  intervaloMin: null,
+  configurada: (ctx) => configurada(ctx) && Boolean(ctx.config.cifraChave),
+  async executar(ctx, cursor) {
+    const pagina = Number(cursor ?? 1);
+    const lote = await lerPagina(ctx, "orders", {
+      status: "any", fields: CAMPOS_COMPRA.join(","), per_page: String(HISTORICO_POR_PAGINA), page: String(pagina),
+    });
+    const compras = gravarCompras(ctx, await lerCompras(ctx, lote, pagoNoHistorico));
+    if (compras.length) await ctx.banco.batch(compras);
+    const terminou = lote.length < HISTORICO_POR_PAGINA;
+    return { cursor: terminou ? null : String(pagina + 1), terminou };
   },
 };
 

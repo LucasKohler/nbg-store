@@ -1,7 +1,8 @@
 // Painel local com dados inventados, sem internet e sem conta: `node painel/previa.ts` abre em http://localhost:8790
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { pedidos } from "./src/fontes/nuvemshop.ts";
+import { executarCiclo } from "./src/fila.ts";
+import { historico, pedidos } from "./src/fontes/nuvemshop.ts";
 import { atender } from "./src/index.ts";
 import { gravarLeituras } from "./src/medidas.ts";
 import type { Teste } from "./test/apoio.ts";
@@ -35,8 +36,15 @@ export async function semear(t: Teste): Promise<void> {
     { paid_at: "2026-11-05T13:00:00+0000", products: [oversized], total: "124.90" },
     { paid_at: "2026-11-12T22:00:00+0000" },
   ];
-  t.rede = redeDaLoja(lista.map((p, i) => pedidoLoja({ id: i + 1, number: 1041 + i, paid_at: `2026-12-${20 - i}T13:00:00+0000`, ...p })));
+  // De quem, de onde e com que cupom. Quem comprou em 18/12 volta em 20/12
+  const cupom = { coupon: [{ id: 1, code: "GEEK10" }], discount_coupon: "10.00" };
+  const origens = [
+    { contact_email: "a@exemplo.com", billing_province: "Paraná", ...cupom }, { contact_email: "b@exemplo.com", billing_province: "São Paulo" },
+    { contact_email: "a@exemplo.com", billing_province: "Paraná", ...cupom }, { billing_province: "Paraná" }, { contact_email: "c@exemplo.com", billing_province: "Bahia" },
+  ];
+  t.rede = redeDaLoja(lista.map((p, i) => pedidoLoja({ id: i + 1, number: 1041 + i, paid_at: `2026-12-${20 - i}T13:00:00+0000`, ...origens[i], ...p })));
   await pedidos.executar(t.ctx, null);
+  await executarCiclo(t.ctx, [historico]);
 
   t.banco.db.exec(`
     insert into gastos_fixos (nome, valor, vale_desde, criado_por, criado_em) values ('Plano da loja', 3100, '2026-11', 'teste', '2026-11-01T12:00:00Z'), ('Aplicativos', 1550, '2026-12', 'teste', '2026-12-01T12:00:00Z');

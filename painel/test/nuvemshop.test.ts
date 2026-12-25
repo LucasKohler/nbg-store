@@ -238,7 +238,7 @@ test("um pedido em formato inesperado falha a página inteira, sem gravar nada",
   assert.equal(t.banco.um("select count(*) as n from pecas").n, 0);
 });
 
-test("os dados do cliente não são pedidos nem gravados", async () => {
+test("os dados do cliente não são gravados, e só o necessário é pedido", async () => {
   const t = preparar();
   const cliente = { name: "Maria Silva", phone: "21999998888", email: "maria@exemplo.com", identification: "111.222.333-44", address: "Rua das Flores" };
   await ler(t, pedidoLoja({
@@ -247,7 +247,7 @@ test("os dados do cliente não são pedidos nem gravados", async () => {
   }));
   assert.equal(t.banco.um("select count(*) as n from pedidos").n, 1);
   assert.doesNotMatch(t.banco.despejo(), /Maria|99998888|maria@|111\.222|Flores/);
-  assert.doesNotMatch(t.fora()[0].url.searchParams.get("fields")!, /contact|customer|address|note/);
+  assert.doesNotMatch(t.fora()[0].url.searchParams.get("fields")!, /contact_(name|phone)|customer|address|note/);
   assert.equal(t.fora()[0].url.searchParams.get("aggregates"), "fulfillment_orders,transactions");
   assert.equal(t.fora()[0].cabecalhos.get("authorization"), "Bearer segredo-loja");
   assert.doesNotMatch(t.fora()[0].url.href, /segredo/);
