@@ -124,9 +124,11 @@ test("erro que insiste na consulta de um pedido não prende a página", async ()
     t.rede = () => ({ status: 500 });
     for (let vez = 0; vez < 3; vez++) await ciclo();
     t.rede = ({ url }) => (url.pathname.endsWith("/orders") ? { corpo: lista } : defeito);
-    await ciclo();
-    assert.equal(lidos(), 0);
-    assert.match(t.banco.um("select ultimo_erro from tarefas").ultimo_erro, /^nuvemshop (500|formato) frete$/);
+    for (const vez of [1, 2, 3]) {
+      await ciclo();
+      assert.equal(lidos(), 0);
+      assert.match(t.banco.um("select ultimo_erro from tarefas").ultimo_erro, new RegExp(`^nuvemshop (500|formato) frete ${vez}$`));
+    }
     await ciclo();
     assert.deepEqual([lidos(), linha(t, "1").frete_loja, linha(t, "2").frete_loja], [2, null, 0]);
     assert.equal(t.banco.um("select falhas from tarefas").falhas, 0);

@@ -82,9 +82,10 @@ function somarFrete(envios: any[], campo: Custo): number | null {
 
 /** A lista pode trazer os envios sem os valores do frete. Eles vêm completos na consulta de cada pedido. */
 async function completarEnvios(ctx: Contexto, brutos: any[]): Promise<void> {
-  const tarefa = await ctx.banco.prepare("select falhas, ultimo_erro from tarefas where fonte = 'nuvemshop-pedidos'").first<{ falhas: number; ultimo_erro: string | null }>();
+  const tarefa = await ctx.banco.prepare("select ultimo_erro from tarefas where fonte = 'nuvemshop-pedidos'").first<{ ultimo_erro: string | null }>();
   // O erro passageiro refaz a página. O que insiste é de um pedido só, e não pode prender os outros
-  const insistiu = Boolean(tarefa && tarefa.falhas >= 3 && tarefa.ultimo_erro?.endsWith(" frete"));
+  // O próprio erro guarda quantas vezes seguidas o frete falhou: "nuvemshop 500 frete 2"
+  const falhasDoFrete = Number(/ frete (\d+)$/.exec(tarefa?.ultimo_erro ?? "")?.[1] ?? 0);
   let semPermissao = false;
   for (const bruto of brutos) {
     if (listasDeEnvio(bruto).some((envios) => CUSTOS.every((campo) => somarFrete(envios, campo) !== null))) continue;
@@ -98,7 +99,7 @@ async function completarEnvios(ctx: Contexto, brutos: any[]): Promise<void> {
       if (!(erro instanceof ErroServico)) throw erro;
       semPermissao = erro.codigo === 403;
       const doPedido = Number(erro.codigo) >= 500 || erro.codigo === "timeout" || erro.codigo === "formato";
-      if (!semPermissao && erro.codigo !== "404" && !(insistiu && doPedido)) throw new ErroServico("nuvemshop", `${erro.codigo} frete`);
+      if (!semPermissao && erro.codigo !== "404" && !(falhasDoFrete >= 3 && doPedido)) throw new ErroServico("nuvemshop", `${erro.codigo} frete ${falhasDoFrete + 1}`);
       if (erro.codigo !== "404") console.error(`frete não lido: nuvemshop ${erro.codigo}`);
     }
   }
