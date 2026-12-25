@@ -6,23 +6,51 @@
   <title>Painel NBG</title>
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@125,800&family=Hanken+Grotesk:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@125,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+  <!-- Só os ícones usados, em ordem alfabética, como o serviço exige -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=account_balance_wallet,arrow_back,bar_chart,calendar_today,check_circle,chevron_right,close,dashboard,download,error,expand_more,inventory_2,menu,movie,schedule,settings,shopping_bag,trending_down,trending_flat,trending_up,upload_file,warning&display=block">
   <link rel="stylesheet" href="/estilo.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="pular" href="#tela">Ir para o conteúdo</a>
-  <header>
-    <p class="marca">NBG <span>painel</span></p>
+  <aside class="nav-lateral">
+    <p class="marca"><span class="marca-selo" aria-hidden="true">N</span>NBG painel</p>
     <nav aria-label="Telas">
-      <a href="#hoje">Hoje</a>
-      <a href="#pedidos">Pedidos</a>
-      <a href="#produtos">Produtos</a>
-      <a href="#conteudo">Conteúdo</a>
-      <a href="#ajustes">Ajustes</a>
+      <a data-tela="geral" data-icone="dashboard">Visão geral</a>
+      <a data-tela="financeiro" data-icone="account_balance_wallet">Financeiro</a>
+      <a data-tela="vendas" data-icone="bar_chart">Vendas</a>
+      <a data-tela="pedidos" data-icone="shopping_bag">Pedidos</a>
+      <a data-tela="produtos" data-icone="inventory_2">Produtos</a>
+      <a data-tela="conteudo" data-icone="movie">Conteúdo</a>
+      <hr>
+      <a data-tela="importar" data-icone="upload_file">Importar</a>
+      <a data-tela="ajustes" data-icone="settings">Ajustes</a>
     </nav>
+    <p class="lido" data-icone="schedule" hidden></p>
+  </aside>
+  <header class="topo">
+    <p class="marca"><span class="marca-selo" aria-hidden="true">N</span>NBG painel</p>
+    <p class="lido" hidden></p>
   </header>
   <main id="tela" tabindex="-1"></main>
+  <nav class="barra-inferior" aria-label="Telas no celular">
+    <a data-tela="geral" data-icone="dashboard">Geral</a>
+    <a data-tela="financeiro" data-icone="account_balance_wallet">Finanças</a>
+    <a data-tela="vendas" data-icone="bar_chart">Vendas</a>
+    <a data-tela="produtos" data-icone="inventory_2">Peças</a>
+    <a data-tela="conteudo" data-icone="movie">Posts</a>
+    <button type="button" data-icone="menu" aria-haspopup="dialog">Menu</button>
+  </nav>
+  <dialog class="menu" aria-label="Menu">
+    <nav aria-label="Outras telas">
+      <a data-tela="pedidos" data-icone="shopping_bag">Pedidos</a>
+      <a data-tela="importar" data-icone="upload_file">Importar</a>
+      <a data-tela="ajustes" data-icone="settings">Ajustes</a>
+    </nav>
+    <form method="dialog"><button class="btn">Fechar</button></form>
+  </dialog>
+  <div class="recado" role="status"></div>
   <noscript>O painel precisa de JavaScript.</noscript>
 </body>
 </html>

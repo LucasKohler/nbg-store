@@ -1,6 +1,7 @@
 import type { Contexto } from "./tipos.ts";
 import { ErroServico } from "./tipos.ts";
 import { diaDe, diaValido } from "./datas.ts";
+import { CANAIS } from "./pecas.ts";
 
 /** Chama um serviço externo e devolve a resposta crua. Falha de rede vira código, sem a URL. */
 export async function chamar(ctx: Contexto, servico: string, url: string | URL, opcoes: RequestInit = {}): Promise<Response> {
@@ -60,4 +61,11 @@ export function periodo(ctx: Contexto, url: URL): { de: string; ate: string } {
   if (!diaValido(de)) throw new ErroCampo("de", "Data inválida.");
   if (!diaValido(ate) || ate < de) throw new ErroCampo("ate", "Data inválida.");
   return { de, ate };
+}
+
+/** Canal do filtro: vazio são todos. */
+export function lerCanal(url: URL): string {
+  const canal = url.searchParams.get("canal") ?? "";
+  if (canal && canal !== "site" && !Object.hasOwn(CANAIS, canal)) throw new ErroCampo("canal", "Canal inválido.");
+  return canal;
 }

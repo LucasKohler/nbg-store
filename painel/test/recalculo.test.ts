@@ -42,8 +42,8 @@ test("às 23h30 de São Paulo ainda é o mesmo dia e o mesmo mês", async () => 
   await ler(t, pedidoLoja({ paid_at: "2026-02-01T02:30:00+0000" }));
   await t.pedir("/api/ajustes/custos", custo("tipo:tradicional", 4000, "2026-02-01"));
   assert.equal(lucro(t), 4291);
-  const { mes, hoje, seteDias } = (await t.pedir("/api/resumo")).dados;
-  assert.deepEqual([mes.pedidos, hoje.pedidos, seteDias.pedidos], [0, 0, 1]);
+  const pedidosDe = async (consulta: string) => (await t.pedir(`/api/resumo${consulta}`)).dados.atual.pedidos;
+  assert.deepEqual([await pedidosDe(""), await pedidosDe("?de=2026-02-01&ate=2026-02-01"), await pedidosDe("?de=2026-01-26&ate=2026-02-01")], [0, 0, 1]);
   assert.equal((await t.pedir("/api/pedidos?de=2026-01-31&ate=2026-01-31")).dados.pedidos.length, 1);
   assert.equal((await t.pedir("/api/pedidos?de=2026-02-01&ate=2026-02-01")).dados.pedidos.length, 0);
 });

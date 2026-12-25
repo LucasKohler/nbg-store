@@ -76,22 +76,22 @@ export function dividir(linhas) {
   return lotes
 }
 
-export async function montar(area, { criar, buscarJson, campo, formulario, filtros, parametros, ir }) {
+export async function montar(area, { criar, por, buscarJson, campo, formulario, filtros, cabecalho, cartao, aviso, parametros, ir }) {
   const envio = ENVIOS[parametros.get('envio')] ? parametros.get('envio') : 'pedidos shopee'
   const [tipo, canal] = envio.split(' ')
   const escolha = filtros(parametros, [campo('O que vai enviar', 'envio', {}, ENVIOS)], ir)
   const texto = criar('textarea', { name: 'tabela', rows: 10, spellcheck: 'false', placeholder: COLUNAS[tipo].join(';') })
   const arquivo = criar('input', { type: 'file', accept: '.csv,.tsv,.txt', async onchange() { if (this.files[0]) texto.value = await this.files[0].text() } })
   const resultado = criar('div', { role: 'status' })
-  area.append(
-    criar('h1', {}, 'Importar'),
+  por(area,
+    cabecalho('Importar'),
     criar('p', { class: 'apagado' }, 'Para o que o painel não consegue ler sozinho. Uma IA pode preencher esta tela por você. Enviar a mesma tabela duas vezes não duplica nada.'),
     escolha,
-    criar('section', { class: 'cartao' }, criar('h2', {}, 'Colunas'),
+    cartao('1. Prepare a tabela com estas colunas', {},
       criar('p', {}, criar('code', { id: 'colunas' }, COLUNAS[tipo].join(';'))),
       criar('ul', {}, REGRAS[tipo].map((r) => criar('li', {}, r))),
       criar('p', { class: 'apagado' }, 'Não envie nome, endereço, telefone nem documento de clientes.')),
-    criar('section', { class: 'cartao' }, formulario([criar('label', {}, 'Arquivo CSV (opcional)', arquivo), criar('label', {}, 'Tabela', texto),
+    cartao('2. Escolha o arquivo ou cole a tabela', {}, formulario([criar('label', {}, 'Arquivo CSV (opcional)', arquivo), criar('label', {}, 'Tabela', texto),
       tipo === 'pedidos' && campo('Se o pedido já estiver no painel', 'trocar', {}, { '': 'Atualizar, com as mesmas peças', sim: 'Trocar a lista de peças' })], 'Enviar', async ({ tabela, trocar }) => {
       resultado.replaceChildren()
       const lotes = dividir(montarLinhas(tabela, tipo))
@@ -99,7 +99,7 @@ export async function montar(area, { criar, buscarJson, campo, formulario, filtr
       const faltaram = []
       const contar = () => resultado.replaceChildren(
         criar('p', {}, `${gravados} ${tipo === 'videos' ? 'vídeo(s)' : 'pedido(s)'} gravado(s).`),
-        faltaram.length ? criar('p', { class: 'aviso' }, `Pedidos que ainda não estão no painel: ${faltaram.join(', ')}. Envie primeiro a tabela de pedidos.`) : '')
+        faltaram.length ? aviso('atencao', `Pedidos que ainda não estão no painel: ${faltaram.join(', ')}. Envie primeiro a tabela de pedidos.`) : '')
       for (const linhas of lotes) {
         // Se um lote falhar, os anteriores já estão gravados e a contagem fica na tela
         const r = await buscarJson('/api/importar', { tipo, canal, linhas, trocar: trocar === 'sim' })

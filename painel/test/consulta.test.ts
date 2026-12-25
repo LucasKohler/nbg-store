@@ -16,22 +16,78 @@ test("o resumo separa o incompleto do lucro e da margem", async () => {
   const t = preparar();
   cadastrarCustos(t.banco);
   await ler(t, pedidoLoja({ id: 1, paid_at: HOJE }), pedidoLoja({ id: 2, paid_at: HOJE }), pedidoLoja({ id: 3, paid_at: HOJE, fulfillment_orders: [envio(0, null)] }), pedidoLoja({ id: 4, paid_at: HOJE, status: "cancelled" }));
-  const { hoje, seteDias, mes } = (await t.pedir("/api/resumo")).dados;
-  assert.deepEqual(hoje, { vendas: 26970, pedidos: 3, lucro: 8582, margem: 8582 / 17980, incompletos: { total: 1, motivos: { frete: 1 } } });
-  assert.deepEqual([seteDias, mes], [hoje, hoje]);
+  const { atual, pendencias } = (await t.pedir("/api/resumo")).dados;
+  assert.deepEqual([atual.vendas, atual.pedidos, atual.medio, atual.lucro, atual.margem, atual.incompletos], [26970, 3, 8990, 8582, 8582 / 17980, { total: 1, motivos: { frete: 1 } }]);
+  // A conta só tem os completos, e as linhas somam o lucro
+  assert.equal(soma(Object.values(atual.conta)), 8582);
+  assert.deepEqual([atual.conta.pecas, atual.conta.custo, atual.taxasEstimadas], [17980, -7000, 2]);
+  assert.deepEqual(pendencias.motivos, [{ motivo: "frete", total: 1, desde: "2026-12-20" }]);
+  assert.deepEqual(pendencias.enviar, { total: 3, desde: "2026-12-20" });
 });
 
-test("sete dias alcançam o mês anterior", async () => {
+test("o período compara com os mesmos dias do mês anterior, ou com os dias logo antes", async () => {
+  const { periodoAnterior } = await import("../src/rotas/resumo.ts");
+  const casos = [
+    ["2026-12-01", "2026-12-24", "2026-11-01", "2026-11-24"], ["2026-12-01", "2026-12-31", "2026-11-01", "2026-11-30"],
+    ["2026-02-01", "2026-02-28", "2026-01-01", "2026-01-31"], ["2026-03-01", "2026-03-30", "2026-02-01", "2026-02-28"],
+    ["2026-01-01", "2026-01-10", "2025-12-01", "2025-12-10"], ["2026-12-18", "2026-12-24", "2026-12-11", "2026-12-17"],
+    ["2026-12-24", "2026-12-24", "2026-12-23", "2026-12-23"], ["2026-11-01", "2026-12-24", "2026-09-08", "2026-10-31"],
+  ];
+  for (const [de, ate, deAntes, ateAntes] of casos) assert.deepEqual(periodoAnterior(de, ate), { de: deAntes, ate: ateAntes }, `${de} a ${ate}`);
+
   const t = preparar({}, "2026-12-02T15:00:00.000Z");
   cadastrarCustos(t.banco);
-  await ler(t, pedidoLoja({ id: 1, paid_at: "2026-11-26T15:00:00Z" }), pedidoLoja({ id: 2, paid_at: "2026-11-25T15:00:00Z" }), pedidoLoja({ id: 3, paid_at: "2026-12-01T15:00:00Z" }));
-  const { hoje, seteDias, mes } = (await t.pedir("/api/resumo")).dados;
-  assert.deepEqual([hoje.pedidos, seteDias.pedidos, mes.pedidos], [0, 2, 1]);
+  await ler(t, pedidoLoja({ id: 1, paid_at: "2026-11-02T02:59:00Z" }), pedidoLoja({ id: 2, paid_at: "2026-11-03T03:00:00Z" }), pedidoLoja({ id: 3, paid_at: "2026-12-01T15:00:00Z", payment_details: { method: "credit_card", installments: 1 } }));
+  const r = (await t.pedir("/api/resumo")).dados;
+  assert.deepEqual([r.atual.pedidos, r.antes.pedidos, r.antes.de, r.antes.ate], [1, 1, "2026-11-01", "2026-11-02"]);
+  assert.deepEqual(r.dias.map((d: any) => [d.dia, d.vendas]), [["2026-12-01", 8990], ["2026-12-02", 0]]);
+  assert.deepEqual(r.meses.map((m: any) => [m.mes, m.pedidos]), [["2026-07", 0], ["2026-08", 0], ["2026-09", 0], ["2026-10", 0], ["2026-11", 2], ["2026-12", 1]]);
+  assert.equal(r.meses[0].lucro, null);
+  assert.deepEqual(r.formas, [{ regra: "cartao_1x", pedidos: 1, taxa: 367 / 8990, estimada: true }]);
+  // Criado às 14h de São Paulo de 10/12 (14h em UTC são 11h aqui), uma quinta-feira
+  assert.deepEqual([r.horarios[2][4], soma(r.horarios.flat())], [1, 1]);
 });
 
-test("sem vendas, zero e margem sem dado", async () => {
-  const { hoje } = (await preparar().pedir("/api/resumo")).dados;
-  assert.deepEqual([hoje.vendas, hoje.lucro, hoje.margem], [0, 0, null]);
+test("sem vendas, zero, margem sem dado e nada para comparar", async () => {
+  const { atual, antes, melhores } = (await preparar().pedir("/api/resumo")).dados;
+  assert.deepEqual([atual.vendas, atual.lucro, atual.margem, atual.medio, antes, melhores], [0, 0, null, null, null, []]);
+});
+
+test("o resumo filtra por canal e recusa filtro inválido", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja({ id: 1 }), pedidoLoja({ id: 2 }));
+  t.banco.db.exec("update pedidos set canal = 'shopee' where id = '2'");
+  const { atual, canais, formas } = (await t.pedir("/api/resumo?canal=shopee")).dados;
+  assert.deepEqual([atual.pedidos, canais.map((c: any) => c.canal), formas], [1, ["shopee"], []]);
+  assert.equal((await t.pedir("/api/resumo?canal=x")).status, 400);
+  assert.equal((await t.pedir("/api/resumo?de=2026-02-30")).status, 400);
+});
+
+test("a peça aberta mostra a conta por unidade, tamanhos, canais e dias", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja({ id: 1 }), pedidoLoja({ id: 2, total: "179.80", products: [produtoPedido({ quantity: 2, variant_values: ["GG", "Preto", "costas"] })] }),
+    pedidoLoja({ id: 3, products: [over], total: "124.90" }), pedidoLoja({ id: 4, fulfillment_orders: [envio(0, null)] }));
+  const p = (await t.pedir("/api/peca?id=11")).dados;
+  assert.deepEqual([p.nome, p.vendas.unidades, p.vendas.incompletas], ["Camiseta Goku - Dragon Ball", 4, 1]);
+  assert.deepEqual([p.tamanhos, p.canais, p.dias], [{ P: 2, GG: 2 }, { site: 4 }, { "2026-12-10": 4 }]);
+  const { lucro, custo, preco, margem, proporcional } = p.unidade;
+  const total = t.banco.um("select sum(lucro) as n from pedidos where id in ('1', '2')").n;
+  assert.deepEqual([preco, custo, lucro, margem], [8990, 3500, Math.round(total / 3), total / 26970]);
+  assert.ok(Math.abs(proporcional - 0.0499) < 0.0005);
+  assert.deepEqual([(await t.pedir("/api/peca?id=22&de=2026-01-01&ate=2026-01-31")).dados.unidade, (await t.pedir("/api/peca?id=nada")).status], [null, 404]);
+});
+
+test("produtos separam o que rende pouco, o que vende bem e o que está parado", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja({ id: 1, total: "269.70", products: [produtoPedido({ quantity: 3 })] }), pedidoLoja({ id: 2, products: [{ ...over, price: "70.00" }], total: "70.00" }),
+    pedidoLoja({ id: 3, paid_at: "2026-10-01T12:00:00Z", products: [produtoPedido({ id: 9, product_id: 99, name_without_variants: "Camiseta Velha - Naruto" })] }));
+  const { pecas, paradas } = (await t.pedir("/api/produtos")).dados;
+  assert.deepEqual(pecas.map((p: any) => [p.id, p.grupo]), [["11", "campea"], ["22", "rende_pouco"]]);
+  assert.deepEqual([paradas.total, paradas.pecas[0].id], [1, "99"]);
+  assert.equal((await t.pedir("/api/produtos?tipo=oversized")).dados.paradas.total, 0);
 });
 
 test("leitura parada há mais de 24 horas aparece como atrasada", async () => {
@@ -82,6 +138,9 @@ test("a lista de pedidos filtra por situação e pagina", async () => {
   const segunda = await ver("pagina=2");
   assert.deepEqual([segunda.pedidos.length, segunda.proxima], [10, null]);
   assert.equal((await ver("situacao=incompleto")).pedidos.length, 5);
+  assert.equal((await ver("situacao=sem_frete")).pedidos.length, 5);
+  assert.deepEqual(primeira.contagem, { todos: 60, pago: 60, sem_frete: 5, incompleto: 5, devolvido: 0, cancelado: 0 });
+  assert.deepEqual([primeira.pedidos[0].itens, primeira.pedidos[0].forma], [[{ nome: "Camiseta Goku - Dragon Ball", variacao: "P / Preta", quantidade: 1 }], "pix"]);
   assert.equal((await ver("situacao=cancelado")).pedidos.length, 0);
   assert.equal((await t.pedir("/api/pedidos?de=2026-02-30")).status, 400);
 });
@@ -191,7 +250,7 @@ test("frete do cliente ou estorno sem valor não vira venda inventada", async ()
   await ler(t, pedidoLoja({ id: 1, total: "109.90", fulfillment_orders: [envio(null, 18)] }));
   await ler(t, pedidoLoja({ id: 2, payment_status: "partially_refunded", transactions: [] }));
   await ler(t, pedidoLoja({ id: 3 }));
-  const { mes } = (await t.pedir("/api/resumo")).dados;
+  const { atual: mes } = (await t.pedir("/api/resumo")).dados;
   assert.deepEqual([mes.vendas, mes.pedidos, mes.incompletos.total], [8990, 3, 2]);
   const { pedidos } = (await t.pedir("/api/pedidos")).dados;
   assert.deepEqual(Object.fromEntries(pedidos.map((p: any) => [p.id, p.vendas])), { 1: null, 2: null, 3: 8990 });
@@ -234,4 +293,15 @@ test("ajuste recusado porque o item mudou no meio não grava nada, nem na fila",
     assert.deepEqual([r.status, frete_digitado, ajustado_por, lucro, t.banco.um("select voltou from itens").voltou], [404, null, null, 4291, 0]);
     assert.equal(t.banco.um("select count(*) as n from tarefas where fonte = 'recalculo'").n, 0);
   }
+});
+
+test("pedidos sem nenhum valor conhecido não viram venda zero", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja({ id: 1, paid_at: HOJE, total: "109.90", fulfillment_orders: [envio(null, 18)] }));
+  const { atual, dias } = (await t.pedir("/api/resumo")).dados;
+  assert.deepEqual([atual.vendas, atual.medio, atual.pedidos, dias.at(-1).vendas, dias.at(-2).vendas], [null, null, 1, null, 0]);
+  for (const id of [2, 3]) await ler(t, pedidoLoja({ id, paid_at: HOJE }));
+  const depois = (await t.pedir("/api/resumo")).dados;
+  assert.deepEqual([depois.atual.vendas, depois.dias.at(-1).vendas, depois.dias.at(-1).pedidos], [17980, 17980, 3]);
 });

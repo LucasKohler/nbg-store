@@ -32,6 +32,8 @@ export async function semear(t: Teste): Promise<void> {
     { payment_status: "refunded", fulfillment_orders: [envio(0, 18, { status: "DELIVERED" })] },
     { products: [caneca], total: "39.90" },
     { status: "cancelled" },
+    { paid_at: "2026-11-05T13:00:00+0000", products: [oversized], total: "124.90" },
+    { paid_at: "2026-11-12T22:00:00+0000" },
   ];
   t.rede = redeDaLoja(lista.map((p, i) => pedidoLoja({ id: i + 1, number: 1041 + i, paid_at: `2026-12-${20 - i}T13:00:00+0000`, ...p })));
   await pedidos.executar(t.ctx, null);
