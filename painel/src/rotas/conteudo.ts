@@ -1,5 +1,5 @@
 import type { Contexto, Rota } from "../tipos.ts";
-import { diaDe, diaValido, inicioDoDia } from "../datas.ts";
+import { diaDe, diaValido, inicioDoDia, somarDias } from "../datas.ts";
 import { ErroCampo, inteiro, json, lerCorpo, periodo } from "../http.ts";
 import { ligarPecas, pecasDoPost } from "../ligacao.ts";
 import type { Metrica } from "../medidas.ts";
@@ -7,6 +7,7 @@ import { METRICAS, gravarLeituras } from "../medidas.ts";
 
 const REDES = ["youtube", "instagram", "tiktok"];
 const LIMITE_POSTS = 100;
+const INTERACOES = ["curtidas", "comentarios", "compartilhamentos", "salvos"];
 
 /** Views ganhas em cada dia, por rede: a diferença entre uma leitura do post e a anterior. */
 export async function viewsPorDia(ctx: Contexto, de: string, ate: string, rede: string) {
@@ -39,27 +40,54 @@ async function mostrar(ctx: Contexto, url: URL) {
   const { de, ate } = periodo(ctx, url);
   const rede = url.searchParams.get("rede") ?? "";
   if (rede && !REDES.includes(rede)) throw new ErroCampo("rede", "Rede inválida.");
-  const ler = async (sql: string) => (await ctx.banco.prepare(sql).bind(de, ate, rede).all<Record<string, any>>()).results ?? [];
+  const todos = url.searchParams.get("posts") === "todos";
+  // Cada rede escreve o fim do horário de um jeito ("Z", ".000Z", "+0000"), sempre em UTC: compara só até os segundos
+  const [inicio, fim] = todos ? [null, null] : [inicioDoDia(de), inicioDoDia(somarDias(ate, 1))].map((d) => d.slice(0, 19));
+  const ler = async <T = Record<string, any>>(sql: string, ...valores: unknown[]) => (await ctx.banco.prepare(sql).bind(...valores).all<T>()).results ?? [];
+  const daRede = "(?1 = '' or p.rede = ?1)";
+  const escolhidos = `${daRede} and (?2 is null or (substr(p.publicado_em, 1, 19) >= ?2 and substr(p.publicado_em, 1, 19) < ?3))`;
 
-  // Último registro até o fim do período, contra o último número de antes dele (ou o primeiro de dentro, se não houver).
-  // A base é por métrica, porque a rede pode deixar de informar uma delas em algum dia
+  // O ganho compara o último registro até o fim do período com o último número de antes dele (ou o primeiro de dentro, se
+  // não houver). A base é por métrica, porque a rede pode deixar de informar uma delas em algum dia
   const base = (m: Metrica) => `coalesce(
-    (select ${m} from medidas a where a.post_id = r.id and a.dia < ?1 and a.${m} is not null order by a.dia desc limit 1),
-    (select ${m} from medidas a where a.post_id = r.id and a.dia >= ?1 and a.dia < r.fim and a.${m} is not null order by a.dia limit 1))`;
-  const linhas = await ler(`
-    with ultimos as (
-      select p.*, (select max(dia) from medidas m where m.post_id = p.id and m.dia <= ?2) as fim
-      from posts p where ?3 = '' or p.rede = ?3
-    )
-    select r.*, ${METRICAS.map((m) => `b.${m} as total_${m}, case when r.fim >= ?1 then b.${m} - ${base(m)} end as ganho_${m}`).join(", ")}
-    from ultimos r join medidas b on b.post_id = r.id and b.dia = r.fim
-    order by ganho_views is null, ganho_views desc, total_views desc limit ${LIMITE_POSTS}`);
-  const serie = await viewsPorDia(ctx, de, ate, rede);
+    (select ${m} from medidas a where a.post_id = r.id and a.dia < ?4 and a.${m} is not null order by a.dia desc limit 1),
+    (select ${m} from medidas a where a.post_id = r.id and a.dia >= ?4 and a.dia < r.fim and a.${m} is not null order by a.dia limit 1))`;
+  const [linhas, somas, medindo, [semData], serie] = await Promise.all([
+    ler(`
+      with escolhidos as (
+        select p.*, (select max(dia) from medidas m where m.post_id = p.id) as ultimo,
+          (select max(dia) from medidas m where m.post_id = p.id and m.dia between ?4 and ?5) as fim
+        from posts p where ${escolhidos}
+      )
+      select r.*, ${METRICAS.map((m) => `u.${m} as total_${m}, f.${m} - ${base(m)} as ganho_${m}`).join(", ")}
+      from escolhidos r join medidas u on u.post_id = r.id and u.dia = r.ultimo left join medidas f on f.post_id = r.id and f.dia = r.fim
+      order by ${todos ? "ganho_views is null, ganho_views desc, " : ""}total_views desc, r.publicado_em desc limit ${LIMITE_POSTS}`, rede, inicio, fim, de, ate),
+    // O engajamento só conta post com views e com alguma interação informada
+    ler<{ rede: string; posts: number; views: number | null; interacoes: number | null; vistas: number | null }>(`
+      select rede, count(*) as posts, sum(views) as views, sum(case when views > 0 then interacoes end) as interacoes, sum(case when interacoes is not null then views end) as vistas from (
+        select p.rede, m.views, case when coalesce(${INTERACOES.map((i) => `m.${i}`).join(", ")}) is not null then ${INTERACOES.map((i) => `coalesce(m.${i}, 0)`).join(" + ")} end as interacoes
+        from posts p join medidas m on m.post_id = p.id and m.dia = (select max(dia) from medidas x where x.post_id = p.id) where ${escolhidos}
+      ) group by rede`, rede, inicio, fim),
+    ler<{ rede: string; desde: string }>(`select p.rede, min(m.dia) as desde from medidas m join posts p on p.id = m.post_id where ${daRede} and m.views is not null group by p.rede`, rede),
+    ler<{ total: number }>(`select count(*) as total from posts p where ${daRede} and p.publicado_em is null`, rede),
+    viewsPorDia(ctx, de, ate, rede),
+  ]);
   return {
+    periodo: { de, ate },
     posts: linhas.map((l) => ({
-      id: l.id, rede: l.rede, titulo: l.titulo, link: l.link, publicadoEm: l.publicado_em, lidoEm: l.fim,
+      id: l.id, rede: l.rede, titulo: l.titulo, link: l.link, publicadoEm: l.publicado_em, lidoEm: l.ultimo,
       metricas: Object.fromEntries(METRICAS.map((m) => [m, { total: l[`total_${m}`], ganho: l[`ganho_${m}`] }])),
     })),
+    redes: medindo.map(({ rede, desde }) => {
+      const soma = somas.find((s) => s.rede === rede);
+      const dias = serie.filter((d) => d.rede === rede);
+      return {
+        rede, desde, posts: soma?.posts ?? 0, views: soma ? soma.views : 0, engajamento: soma?.vistas ? soma.interacoes! / soma.vistas : null,
+        // De todos os posts da rede, e não só dos publicados no período
+        ganho: dias.length ? dias.reduce((s, d) => s + d.views, 0) : null,
+      };
+    }),
+    semData: todos ? 0 : semData.total,
     serie,
   };
 }

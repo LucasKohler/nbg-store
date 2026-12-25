@@ -24,6 +24,25 @@ O painel MUST guardar um registro por post e por dia, com os totais informados p
 - **WHEN** a rede corrige o total para menos
 - **THEN** o ganho aparece negativo, sem ser escondido
 
+### Requirement: Posts do período
+A tela Conteúdo MUST mostrar os posts publicados no período, com o total da última leitura, e deixar os outros em "Todos os posts". O crescimento MUST aparecer separado, com o dia em que a medição começou.
+
+#### Scenario: Post de outro ano
+- **WHEN** o período é 2026 e a rede tem um post de 2020
+- **THEN** o post não entra na lista nem nos totais, e aparece em "Todos os posts" com o ano na data
+
+#### Scenario: Mais de 100 posts
+- **WHEN** o período tem 118 posts de uma rede
+- **THEN** a quantidade, as views e o engajamento contam os 118, e a lista mostra 100 e diz isso
+
+#### Scenario: Só uma leitura
+- **WHEN** a rede foi lida uma vez só
+- **THEN** as views dos posts aparecem, e o crescimento diz que ainda não há duas leituras e desde quando mede
+
+#### Scenario: Post sem data de publicação
+- **WHEN** um vídeo do TikTok foi digitado sem a data
+- **THEN** ele fica em "Todos os posts", e a tela avisa quantos estão assim
+
 ### Requirement: Métrica ausente não é zero
 O painel MUST diferenciar métrica não informada de métrica igual a zero.
 
