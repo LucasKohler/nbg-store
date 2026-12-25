@@ -213,7 +213,8 @@ test("TikTok: números digitados em outra semana somam ao histórico do mesmo po
   const { posts } = await ver(t, "?rede=tiktok&posts=todos");
   assert.equal(posts.length, 1);
   assert.deepEqual([posts[0].titulo, posts[0].link, posts[0].metricas.views], ["Prensa", video, { total: 250, ganho: 150 }]);
-  assert.deepEqual(posts[0].metricas.curtidas, { total: null, ganho: null });
+  // O segundo envio veio sem as curtidas: vale o último número informado
+  assert.deepEqual(posts[0].metricas.curtidas, { total: 0, ganho: null });
   assert.equal(t.banco.um("select digitado_por from medidas").digitado_por, EMAIL);
 });
 
@@ -305,4 +306,24 @@ test("o crescimento da rede soma também os posts de antes do período", async (
   // A última leitura vale para o total, mesmo com o período terminando antes dela
   const ontem = await ver(t, "?de=2026-12-01&ate=2026-12-20");
   assert.deepEqual([ontem.posts[0].metricas.views, ontem.redes[0].ganho], [{ total: 130, ganho: null }, null]);
+});
+
+test("leitura sem um dos números não apaga o total, o ganho nem a soma da rede", async () => {
+  const t = preparar();
+  // 1.000 em 20/12, 1.300 em 21/12 e, em 22/12, só as curtidas
+  for (const metricas of [{ views: 1000 }, { views: 1300, curtidas: 13 }, { views: null, curtidas: 26 }]) {
+    await gravarLeituras(t.ctx, [leitura(null, { metricas })]);
+    t.avancar(DIA);
+  }
+  const { posts, redes, serie } = await ver(t, "?de=2026-12-21&ate=2026-12-22&posts=todos");
+  assert.deepEqual([posts[0].metricas.views, posts[0].metricas.curtidas], [{ total: 1300, ganho: 300 }, { total: 26, ganho: 13 }]);
+  assert.deepEqual([redes[0].views, redes[0].engajamento, redes[0].ganho, serie.length], [1300, 0.02, 300, 1]);
+});
+
+test("rede lida sem nenhuma view informada continua nos cartões, com as views sem dado", async () => {
+  const t = preparar();
+  await gravarLeituras(t.ctx, [leitura(null, { id: "instagram:1", rede: "instagram", metricas: { curtidas: 5 } })]);
+  const { posts, redes } = await ver(t);
+  assert.equal(posts.length, 1);
+  assert.deepEqual(redes, [{ rede: "instagram", desde: null, posts: 1, views: null, engajamento: null, ganho: null }]);
 });

@@ -7,7 +7,7 @@ import { METRICAS, gravarLeituras } from "../medidas.ts";
 
 const REDES = ["youtube", "instagram", "tiktok"];
 const LIMITE_POSTS = 100;
-const INTERACOES = ["curtidas", "comentarios", "compartilhamentos", "salvos"];
+const INTERACOES = ["curtidas", "comentarios", "compartilhamentos", "salvos"] as const;
 
 /** Views ganhas em cada dia, por rede: a diferença entre uma leitura do post e a anterior. */
 export async function viewsPorDia(ctx: Contexto, de: string, ate: string, rede: string) {
@@ -45,31 +45,34 @@ async function mostrar(ctx: Contexto, url: URL) {
   const [inicio, fim] = todos ? [null, null] : [inicioDoDia(de), inicioDoDia(somarDias(ate, 1))].map((d) => d.slice(0, 19));
   const ler = async <T = Record<string, any>>(sql: string, ...valores: unknown[]) => (await ctx.banco.prepare(sql).bind(...valores).all<T>()).results ?? [];
   const daRede = "(?1 = '' or p.rede = ?1)";
-  const escolhidos = `${daRede} and (?2 is null or (substr(p.publicado_em, 1, 19) >= ?2 and substr(p.publicado_em, 1, 19) < ?3))`;
+  const lidos = `${daRede} and exists (select 1 from medidas m where m.post_id = p.id)`;
+  const escolhidos = `${lidos} and (?2 is null or (substr(p.publicado_em, 1, 19) >= ?2 and substr(p.publicado_em, 1, 19) < ?3))`;
 
-  // O ganho compara o último registro até o fim do período com o último número de antes dele (ou o primeiro de dentro, se
-  // não houver). A base é por métrica, porque a rede pode deixar de informar uma delas em algum dia
-  const base = (m: Metrica) => `coalesce(
-    (select ${m} from medidas a where a.post_id = r.id and a.dia < ?4 and a.${m} is not null order by a.dia desc limit 1),
-    (select ${m} from medidas a where a.post_id = r.id and a.dia >= ?4 and a.dia < r.fim and a.${m} is not null order by a.dia limit 1))`;
+  // Tudo por métrica e com o último número informado, porque a rede pode deixar de informar uma delas em algum dia
+  const numeroDe = (m: Metrica, quando = "", ordem = "desc") => `(select a.${m} from medidas a where a.post_id = r.id and a.${m} is not null ${quando} order by a.dia ${ordem} limit 1)`;
+  // O ganho compara o último número do período com o último de antes dele (ou o primeiro de dentro, se for de outro dia)
+  const noPeriodo = "and a.dia between ?4 and ?5";
+  const ganhoDe = (m: Metrica) => `${numeroDe(m, noPeriodo)} - coalesce(${numeroDe(m, "and a.dia < ?4")}, ${numeroDe(m, `${noPeriodo}
+    and a.dia < (select max(z.dia) from medidas z where z.post_id = r.id and z.${m} is not null and z.dia between ?4 and ?5)`, "asc")})`;
+  const colunas = (metricas: readonly Metrica[]) => metricas.map((m) => `${numeroDe(m)} as total_${m}, ${ganhoDe(m)} as ganho_${m}`).join(", ");
+  const ordem = `${todos ? "ganho_views is null, ganho_views desc, " : ""}total_views desc, publicado_em desc`;
   const [linhas, somas, medindo, [semData], serie] = await Promise.all([
+    // Escolhe os posts só pelas views, e lê as outras métricas só dos escolhidos
     ler(`
-      with escolhidos as (
-        select p.*, (select max(dia) from medidas m where m.post_id = p.id) as ultimo,
-          (select max(dia) from medidas m where m.post_id = p.id and m.dia between ?4 and ?5) as fim
-        from posts p where ${escolhidos}
-      )
-      select r.*, ${METRICAS.map((m) => `u.${m} as total_${m}, f.${m} - ${base(m)} as ganho_${m}`).join(", ")}
-      from escolhidos r join medidas u on u.post_id = r.id and u.dia = r.ultimo left join medidas f on f.post_id = r.id and f.dia = r.fim
-      order by ${todos ? "ganho_views is null, ganho_views desc, " : ""}total_views desc, r.publicado_em desc limit ${LIMITE_POSTS}`, rede, inicio, fim, de, ate),
+      with r as (select p.* from posts p where ${escolhidos}),
+        lista as (select r.*, ${colunas(["views"])} from r order by ${ordem} limit ${LIMITE_POSTS})
+      select r.*, (select max(dia) from medidas m where m.post_id = r.id) as ultimo, ${colunas(METRICAS.filter((m) => m !== "views"))}
+      from lista r order by ${ordem}`, rede, inicio, fim, de, ate),
     // O engajamento só conta post com views e com alguma interação informada
     ler<{ rede: string; posts: number; views: number | null; interacoes: number | null; vistas: number | null }>(`
-      select rede, count(*) as posts, sum(views) as views, sum(case when views > 0 then interacoes end) as interacoes, sum(case when interacoes is not null then views end) as vistas from (
-        select p.rede, m.views, case when coalesce(${INTERACOES.map((i) => `m.${i}`).join(", ")}) is not null then ${INTERACOES.map((i) => `coalesce(m.${i}, 0)`).join(" + ")} end as interacoes
-        from posts p join medidas m on m.post_id = p.id and m.dia = (select max(dia) from medidas x where x.post_id = p.id) where ${escolhidos}
-      ) group by rede`, rede, inicio, fim),
-    ler<{ rede: string; desde: string }>(`select p.rede, min(m.dia) as desde from medidas m join posts p on p.id = m.post_id where ${daRede} and m.views is not null group by p.rede`, rede),
-    ler<{ total: number }>(`select count(*) as total from posts p where ${daRede} and p.publicado_em is null`, rede),
+      with r as (select p.id, p.rede from posts p where ${escolhidos}),
+        n as (select r.rede, ${["views" as const, ...INTERACOES].map((m) => `${numeroDe(m)} as ${m}`).join(", ")} from r),
+        t as (select rede, views, case when coalesce(${INTERACOES.join(", ")}) is not null then ${INTERACOES.map((i) => `coalesce(${i}, 0)`).join(" + ")} end as interacoes from n)
+      select rede, count(*) as posts, sum(views) as views, sum(case when views > 0 then interacoes end) as interacoes, sum(case when interacoes is not null then views end) as vistas
+      from t group by rede`, rede, inicio, fim),
+    ler<{ rede: string; desde: string | null }>(`
+      select p.rede, min(case when m.views is not null then m.dia end) as desde from medidas m join posts p on p.id = m.post_id where ${daRede} group by p.rede`, rede),
+    ler<{ total: number }>(`select count(*) as total from posts p where ${lidos} and p.publicado_em is null`, rede),
     viewsPorDia(ctx, de, ate, rede),
   ]);
   return {

@@ -129,7 +129,7 @@ test("se a gravação falhar, a tela avisa e libera os botões", async (t) => {
 });
 
 test("Conteúdo separa os posts do período dos antigos, com o ano na data e o crescimento à parte", async (t) => {
-  const { p, ir, cartao, cabe } = await abrir(t, "conteudo?de=2026-12-01&ate=2026-12-20", { sql: `
+  const { p, ir, cartao, cabe, teste } = await abrir(t, "conteudo?de=2026-12-01&ate=2026-12-20", { sql: `
     insert into posts (id, rede, publicado_em, titulo, link) values ('youtube:velho', 'youtube', '2020-10-31T12:00:00Z', 'Vídeo de 2020', 'https://youtu.be/v');
     insert into medidas (post_id, dia, views, curtidas) values ('youtube:velho', '2026-12-20', 59343, 1471);` });
   const linha = cartao("Seus posts").locator("tbody tr", { hasText: "Vídeo de 2020" });
@@ -139,6 +139,9 @@ test("Conteúdo separa os posts do período dos antigos, com o ano na data e o c
   await p.getByRole("link", { name: "Todos os posts" }).click();
   await linha.getByText("31/10/2020").waitFor();
   assert.ok(await cabe());
+  teste.banco.db.exec("update medidas set views = null where post_id like 'instagram:%'");
+  await ir("conteudo?de=2026-12-01&ate=2026-12-20&rede=instagram", "Conteúdo");
+  await cartao("Instagram").getByText("a rede ainda não informou as views").waitFor();
   // Mês sem post: a rede diz que não teve, em vez de "sem dado"
   await ir("conteudo?de=2026-01-01&ate=2026-01-31&rede=youtube", "Conteúdo");
   await cartao("YouTube").getByText("Nenhum post publicado neste período.").waitFor();

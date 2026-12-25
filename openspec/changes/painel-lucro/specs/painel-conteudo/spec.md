@@ -39,6 +39,10 @@ A tela Conteúdo MUST mostrar os posts publicados no período, com o total da ú
 - **WHEN** a rede foi lida uma vez só
 - **THEN** as views dos posts aparecem, e o crescimento diz que ainda não há duas leituras e desde quando mede
 
+#### Scenario: Número que falta na última leitura
+- **WHEN** a rede informou 1.300 views ontem e nenhuma hoje
+- **THEN** o total do post e o da rede continuam com 1.300, o último número informado
+
 #### Scenario: Post sem data de publicação
 - **WHEN** um vídeo do TikTok foi digitado sem a data
 - **THEN** ele fica em "Todos os posts", e a tela avisa quantos estão assim

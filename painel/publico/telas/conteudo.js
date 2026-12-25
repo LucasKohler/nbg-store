@@ -16,7 +16,7 @@ export async function montar(area, k) {
     return criar('section', { class: 'cartao c4' }, criar('h2', { class: `ponto-cor ${r}` }, REDES[r]), l ? [
       l.posts ? criar('div', { class: 'entre' }, dado(todos ? 'Posts' : 'Posts publicados', numero(l.posts)), dado('Views até hoje', numero(l.views)), dado('Engajamento', margem(l.engajamento)))
         : criar('p', { class: 'vazio' }, 'Nenhum post publicado neste período.'),
-      criar('p', { class: 'apagado' }, l.ganho === null ? `Crescimento: ainda sem duas leituras neste período. Medindo desde ${data(l.desde)}.`
+      criar('p', { class: 'apagado' }, !l.desde ? 'Crescimento: a rede ainda não informou as views.' : l.ganho === null ? `Crescimento: ainda sem duas leituras neste período. Medindo desde ${data(l.desde)}.`
         : `Crescimento no período, com os posts antigos: ${ganho(l.ganho)} views.${l.desde > periodo.de ? ` Medindo desde ${data(l.desde)}.` : ''}`),
     ] : criar('p', { class: 'vazio' }, 'Nenhum post lido ainda. ', criar('a', { href: r === 'tiktok' ? para('importar', { envio: 'videos tiktok' }) : para('ajustes', { aba: 'conexoes' }) }, r === 'tiktok' ? 'Enviar números' : 'Ver conexão')))
   }
@@ -36,7 +36,7 @@ export async function montar(area, k) {
     })),
     cartao('Seus posts', { lado: plural(total, 'post', 'posts') },
       semData > 0 && criar('p', { class: 'apagado' }, `${plural(semData, 'post', 'posts')} sem data de publicação: só em "Todos os posts".`),
-      posts.length ? [criar('p', { class: 'apagado' }, ['Total até a última leitura e, entre parênteses, quanto cresceu no período.',
+      posts.length ? [criar('p', { class: 'apagado' }, ['Último total informado pela rede e, entre parênteses, quanto cresceu no período.',
         total > posts.length && `Mostrando os ${posts.length} ${todos && serie.length ? 'que mais cresceram' : 'com mais views'}.`,
         comAnuncio && '"Com anúncio" é o total de views do Instagram com os anúncios; as outras colunas não contam anúncio.'].filter(Boolean).join(' ')),
         tabela('Posts', [['Post'], ['Rede'], ['Data'], ['Views', true], comAnuncio && ['Com anúncio', true], ['Curtidas', true], ['Comentários', true], ['Compart.', true], ['Salvos', true], ['Alcance', true]].filter(Boolean),
