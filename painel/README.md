@@ -1,6 +1,6 @@
 # Painel da NBG
 
-Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Instagram e no TikTok. Um Worker da Cloudflare com banco D1, no plano grátis, sem dependências. O painel **só lê** a loja e as redes.
+Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Instagram e no TikTok. Um Worker da Cloudflare com banco D1, no plano pago (US$ 5 por mês para a conta inteira), sem dependências. O painel **só lê** a loja e as redes.
 
 - Regras e contratos: `painel-lucro/`, `painel-gastos/` e `painel-clientes/`, em `openspec/changes/`
 - Testes: `npm test`, na raiz do repositório
@@ -9,7 +9,7 @@ Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Inst
 
 ## Como funciona
 
-A cada 15 minutos, o serviço roda **uma** tarefa: a mais atrasada entre pedidos (de hora em hora), produtos, YouTube e Instagram (uma vez por dia). Fonte sem segredo fica como "não configurada". Depois de três falhas seguidas sai um aviso no Telegram.
+A cada 15 minutos, o serviço roda por até 5 minutos as tarefas que estão na hora, da mais atrasada para a mais recente: pedidos (de hora em hora), produtos, YouTube e Instagram (uma vez por dia). A que falha espera a próxima vez. Fonte sem segredo fica como "não configurada". Depois de três falhas seguidas sai um aviso no Telegram.
 
 O lucro fica gravado em cada pedido. Custo e taxa novos valem a partir da data escolhida e refazem só os pedidos pagos dali em diante.
 

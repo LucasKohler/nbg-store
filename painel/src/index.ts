@@ -1,7 +1,7 @@
 import type { Contexto, Rota } from "./tipos.ts";
 import { identificar } from "./acesso.ts";
 import { configDeAmbiente } from "./config.ts";
-import { executarCiclo } from "./fila.ts";
+import { executarFila } from "./fila.ts";
 import { ErroCampo, json } from "./http.ts";
 import { ajustes } from "./rotas/ajustes.ts";
 import { clientes } from "./rotas/clientes.ts";
@@ -59,6 +59,6 @@ function contextoDe(env: Record<string, any>): Contexto {
 export default {
   fetch: (req: Request, env: Record<string, any>) => atender(req, contextoDe(env), env.ARQUIVOS),
   async scheduled(_evento: unknown, env: Record<string, any>) {
-    await executarCiclo(contextoDe(env), TAREFAS);
+    await executarFila(contextoDe(env), TAREFAS);
   },
 };
