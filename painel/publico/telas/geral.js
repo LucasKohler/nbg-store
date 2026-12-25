@@ -1,5 +1,5 @@
 /** Cada pendência leva direto para onde ela se resolve. */
-function pendencias({ pendencias: p, tarefas, hoje }, { MOTIVOS, para, plural, margem, diaCurto }) {
+function pendencias({ pendencias: p, tarefas, hoje, atual }, { MOTIVOS, para, plural, margem, diaCurto, nomeDoMes }) {
   const pedidos = (situacao, desde) => para('pedidos', { situacao, de: desde, ate: hoje, canal: '' })
   const paradas = tarefas.filter((t) => t.situacao === 'atrasada' && (t.ultimaOk || t.erro))
   return [
@@ -11,16 +11,27 @@ function pendencias({ pendencias: p, tarefas, hoje }, { MOTIVOS, para, plural, m
       if (['frete_cliente', 'estorno'].includes(motivo)) return ['atencao', 'Falta dado', frase, 'Ver pedidos', pedidos('incompleto', desde)]
       return ['atencao', 'Falta dado', frase, 'Cadastrar', para('ajustes', { aba: motivo === 'tipo' ? 'pecas' : '' })]
     }),
+    atual.faltaGasto && ['atencao', 'Falta dado', `Sem os gastos fixos de ${nomeDoMes(atual.faltaGasto)}, não dá para mostrar o lucro final`, 'Cadastrar', para('gastos', { mes: atual.faltaGasto })],
     ...p.margemBaixa.slice(0, 3).map((peca) => ['atencao', 'Margem baixa', `${peca.nome} vende com margem de ${margem(peca.margem)}`, 'Rever preço', para('peca', { id: peca.id })]),
   ].filter(Boolean)
 }
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, status, variacao, barras, proporcao, partesDaConta, lucroDe, linhas, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REDES } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, status, variacao, barras, proporcao, partesDaConta, diasDosGastos, lucroDe, linhas, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REDES } = k
   const r = await buscarJson(`/api/resumo?${parametros}`)
   const { atual, antes } = r
-  const lucro = lucroDe(atual)
-  const lucroAntes = antes && lucroDe(antes)
+  // Com os gastos cadastrados, o destaque é o que sobrou de verdade
+  const final = atual.lucroFinal !== null
+  const lucro = final ? atual.lucroFinal : lucroDe(atual)
+  const lucroAntes = antes && (final ? antes.lucroFinal : lucroDe(antes))
+  const margemAtual = final ? atual.margemFinal : atual.margem
+  const { gastos, incompletos } = atual
+  const notas = [
+    final && `${dinheiro(lucroDe(atual))} dos pedidos, menos ${dinheiro(gastos.totalAnuncios)} de anúncios e ${dinheiro(gastos.totalFixos)} de gastos fixos${diasDosGastos(gastos) ? ` (${diasDosGastos(gastos)})` : ''}.`,
+    incompletos.total > 0 && `${plural(incompletos.total, 'pedido está', 'pedidos estão')} fora do lucro por falta de dado.`,
+    atual.faltaGasto && 'Anúncios e gastos fixos ainda não entram.',
+    parametros.get('canal') && 'Anúncios e gastos fixos são da loja inteira e não entram no filtro de canal.',
+  ].filter(Boolean)
   const afazeres = pendencias(r, k)
   const kpi = (nome, valor, agora, passado, formatar, tela) => criar('section', { class: 'cartao kpi-cartao' },
     criar('div', { class: 'cartao-topo' }, criar('h2', {}, nome), criar('a', { href: para(tela), 'aria-label': `Ver ${nome.toLowerCase()}` }, 'Ver')),
@@ -31,15 +42,15 @@ export async function montar(area, k) {
     cabecalho('Visão geral', filtroDePeriodo(parametros, ir, { anterior: comparacao(antes) })),
     criar('div', { class: 'numeros' },
       criar('section', { class: 'cartao kpi-cartao' },
-        criar('div', { class: 'cartao-topo' }, criar('h2', {}, 'Lucro dos pedidos'), criar('a', { href: para('financeiro') }, 'Ver a conta')),
-        criar('div', { class: 'linha-valor' }, criar('p', { class: `destaque ${sinal(lucro) ?? ''}` }, dinheiro(lucro)), atual.margem !== null && criar('span', { class: 'apagado' }, `margem de ${margem(atual.margem)}`)),
-        criar('div', { class: 'linha-valor' }, variacao(lucro, lucroAntes), antes && criar('span', { class: 'apagado' }, `antes: ${dinheiro(lucroAntes)}`)),
-        criar('p', { class: 'apagado' }, atual.incompletos.total ? `${plural(atual.incompletos.total, 'pedido está', 'pedidos estão')} fora do lucro por falta de dado. Anúncios e gastos fixos ainda não entram.` : 'Anúncios e gastos fixos ainda não entram.')),
+        criar('div', { class: 'cartao-topo' }, criar('h2', {}, final ? 'Lucro final' : 'Lucro dos pedidos'), criar('a', { href: para('financeiro') }, 'Ver a conta')),
+        criar('div', { class: 'linha-valor' }, criar('p', { class: `destaque ${sinal(lucro) ?? ''}` }, dinheiro(lucro)), margemAtual !== null && criar('span', { class: 'apagado' }, `margem de ${margem(margemAtual)}`)),
+        criar('div', { class: 'linha-valor' }, variacao(lucro, lucroAntes), lucroAntes !== null && criar('span', { class: 'apagado' }, `antes: ${dinheiro(lucroAntes)}`)),
+        notas.length > 0 && criar('p', { class: 'apagado' }, notas.join(' '))),
       kpi('Vendas', dinheiro(atual.vendas), atual.vendas, antes?.vendas, dinheiro, 'vendas'),
       kpi('Pedidos', numero(atual.pedidos), atual.pedidos, antes?.pedidos, numero, 'pedidos'),
       kpi('Ticket médio', dinheiro(atual.medio), atual.medio, antes?.medio, dinheiro, 'vendas')),
     lucro !== null && atual.pedidos > 0 && cartao('Para onde foi cada venda', { lado: `Entrou ${dinheiro(conta.pecas + conta.freteCliente)} (peças ${dinheiro(conta.pecas)} + frete do cliente ${dinheiro(conta.freteCliente)})` },
-      proporcao('Para onde foi', partesDaConta(conta, lucro, atual.taxasEstimadas))),
+      proporcao('Para onde foi', partesDaConta(conta, lucro, atual.taxasEstimadas, final && gastos))),
     criar('div', { class: 'grade' },
       cartao('O que fazer agora', { classe: 'c5', lado: afazeres.length ? plural(afazeres.length, 'pendência', 'pendências') : '' }, afazeres.length
         ? criar('ul', { class: 'lista pendencias' }, afazeres.map(([tipo, nome, frase, botao, href], i) => criar('li', {}, criar('div', {}, status(tipo, nome), criar('p', {}, frase)), criar('a', { class: `btn ${i ? '' : 'principal'}`, href }, botao))))

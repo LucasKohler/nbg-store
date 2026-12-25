@@ -23,6 +23,8 @@ export function vendido(p: Pedido): number | null {
   return p.frete_cliente === null || p.estornado === null ? null : Math.max(0, p.receita - p.estornado);
 }
 export const margem = (lucro: number, receita: number) => (receita > 0 ? lucro / receita : null);
+/** Lucro de um grupo de pedidos. Com todos incompletos, não há o que somar. */
+export const lucroDe = (t: { pedidos: number; lucro: number; incompletos: { total: number } }) => (t.pedidos && t.incompletos.total === t.pedidos ? null : t.lucro);
 export const taxaDe = (p: Pedido) => p.taxa_confirmada ?? p.taxa_estimada;
 
 export async function ler<T>(ctx: Contexto, sql: string, ...valores: unknown[]): Promise<T[]> {
@@ -54,12 +56,13 @@ export function somarPedidos(pedidos: Pedido[], itens: Map<string, Item[]>) {
   for (const p of incompletos) for (const motivo of JSON.parse(p.pendencias) as Pendencia[]) motivos[motivo] = (motivos[motivo] ?? 0) + 1;
   const total = (valor: (p: Pedido) => number | null) => soma(completos.map((p) => valor(p)!));
   const lucro = total((p) => p.lucro);
+  const receitaCompleta = total(vendido);
   const conhecidos = pedidos.map(vendido).filter((v) => v !== null);
   // Com pedido no período e nenhum valor conhecido, zero seria falso
   const vendas = pedidos.length && !conhecidos.length ? null : soma(conhecidos);
   return {
     vendas, pedidos: pedidos.length, medio: conhecidos.length ? Math.round(vendas! / conhecidos.length) : null,
-    lucro, margem: margem(lucro, total(vendido)),
+    lucro, receitaCompleta, margem: margem(lucro, receitaCompleta),
     incompletos: { total: incompletos.length, motivos },
     conta: {
       pecas: total((p) => p.receita), freteCliente: total((p) => p.frete_cliente), estorno: -total((p) => p.estornado) || 0,
