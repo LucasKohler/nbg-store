@@ -262,3 +262,18 @@ test("dia sem o valor vendido não ganha ponto no zero do gráfico", async (t) =
   await p.locator(".dica", { hasText: "sem dado" }).waitFor();
   assert.equal(await p.locator("circle.ponto").count(), 0);
 });
+
+test("em monitor largo, todas as telas vão até a borda direita", async (t) => {
+  const { p, ir } = await abrir(t, "geral", { largura: 1920 });
+  for (const [hash, titulo] of Object.entries({ ...TELAS, gastos: "Gastos", fechar: "Fechar", "pedidos?pedido=2": "Pedido #1042", "peca?id=22": "Oversized Scorpion", "post?id=youtube:a": "Como nasce uma estampa" })) {
+    await ir(hash, titulo);
+    // 32 de margem; o último bloco da tela encosta nela
+    const sobra = await p.evaluate(() => {
+      const direitas = [...document.querySelectorAll("main > *")].map((e) => e.getBoundingClientRect().right);
+      return document.documentElement.clientWidth - 32 - Math.max(...direitas);
+    });
+    assert.ok(Math.abs(sobra) <= 1, `${hash} deixa ${sobra} pixels vazios`);
+    const ampliacoes = await p.evaluate(() => [...document.querySelectorAll(".grafico svg")].map((s: any) => s.getBoundingClientRect().width / s.viewBox.baseVal.width));
+    assert.ok(ampliacoes.every((a: number) => a < 1.15), `${hash} amplia o texto do gráfico: ${ampliacoes}`);
+  }
+});

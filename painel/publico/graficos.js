@@ -27,7 +27,8 @@ function teto(valor) {
   const base = 10 ** Math.floor(Math.log10(Math.max(1, valor)))
   return [1, 2, 2.5, 5, 10].map((n) => n * base).find((n) => n >= valor)
 }
-const larguraDe = (cheia) => (innerWidth < 700 ? 330 : cheia ? 1080 : 620)
+// Acima de 1504 pixels o desenho cresce com a tela, senão o texto é que cresceria
+const larguraDe = (cheia) => (innerWidth < 700 ? 330 : Math.round((cheia ? 1080 : 620) * Math.max(1, (innerWidth - 296) / 1208)))
 
 /**
  * Linhas por dia. `series`: [{ valores, classe }], a primeira é a principal.
