@@ -7,6 +7,32 @@ import { METRICAS, gravarLeituras } from "../medidas.ts";
 const REDES = ["youtube", "instagram", "tiktok"];
 const LIMITE_POSTS = 100;
 
+/** Views ganhas em cada dia, por rede: a diferença entre uma leitura do post e a anterior. */
+export async function viewsPorDia(ctx: Contexto, de: string, ate: string, rede: string) {
+  const { results = [] } = await ctx.banco.prepare(`
+    select rede, dia, sum(ganho) as views from (
+      select p.rede, m.dia, m.views - lag(m.views) over (partition by m.post_id order by m.dia) as ganho
+      from medidas m join posts p on p.id = m.post_id where (?3 = '' or p.rede = ?3) and m.dia <= ?2 and m.views is not null
+    ) where ganho is not null and dia >= ?1 group by rede, dia order by rede, dia`).bind(de, ate, rede).all<{ rede: string; dia: string; views: number }>();
+  return results;
+}
+
+/** Um post, com todas as leituras e a média de views dos outros 10 mais novos da mesma rede. */
+async function abrirPost(ctx: Contexto, id: string) {
+  const post = await ctx.banco.prepare("select * from posts where id = ?").bind(id).first<Record<string, any>>();
+  if (!post) return null;
+  const { results: leituras = [] } = await ctx.banco.prepare(
+    `select dia, ${METRICAS.join(", ")}, digitado_por is not null as digitado from medidas where post_id = ? order by dia`).bind(id).all();
+  const media = await ctx.banco.prepare(`
+    select avg(views) as views, count(*) as posts from (
+      select (select max(views) from medidas m where m.post_id = p.id) as views from posts p
+      where p.rede = ? and p.id <> ? order by p.publicado_em desc limit 10) where views is not null`).bind(post.rede, id).first<{ views: number | null; posts: number }>();
+  return {
+    id: post.id, rede: post.rede, titulo: post.titulo, link: post.link, publicadoEm: post.publicado_em, leituras,
+    media: media?.posts ? { views: Math.round(media.views!), posts: media.posts } : null,
+  };
+}
+
 async function mostrar(ctx: Contexto, url: URL) {
   const { de, ate } = periodo(ctx, url);
   const rede = url.searchParams.get("rede") ?? "";
@@ -26,11 +52,7 @@ async function mostrar(ctx: Contexto, url: URL) {
     select r.*, ${METRICAS.map((m) => `b.${m} as total_${m}, case when r.fim >= ?1 then b.${m} - ${base(m)} end as ganho_${m}`).join(", ")}
     from ultimos r join medidas b on b.post_id = r.id and b.dia = r.fim
     order by ganho_views is null, ganho_views desc, total_views desc limit ${LIMITE_POSTS}`);
-  const serie = await ler(`
-    select dia, sum(ganho) as views from (
-      select m.dia, m.views - lag(m.views) over (partition by m.post_id order by m.dia) as ganho
-      from medidas m join posts p on p.id = m.post_id where (?3 = '' or p.rede = ?3) and m.dia <= ?2 and m.views is not null
-    ) where ganho is not null and dia >= ?1 group by dia order by dia`);
+  const serie = await viewsPorDia(ctx, de, ate, rede);
   return {
     posts: linhas.map((l) => ({
       id: l.id, rede: l.rede, titulo: l.titulo, link: l.link, publicadoEm: l.publicado_em, lidoEm: l.fim,
@@ -73,6 +95,10 @@ async function gravarTiktok(ctx: Contexto, corpo: Record<string, unknown>, email
 export const conteudo: Rota = async (req, ctx, email) => {
   const url = new URL(req.url);
   if (req.method === "GET" && url.pathname === "/api/conteudo") return json(await mostrar(ctx, url));
+  if (req.method === "GET" && url.pathname === "/api/conteudo/post") {
+    const post = await abrirPost(ctx, url.searchParams.get("id") ?? "");
+    return post && json(post);
+  }
   if (req.method === "POST" && url.pathname === "/api/conteudo/tiktok") {
     await gravarTiktok(ctx, await lerCorpo(req), email);
     return json({ ok: true }, 201);

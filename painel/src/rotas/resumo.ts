@@ -1,0 +1,134 @@
+import type { Contexto } from "../tipos.ts";
+import { soma } from "../calculo.ts";
+import { DIA, diaDe, inicioDoDia, somarDias } from "../datas.ts";
+import { NOMES } from "../fila.ts";
+import { lerCanal, periodo } from "../http.ts";
+import { CANAIS } from "../pecas.ts";
+import { regraDaTaxa } from "../recalculo.ts";
+import type { Pedido } from "../somas.ts";
+import { VENDIDOS, ler, lerVendas, mostrar, somarPecas, somarPedidos, taxaDe, vendido } from "../somas.ts";
+import { TAREFAS } from "../tarefas.ts";
+import { viewsPorDia } from "./conteudo.ts";
+
+const MESES = 6;
+
+/** Os mesmos dias do mês anterior, se o período começa no dia 1 e fica nele; senão, os dias logo antes. */
+export function periodoAnterior(de: string, ate: string): { de: string; ate: string } {
+  if (de.endsWith("-01") && de.slice(0, 7) === ate.slice(0, 7)) {
+    const fim = somarDias(de, -1);
+    const mesInteiro = somarDias(ate, 1).endsWith("-01");
+    return { de: `${fim.slice(0, 8)}01`, ate: mesInteiro || ate.slice(8) > fim.slice(8) ? fim : fim.slice(0, 8) + ate.slice(8) };
+  }
+  const dias = (Date.parse(ate) - Date.parse(de)) / DIA + 1;
+  return { de: somarDias(de, -dias), ate: somarDias(de, -1) };
+}
+
+function porDia(pedidos: Pedido[], de: string, ate: string) {
+  const dias = new Map<string, { dia: string; vendas: number | null; pedidos: number }>();
+  for (let dia = de; dia <= ate; dia = somarDias(dia, 1)) dias.set(dia, { dia, vendas: 0, pedidos: 0 });
+  for (const p of pedidos) {
+    const linha = dias.get(diaDe(p.pago_em!))!;
+    const valor = vendido(p);
+    // O dia só fica sem dado se nenhum pedido dele tem o valor
+    if (valor !== null) linha.vendas = (linha.vendas ?? 0) + valor;
+    else if (!linha.pedidos) linha.vendas = null;
+    linha.pedidos++;
+  }
+  return [...dias.values()];
+}
+
+/** Pedidos e taxa por forma de pagamento. Só o site informa a forma. */
+function porForma(pedidos: Pedido[]) {
+  const formas = new Map<string, Pedido[]>();
+  for (const p of pedidos) {
+    if (p.canal !== "site") continue;
+    const regra = regraDaTaxa(p.forma_pagamento, p.parcelas) ?? "outro";
+    formas.set(regra, [...(formas.get(regra) ?? []), p]);
+  }
+  return [...formas].map(([regra, lista]) => {
+    const comTaxa = lista.filter((p) => taxaDe(p) !== null && p.frete_cliente !== null);
+    const pago = soma(comTaxa.map((p) => p.receita + p.frete_cliente!));
+    return {
+      regra, pedidos: lista.length, taxa: pago ? soma(comTaxa.map((p) => taxaDe(p)!)) / pago : null,
+      estimada: comTaxa.some((p) => p.taxa_confirmada === null),
+    };
+  }).sort((a, b) => b.pedidos - a.pedidos);
+}
+
+/** Pedidos por dia da semana (0 = domingo) e faixa de 4 horas, no fuso de São Paulo. */
+function porHorario(pedidos: Pedido[]): number[][] {
+  const mapa = Array.from({ length: 6 }, () => Array<number>(7).fill(0));
+  for (const p of pedidos) {
+    const local = new Date(Date.parse(p.criado_em) - 3 * 3600_000);
+    mapa[Math.floor(local.getUTCHours() / 4)][local.getUTCDay()]++;
+  }
+  return mapa;
+}
+
+export async function resumo(ctx: Contexto, url: URL) {
+  const { de, ate } = periodo(ctx, url);
+  const canal = lerCanal(url);
+  const hoje = diaDe(ctx.agora());
+  const anterior = periodoAnterior(de, ate);
+  const primeiroMes = somarMeses(hoje, 1 - MESES);
+  // Uma leitura só, para o período, o anterior e os meses saírem do mesmo instante
+  const inicio = [`${primeiroMes}-01`, anterior.de].sort()[0];
+  const fim = [hoje, ate].sort()[1];
+  const [{ pedidos, itens }, posts, views, estados, [fila], motivos] = await Promise.all([
+    lerVendas(ctx, inicioDoDia(inicio), inicioDoDia(somarDias(fim, 1)), canal),
+    ler<{ publicado_em: string }>(ctx, "select publicado_em from posts where publicado_em >= ? and publicado_em < ?", inicioDoDia(de), inicioDoDia(somarDias(ate, 1))),
+    viewsPorDia(ctx, de, ate, ""),
+    ler<{ fonte: string; falhas: number; ultimo_erro: string | null; ultima_ok: string | null }>(ctx, "select * from tarefas"),
+    ler<{ total: number; desde: string | null }>(ctx, "select count(*) as total, min(pago_em) as desde from pedidos where situacao = 'pago' and pago_em is not null"),
+    ler<{ motivo: string; total: number; desde: string }>(ctx, `
+      select m.value as motivo, count(*) as total, min(o.pago_em) as desde from pedidos o, json_each(o.pendencias) m
+      where ${VENDIDOS} group by m.value order by total desc`),
+  ]);
+
+  const entre = (a: string, b: string) => pedidos.filter((p) => diaDe(p.pago_em!) >= a && diaDe(p.pago_em!) <= b);
+  const agora = entre(de, ate);
+  const antes = entre(anterior.de, anterior.ate);
+  const dias = porDia(agora, de, ate).map((d) => ({ ...d, posts: posts.filter((p) => diaDe(p.publicado_em) === d.dia).length }));
+  const tarefas = TAREFAS.filter((t) => t.intervaloMin !== null).map((t) => {
+    const estado = estados.find((e) => e.fonte === t.fonte);
+    const ultimaOk = estado?.ultima_ok ?? null;
+    const atrasada = !ultimaOk || ctx.agora().getTime() - Date.parse(ultimaOk) > DIA;
+    return {
+      fonte: t.fonte, nome: NOMES[t.fonte], ultimaOk, erro: estado?.ultimo_erro ?? null,
+      situacao: !t.configurada(ctx) ? "nao_configurada" : atrasada ? "atrasada" : estado!.falhas ? "falhando" : "ok",
+    };
+  });
+  const meses = Array.from({ length: MESES }, (_, i) => somarMeses(hoje, 1 - MESES + i));
+  const pecas = somarPecas(agora, itens).map(mostrar);
+  return {
+    hoje, periodo: { de, ate },
+    atual: somarPedidos(agora, itens),
+    // Sem pedido no período anterior não há o que comparar: "+100%" seria falso
+    antes: antes.length ? { ...anterior, ...somarPedidos(antes, itens), dias: porDia(antes, anterior.de, anterior.ate) } : null,
+    dias, formas: porForma(agora), horarios: porHorario(agora),
+    canais: ["site", ...Object.keys(CANAIS)].map((c) => ({ canal: c, ...somarPedidos(agora.filter((p) => p.canal === c), itens) })).filter((c) => c.pedidos),
+    meses: meses.map((mes) => {
+      const total = somarPedidos(pedidos.filter((p) => diaDe(p.pago_em!).startsWith(mes)), itens);
+      return { mes, lucro: total.incompletos.total < total.pedidos ? total.lucro : null, pedidos: total.pedidos, incompletos: total.incompletos.total };
+    }),
+    melhores: pecas.filter((p) => p.lucro !== null && p.lucro > 0).slice(0, 4),
+    redes: ["instagram", "youtube", "tiktok"].map((rede) => {
+      const lidas = views.filter((v) => v.rede === rede);
+      return { rede, views: lidas.length ? soma(lidas.map((v) => v.views)) : null };
+    }),
+    pendencias: {
+      enviar: { total: fila.total, desde: fila.desde && diaDe(fila.desde) },
+      motivos: motivos.map((m) => ({ ...m, desde: diaDe(m.desde) })),
+      margemBaixa: pecas.filter((p) => p.margem !== null && p.margem < 0.15).map(({ id, nome, margem }) => ({ id, nome, margem })),
+    },
+    tarefas,
+    envios: [...Object.entries(CANAIS), ["tiktok", "Vídeos do TikTok"]].map(([c, nome]) => (
+      { canal: c, nome, ultimo: estados.find((e) => e.fonte === `importar-${c}`)?.ultima_ok ?? null })),
+  };
+}
+
+/** "2026-12-24" e -1 dão "2026-11". */
+function somarMeses(dia: string, meses: number): string {
+  const total = Number(dia.slice(0, 4)) * 12 + Number(dia.slice(5, 7)) - 1 + meses;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}

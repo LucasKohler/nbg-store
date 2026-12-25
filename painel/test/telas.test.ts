@@ -24,17 +24,21 @@ async function abrir(t: any, tela: string, { comDados = true, largura = 360 } = 
   await ir(tela);
   return { p, ir, teste: previa.teste };
 }
-const TELAS = { hoje: "Hoje", pedidos: "Pedidos", produtos: "Produtos", conteudo: "Conteúdo", ajustes: "Ajustes" };
+const TELAS = {
+  geral: "Visão geral", financeiro: "Financeiro", vendas: "Vendas", pedidos: "Pedidos", "pedidos?situacao=sem_frete": "Pedidos", produtos: "Produtos", "produtos?grupo=parada": "Produtos",
+  conteudo: "Conteúdo", importar: "Importar", ajustes: "Ajustes", "ajustes?aba=pecas": "Ajustes", "ajustes?aba=conexoes": "Ajustes",
+};
 
 for (const comDados of [true, false]) {
-  test(`as cinco telas cabem em 360 pixels ${comDados ? "com dados" : "com o banco vazio"}`, async (t) => {
-    const { p, ir } = await abrir(t, "hoje", { comDados });
-    const telas = Object.entries({ ...TELAS, ...(comDados && { "pedidos?pedido=2": "Pedido #1042", "pedidos?pedido=5": "Pedido #1045" }) });
+  test(`as telas cabem em 360 pixels ${comDados ? "com dados" : "com o banco vazio"}`, async (t) => {
+    const { p, ir } = await abrir(t, "geral", { comDados });
+    const telas = Object.entries({ ...TELAS, ...(comDados && { "pedidos?pedido=2": "Pedido #1042", "pedidos?pedido=5": "Pedido #1045", "peca?id=22": "Oversized Scorpion", "peca?id=33": "Caneca", "post?id=youtube:a": "Como nasce uma estampa" }) });
     for (const [hash, titulo] of telas) {
       await ir(hash, titulo);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${hash} desliza de lado`);
-      assert.equal(await p.locator("nav [aria-current]").count(), 1);
-      const menu = await p.locator("nav a").last().boundingBox();
+      assert.equal(await p.locator(".nav-lateral [aria-current]").count(), 1);
+      assert.doesNotMatch(await p.locator("main").innerText(), /\b(undefined|null|NaN|false)\b|\[object/, `${hash} mostra valor quebrado`);
+      const menu = await p.locator(".barra-inferior button").boundingBox();
       assert.ok(menu.x + menu.width <= 360, "o menu não cabe");
     }
   });
@@ -44,7 +48,7 @@ test("nome com HTML aparece como texto", async (t) => {
   const { p, ir } = await abrir(t, "produtos");
   await ir("produtos", "Produtos");
   await p.getByText("Caneca <img src=x onerror=alert(1)>").waitFor();
-  await ir("ajustes", "Ajustes");
+  await ir("ajustes?aba=pecas", "Ajustes");
   await p.getByRole("heading", { name: /Caneca <img/ }).waitFor();
   assert.equal(await p.locator("main img").count(), 0);
 });
@@ -68,27 +72,36 @@ test("frete digitado no pedido mostra o lucro na hora", async (t) => {
   const { p } = await abrir(t, "pedidos?pedido=4");
   await p.getByLabel("Valor (R$)").fill("18");
   await p.getByRole("button", { name: "Gravar frete" }).click();
-  await p.locator("tfoot", { hasText: "R$ 24,91" }).waitFor();
+  await p.locator(".gaveta tfoot", { hasText: "R$ 24,91" }).waitFor();
+  await p.getByRole("button", { name: "Desfazer" }).click();
+  await p.locator(".gaveta tfoot", { hasText: "sem dado" }).waitFor();
+  assert.equal(await p.locator(".recado p").count(), 0);
 });
 
 test("peça devolvida pode voltar para venda e o filtro fica no endereço", async (t) => {
   const { p } = await abrir(t, "pedidos?pedido=5");
   await p.getByLabel(/quantas voltaram/).selectOption("1");
   await p.getByRole("button", { name: "Gravar volta" }).click();
-  await p.locator("tfoot", { hasText: "-R$ 26,39" }).waitFor();
+  await p.locator("tfoot", { hasText: "-R$ 26,39" }).first().waitFor();
   await p.getByRole("link", { name: "Voltar aos pedidos" }).click();
-  await p.getByLabel("Situação").selectOption("devolvido");
+  const situacao = p.getByRole("group", { name: "Situação" });
+  await situacao.getByRole("link", { name: "Devolvidos 1" }).click();
   await p.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1);
   await p.reload();
   await p.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1);
-  assert.equal(await p.getByLabel("Situação").inputValue(), "devolvido");
+  assert.match(await situacao.locator("[aria-current]").innerText(), /Devolvidos/);
   await p.locator("tbody a").click();
   await p.getByRole("link", { name: "Voltar aos pedidos" }).click();
   await p.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1);
-  await p.getByLabel("Situação").focus();
-  await p.getByLabel("Situação").selectOption("cancelado");
+  // Trocar de filtro não tira o foco de quem usa o teclado
+  await situacao.getByRole("link", { name: "Cancelados 1" }).focus();
+  await p.keyboard.press("Enter");
   await p.locator("tbody", { hasText: "Cancelado" }).waitFor();
-  assert.equal(await p.evaluate(() => (document.activeElement as HTMLSelectElement).name), "situacao");
+  assert.match(await p.evaluate(() => (document.activeElement as HTMLElement).textContent!), /Cancelados/);
+  await p.getByLabel("Canal").focus();
+  await p.getByLabel("Canal").selectOption("shopee");
+  await p.getByText("Nenhum pedido pago neste filtro.").waitFor();
+  assert.equal(await p.evaluate(() => (document.activeElement as HTMLSelectElement).name), "canal");
 });
 
 test("números do TikTok entram na lista", async (t) => {
@@ -112,12 +125,12 @@ test("valor digitado: só o que é número passa", async () => {
 });
 
 test("estorno parcial também deixa marcar a unidade que voltou", async (t) => {
-  const { p, ir, teste } = await abrir(t, "hoje");
+  const { p, ir, teste } = await abrir(t, "geral");
   teste.banco.db.exec("update pedidos set estornado = 3000 where id = '2'");
   await ir("pedidos?pedido=2", "Pedido #1042");
   await p.getByLabel(/quantas voltaram/).selectOption("1");
   await p.getByRole("button", { name: "Gravar volta" }).click();
-  await p.getByText("(voltou para venda)").waitFor();
+  await p.getByText("voltou para venda").waitFor();
   assert.equal(teste.banco.um("select voltou from itens where pedido_id = '2'").voltou, 1);
 });
 
@@ -143,9 +156,9 @@ test("tabela colada em Importar grava, some a duplicação e recusa coluna de cl
   }
   assert.deepEqual([envios.length, gravados()], [4, 60]);
   assert.equal(teste.banco.um("select nome from pecas where id like 'shopee:%'").nome, 'Camiseta "Z" - Teste');
-  await ir("hoje", "Hoje");
+  await ir("vendas", "Vendas");
   await p.getByRole("region", { name: "Resultado por canal" }).getByText("Shopee").waitFor();
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Hoje desliza de lado");
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Vendas desliza de lado");
   await ir("pedidos?pedido=shopee:SP100", "Pedido #SP100");
   await p.getByText("Shopee. Pago.").waitFor();
 });
@@ -159,4 +172,93 @@ test("vídeos do TikTok entram em lote por arquivo CSV", async (t) => {
   await p.getByText("1 vídeo(s) gravado(s).").waitFor();
   await ir("conteudo", "Conteúdo");
   await p.getByRole("link", { name: "Camiseta nova" }).waitFor();
+});
+
+test("sem frete: digita na linha, aperta Enter e o pedido sai da lista", async (t) => {
+  const { p, teste } = await abrir(t, "pedidos?situacao=sem_frete", { largura: 1280 });
+  teste.banco.db.exec("update pedidos set frete_loja = null, lucro = null, pendencias = '[\"frete\"]' where id = '1'");
+  await p.reload();
+  await p.getByLabel("Frete do pedido 1041 (R$)").fill("doze");
+  await p.keyboard.press("Enter");
+  await p.locator('[name=freteLoja][aria-invalid="true"]').waitFor();
+  await p.getByLabel("Frete do pedido 1041 (R$)").fill("12,00");
+  await p.keyboard.press("Enter");
+  await p.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1);
+  await p.waitForFunction(() => document.activeElement?.closest("tr")?.textContent?.includes("#1044"));
+  assert.equal(teste.banco.um("select frete_digitado from pedidos where id = '1'").frete_digitado, 1200);
+});
+
+test("no computador, o pedido abre ao lado da lista e leva ao próximo sem frete", async (t) => {
+  const { p, teste } = await abrir(t, "pedidos", { largura: 1440 });
+  teste.banco.db.exec("update pedidos set frete_loja = null, lucro = null, pendencias = '[\"frete\"]' where id = '2'");
+  await p.getByRole("link", { name: "#1044" }).click();
+  await p.getByRole("heading", { name: "Pedido #1044" }).waitFor();
+  assert.ok(await p.getByRole("link", { name: "#1041" }).isVisible());
+  await p.getByRole("link", { name: "Próximo: #1042" }).click();
+  await p.getByRole("heading", { name: "Pedido #1042" }).waitFor();
+});
+
+test("a Visão geral compara com o mês anterior, e o período escolhido vai junto para as outras telas", async (t) => {
+  const { p } = await abrir(t, "geral", { largura: 1440 });
+  await p.getByText("Comparado com 1 a 20 de novembro").waitFor();
+  await p.locator(".kpi-cartao", { hasText: "Vendas" }).getByText("antes: R$ 214,80").waitFor();
+  await p.locator(".filtro summary").click();
+  await p.getByLabel("De", { exact: true }).fill("2026-11-01");
+  await p.getByLabel("Até").fill("2026-11-30");
+  await p.getByRole("button", { name: "Ver período" }).click();
+  await p.getByText("Sem período anterior para comparar").waitFor();
+  await p.locator(".nav-lateral").getByRole("link", { name: "Financeiro" }).click();
+  await p.getByRole("heading", { name: "Financeiro" }).waitFor();
+  await p.locator("tbody tr", { hasText: "Peças vendidas" }).getByText("R$ 214,80").waitFor();
+  assert.ok(p.url().includes("de=2026-11-01"));
+});
+
+test("a planilha do Financeiro abre no Excel em português", async (t) => {
+  const { p } = await abrir(t, "financeiro");
+  const [arquivo] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Baixar planilha" }).click()]);
+  const { readFile } = await import("node:fs/promises");
+  const linhas = (await readFile(await arquivo.path(), "utf8")).split("\r\n");
+  assert.equal(linhas[0], "\uFEFFLinha;1 a 20 de dezembro;1 a 20 de novembro");
+  assert.ok(linhas.some((l) => /^Custo das peças;-\d+,\d{2};-90,00$/.test(l)), linhas.join("|"));
+});
+
+test("testar um preço muda taxa e imposto junto, e o preço de hoje dá o lucro de hoje", async () => {
+  const { lucroComPreco } = await import("../publico/telas/peca.js" as string);
+  const hoje = { preco: 10000, custo: 4000, lucro: 3500, proporcional: 0.1 };
+  assert.deepEqual(lucroComPreco(hoje, 10000), { lucro: 3500, margem: 0.35 });
+  assert.deepEqual(lucroComPreco(hoje, 12000), { lucro: 5300, margem: 5300 / 12000 });
+  assert.equal(lucroComPreco(hoje, 5000).lucro, -1000);
+});
+
+test("com todos os pedidos incompletos, a conta fica sem dado na tela e na planilha", async (t) => {
+  const { p, teste } = await abrir(t, "financeiro", { largura: 1280 });
+  teste.banco.db.exec("update pedidos set lucro = null, pendencias = '[\"taxa\"]' where pago_em >= '2026-12-01'");
+  await p.reload();
+  const custo = p.locator("tbody tr", { hasText: "Custo das peças" });
+  await custo.getByText("sem dado").waitFor();
+  assert.doesNotMatch(await p.locator("table").innerText(), /-100%/);
+  const [arquivo] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Baixar planilha" }).click()]);
+  const { readFile } = await import("node:fs/promises");
+  assert.match(await readFile(await arquivo.path(), "utf8"), /Custo das peças;;-90,00/);
+});
+
+test("engajamento sem nenhuma interação conhecida é sem dado, e link estranho não vira botão", async (t) => {
+  const { p, ir, teste } = await abrir(t, "conteudo", { largura: 1280 });
+  teste.banco.db.exec("update medidas set curtidas = null, comentarios = null, compartilhamentos = null, salvos = null where post_id = 'youtube:a'");
+  teste.banco.db.exec("update posts set link = 'javascript:alert(1)' where id = 'youtube:a'");
+  await p.reload();
+  await p.locator("section", { has: p.getByRole("heading", { name: "YouTube", level: 2 }) }).getByText("sem dado").waitFor();
+  await ir("post?id=instagram:b", "Prensa ao vivo");
+  await p.getByRole("link", { name: "Abrir no Instagram" }).waitFor();
+  await ir("post?id=youtube:a", "Como nasce uma estampa");
+  assert.equal(await p.locator("main a[target=_blank]").count(), 0);
+});
+
+test("dia sem o valor vendido não ganha ponto no zero do gráfico", async (t) => {
+  const { p, ir, teste } = await abrir(t, "geral?de=2026-12-20&ate=2026-12-20", { largura: 1280 });
+  assert.equal(await p.locator("circle.ponto").count(), 1);
+  teste.banco.db.exec("update pedidos set frete_cliente = null, lucro = null, pendencias = '[\"frete_cliente\"]' where id = '1'");
+  await p.reload();
+  await p.locator(".dica", { hasText: "sem dado" }).waitFor();
+  assert.equal(await p.locator("circle.ponto").count(), 0);
 });

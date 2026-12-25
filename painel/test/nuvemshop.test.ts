@@ -225,7 +225,7 @@ test("pedido não pago fica fora de vendas e lucro", async () => {
   const t = preparar();
   cadastrarCustos(t.banco);
   await ler(t, pedidoLoja({ payment_status: "pending", paid_at: null, created_at: "2026-12-20T12:00:00+0000" }));
-  const { mes } = (await t.pedir("/api/resumo")).dados;
+  const { atual: mes } = (await t.pedir("/api/resumo")).dados;
   assert.deepEqual([mes.pedidos, mes.vendas, mes.lucro], [0, 0, 0]);
 });
 

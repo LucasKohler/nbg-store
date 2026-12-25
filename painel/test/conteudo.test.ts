@@ -41,7 +41,7 @@ test("ganho entre dias, primeiro registro e correção para menos", async () => 
   await gravarLeituras(t.ctx, [leitura(1300), leitura(50, { id: "youtube:b" })]);
   const { posts, serie } = await ver(t);
   assert.deepEqual(posts.map((p: any) => p.metricas.views), [{ total: 1300, ganho: 300 }, { total: 50, ganho: null }]);
-  assert.deepEqual(serie, [{ dia: "2026-12-21", views: 300 }]);
+  assert.deepEqual(serie, [{ rede: "youtube", dia: "2026-12-21", views: 300 }]);
   t.avancar(DIA);
   await gravarLeituras(t.ctx, [leitura(1250)]);
   assert.equal((await ver(t, "?de=2026-12-22&ate=2026-12-22")).posts[0].metricas.views.ganho, -50);
@@ -55,7 +55,7 @@ test("um dia sem o número não apaga o ganho do gráfico", async () => {
   for (const views of [1000, null, 1300]) { await gravarLeituras(t.ctx, [leitura(views)]); t.avancar(DIA); }
   const { posts, serie } = await ver(t);
   assert.equal(posts[0].metricas.views.ganho, 300);
-  assert.deepEqual(serie, [{ dia: "2026-12-22", views: 300 }]);
+  assert.deepEqual(serie, [{ rede: "youtube", dia: "2026-12-22", views: 300 }]);
 });
 
 test("curtida oculta é sem dado; zero informado é zero", async () => {
@@ -201,4 +201,15 @@ test("dia sem número antes do período não esconde o ganho", async () => {
   for (const views of [1000, null, 1300]) { await gravarLeituras(t.ctx, [leitura(views)]); t.avancar(DIA); }
   const { posts, serie } = (await t.pedir("/api/conteudo?de=2026-12-22&ate=2026-12-22")).dados;
   assert.deepEqual([posts[0].metricas.views.ganho, serie[0].views], [300, 300]);
+});
+
+test("o post aberto traz as leituras e a média dos outros da mesma rede", async () => {
+  const t = preparar();
+  await gravarLeituras(t.ctx, [leitura(100), leitura(400, { id: "youtube:b" }), leitura(200, { id: "youtube:c" })]);
+  t.avancar(DIA);
+  await gravarLeituras(t.ctx, [leitura(250)]);
+  const { dados } = await t.pedir("/api/conteudo/post?id=youtube:a");
+  assert.deepEqual(dados.leituras.map((l: any) => [l.dia, l.views, l.digitado]), [["2026-12-20", 100, 0], ["2026-12-21", 250, 0]]);
+  assert.deepEqual(dados.media, { views: 300, posts: 2 });
+  assert.equal((await t.pedir("/api/conteudo/post?id=youtube:z")).status, 404);
 });
