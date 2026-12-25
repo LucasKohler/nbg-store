@@ -69,17 +69,37 @@ async function lerPagina(ctx: Contexto, recurso: string, parametros: Record<stri
   return lista;
 }
 
+type Custo = "consumer_cost" | "merchant_cost";
+const CUSTOS: Custo[] = ["consumer_cost", "merchant_cost"];
+const listasDeEnvio = (bruto: any): any[][] => [bruto.fulfillment_orders, bruto.fulfillments].filter((lista) => Array.isArray(lista) && lista.length);
+
+/** Soma o frete dos envios. Um envio sem valor deixa o total desconhecido, em vez de contar como zero. */
+function somarFrete(envios: any[], campo: Custo): number | null {
+  const valores = envios.map((e) => e?.shipping?.[campo]?.value ?? (e?.shipping?.type === "pickup" ? 0 : null));
+  return !valores.length || valores.includes(null) ? null : soma(valores.map(centavos));
+}
+
 /** A lista pode trazer os envios sem os valores do frete. Eles vêm completos na consulta de cada pedido. */
 async function completarEnvios(ctx: Contexto, brutos: any[]): Promise<void> {
+  const tarefa = await ctx.banco.prepare("select falhas from tarefas where fonte = 'nuvemshop-pedidos'").first<{ falhas: number }>();
+  // O erro passageiro refaz a página. O que insiste é de um pedido só, e não pode prender os outros
+  const insistiu = (tarefa?.falhas ?? 0) >= 3;
+  let semPermissao = false;
   for (const bruto of brutos) {
-    const envios = [bruto.fulfillment_orders, bruto.fulfillments].find((lista) => Array.isArray(lista) && lista.length);
-    if (envios?.every((e: any) => e?.shipping?.type === "pickup" || (e?.shipping?.consumer_cost && e.shipping.merchant_cost))) continue;
+    const listas = listasDeEnvio(bruto);
+    if (listas.some((envios) => CUSTOS.every((campo) => somarFrete(envios, campo) !== null))) continue;
+    // O que a lista já trouxe continua valendo para o que a consulta não informar
+    bruto.fulfillments = listas[0] ?? [];
+    bruto.fulfillment_orders = [];
+    if (semPermissao) continue;
     try {
       bruto.fulfillment_orders = await lerPagina(ctx, `orders/${encodeURIComponent(identificador(bruto.id))}/fulfillment-orders`, {});
     } catch (erro) {
-      // Sem envios (404) ou sem permissão para lê-los (403), o frete fica desconhecido, sem travar os pedidos
-      if (!(erro instanceof ErroServico) || !["404", "403"].includes(String(erro.codigo))) throw erro;
-      if (String(erro.codigo) === "403") return console.error("frete não lido: nuvemshop 403");
+      if (!(erro instanceof ErroServico)) throw erro;
+      semPermissao = erro.codigo === 403;
+      const doPedido = Number(erro.codigo) >= 500 || erro.codigo === "timeout" || erro.codigo === "formato";
+      if (!semPermissao && erro.codigo !== "404" && !(insistiu && doPedido)) throw erro;
+      if (erro.codigo !== "404") console.error(`frete não lido: nuvemshop ${erro.codigo}`);
     }
   }
 }
@@ -87,18 +107,13 @@ async function completarEnvios(ctx: Contexto, brutos: any[]): Promise<void> {
 export function traduzirPedido(bruto: any) {
   const total = centavos(bruto.total);
   const criadoEm = momento(bruto.created_at);
-  const envios: any[] = [bruto.fulfillment_orders, bruto.fulfillments].find((lista) => Array.isArray(lista) && lista.length)
-    ?? bruto.fulfillment_orders ?? bruto.fulfillments;
+  const listas = listasDeEnvio(bruto);
+  const envios: any[] = listas[0] ?? bruto.fulfillment_orders ?? bruto.fulfillments;
   const produtos: any[] = bruto.products;
   if (!Array.isArray(envios) || !Array.isArray(produtos) || !produtos.length) throw formato();
 
-  // Envio sem valor deixa o frete desconhecido, e o pedido incompleto, em vez de contar como zero
-  const somarFrete = (campo: "consumer_cost" | "merchant_cost"): number | null => {
-    const valores = envios.map(({ shipping }) => shipping?.[campo]?.value ?? (shipping?.type === "pickup" ? 0 : null));
-    return !valores.length || valores.includes(null) ? null : soma(valores.map(centavos));
-  };
-  const freteCliente = somarFrete("consumer_cost");
-  const freteLoja = somarFrete("merchant_cost");
+  const [freteCliente, freteLoja] = CUSTOS.map((campo) =>
+    listas.map((lista) => somarFrete(lista, campo)).find((valor) => valor !== null) ?? null);
   if ((freteCliente ?? 0) > total) throw formato();
   const receita = total - (freteCliente ?? 0);
 

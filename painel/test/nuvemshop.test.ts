@@ -93,6 +93,41 @@ test("envio sem os valores do frete na lista é completado na consulta do pedido
   assert.equal(t.fora().filter((c) => c.url.pathname.includes("fulfillment-orders")).length, 2);
 });
 
+test("o frete da lista vale para o que a consulta do pedido não informar", async () => {
+  const t = preparar();
+  const detalhes: Record<string, any> = { 1: envio(20, 18), 2: envio(null, 18), 3: envio(null, 18) };
+  const lista = [pedidoLoja({ id: 1, total: "109.90", fulfillment_orders: [envio(20, null)] }),
+    pedidoLoja({ id: 2, total: "109.90", fulfillment_orders: [envio(20, null)] }),
+    { ...pedidoLoja({ id: 3, total: "109.90" }), fulfillment_orders: undefined, fulfillments: [envio(20, null)] }];
+  t.rede = ({ url }) => ({ corpo: url.pathname.endsWith("/orders") ? lista : [detalhes[url.pathname.split("/").at(-2)!]] });
+  await pedidos.executar(t.ctx, null);
+  for (const id of ["1", "2", "3"]) {
+    assert.deepEqual([linha(t, id).frete_cliente, linha(t, id).frete_loja, linha(t, id).receita], [2000, 1800, 8990]);
+  }
+});
+
+test("pedido sem nenhum envio na loja entra incompleto", async () => {
+  const t = preparar();
+  t.rede = redeDaLoja([{ ...pedidoLoja(), fulfillment_orders: undefined }]);
+  await pedidos.executar(t.ctx, null);
+  assert.deepEqual([linha(t).frete_loja, linha(t).lucro], [null, null]);
+});
+
+test("erro que insiste na consulta de um pedido não prende a página", async () => {
+  const t = preparar();
+  const lista = [pedidoLoja({ id: 1, fulfillment_orders: [envio(0, null)] }), pedidoLoja({ id: 2 })];
+  t.rede = ({ url }) => (url.pathname.endsWith("/orders") ? { corpo: lista } : { status: 500 });
+  const lidos = () => t.banco.um("select count(*) as n from pedidos").n;
+  for (let vez = 0; vez < 3; vez++) {
+    await executarCiclo(t.ctx, [pedidos]);
+    assert.equal(lidos(), 0);
+    t.avancar(15);
+  }
+  await executarCiclo(t.ctx, [pedidos]);
+  assert.deepEqual([lidos(), linha(t, "1").frete_loja, linha(t, "2").frete_loja], [2, null, 0]);
+  assert.equal(t.banco.um("select falhas from tarefas").falhas, 0);
+});
+
 test("sem permissão para ler os envios, os pedidos entram e a loja é consultada uma vez só", async () => {
   const t = preparar();
   const lista = [1, 2].map((id) => ({ ...pedidoLoja({ id }), fulfillment_orders: undefined, fulfillments: [{}] }));
@@ -189,7 +224,7 @@ test("pedido não pago fica fora de vendas e lucro", async () => {
 
 test("um pedido em formato inesperado falha a página inteira, sem gravar nada", async () => {
   const t = preparar();
-  for (const defeito of [{ total: "abc" }, { total: undefined }, { products: null }, { fulfillment_orders: undefined }, { paid_at: "ontem" }, { products: [produtoPedido({ quantity: "x" })] }, { products: [produtoPedido({ quantity: false })] }, { products: [produtoPedido({ quantity: 0 })] }, { products: [produtoPedido({ id: undefined })] }]) {
+  for (const defeito of [{ total: "abc" }, { total: undefined }, { products: null }, { paid_at: "ontem" }, { products: [produtoPedido({ quantity: "x" })] }, { products: [produtoPedido({ quantity: false })] }, { products: [produtoPedido({ quantity: 0 })] }, { products: [produtoPedido({ id: undefined })] }]) {
     await assert.rejects(ler(t, pedidoLoja({ id: 1 }), pedidoLoja({ id: 2, number: 77, ...defeito })), /formato pedido 77/);
   }
   assert.equal(t.banco.um("select count(*) as n from pedidos").n, 0);
