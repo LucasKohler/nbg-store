@@ -112,7 +112,7 @@ test("o pedido aberto mostra a conta, e as linhas somam o lucro", async () => {
   const a = (await t.pedir("/api/pedidos/1")).dados;
   assert.deepEqual(a.conta.map((l: any) => [l.rotulo, l.valor]), [
     ["Peças vendidas", 8990], ["Frete pago pelo cliente", 2000], ["Taxa de pagamento", -109], ["Custo: 1x Camiseta Goku - Dragon Ball", -3500],
-    ["Embalagem", -750], ["Frete pago pela loja", -1800], ["Imposto", -360],
+    ["Embalagem", -750], ["Custo do envio", -1800], ["Imposto", -360],
   ]);
   assert.equal(a.conta[2].origem, "estimada");
   assert.equal(a.lucro, 4471);
@@ -304,4 +304,31 @@ test("pedidos sem nenhum valor conhecido não viram venda zero", async () => {
   for (const id of [2, 3]) await ler(t, pedidoLoja({ id, paid_at: HOJE }));
   const depois = (await t.pedir("/api/resumo")).dados;
   assert.deepEqual([depois.atual.vendas, depois.dias.at(-1).vendas, depois.dias.at(-1).pedidos], [17980, 17980, 3]);
+});
+
+test("tamanhos por tipo juntam o jeito do site e o da Shopee, e seguem os filtros", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  const peca = (id: number, tamanho: string, quantity = "1", mudar = {}) => produtoPedido({ id, variant_values: [tamanho, "Preto", "costas"], quantity, ...mudar });
+  await ler(t,
+    pedidoLoja({ id: 1, products: [peca(1, "G", "2"), peca(2, "GG", "1", { product_id: 22, name_without_variants: "Oversized Scorpion - Mortal Kombat" })] }),
+    pedidoLoja({ id: 2, products: [peca(3, "M"), peca(4, "G", "1", { variant_values: [] })] }), pedidoLoja({ id: 3, status: "cancelled", products: [peca(5, "P")] }));
+  t.banco.db.exec(`insert into pedidos (id, canal, numero, situacao, criado_em, pago_em, receita, frete_cliente, atualizado_em) values ('shopee:1', 'shopee', '1', 'pago', '2026-12-05T12:00:00Z', '2026-12-05T12:00:00Z', 5000, 0, '2026-12-05');
+    insert into itens (pedido_id, linha, peca_id, variacao, quantidade, valor) values ('shopee:1', 1, '11', '2,g', 1, 2500), ('shopee:1', 2, '11', 'G1,Costas', 1, 2500)`);
+  const ver = async (filtro = "") => (await t.pedir(`/api/produtos?${filtro}`)).dados.tamanhos;
+  assert.deepEqual(await ver(), { tradicional: { G: 3, M: 1, "Sem tamanho": 1, G1: 1 }, oversized: { GG: 1 } });
+  assert.deepEqual(await ver("canal=shopee"), { tradicional: { G: 1, G1: 1 } });
+  assert.deepEqual(await ver("tipo=oversized"), { oversized: { GG: 1 } });
+  assert.deepEqual((await t.pedir("/api/peca?id=11&canal=shopee")).dados.tamanhos, { G: 1, G1: 1 });
+});
+
+test("este ano compara com o ano passado só quando o painel tem os pedidos dele", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja({ id: 1 }), pedidoLoja({ id: 2, paid_at: "2025-12-05T13:00:00Z" }));
+  const ver = async (consulta: string) => (await t.pedir(`/api/resumo?${consulta}`)).dados.antes;
+  assert.equal(await ver("de=2026-01-01&ate=2026-12-20"), null);
+  t.banco.db.exec("update pedidos set pago_em = '2025-01-10T13:00:00Z' where id = '2'");
+  const antes = await ver("de=2026-01-01&ate=2026-12-20");
+  assert.deepEqual([antes.de, antes.ate, antes.pedidos], ["2025-01-01", "2025-12-20", 1]);
 });

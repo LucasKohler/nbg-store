@@ -1,15 +1,10 @@
 const DIAS = [['Seg', 1], ['Ter', 2], ['Qua', 3], ['Qui', 4], ['Sex', 5], ['Sáb', 6], ['Dom', 0]]
 const DIAS_LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 const CLIENTES = { novo: 'Cliente novo', voltou: 'Voltou a comprar', sem_dado: 'Sem dado do cliente' }
-const ESTADOS = {
-  AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul',
-  MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima',
-  SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
-}
 const faixa = (i) => `${i * 4}h às ${i * 4 + 4}h`
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, avisoDeFechado, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, variacao, barras, colunas, tabela, faltaConectar, lucroDe, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REGRAS } = k
+  const { criar, por, buscarJson, parametros, ir, para, avisoDeFechado, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, variacao, barras, colunas, tabela, faltaConectar, lucroDe, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, ESTADOS, REGRAS } = k
   const canal = parametros.get('canal')
   const doSite = !canal || canal === 'site'
   const [{ periodo, atual, antes, dias, horarios, formas, canais }, origem] = await Promise.all([buscarJson(`/api/resumo?${parametros}`), doSite && buscarJson(`/api/clientes?${parametros}`)])
@@ -22,7 +17,7 @@ export async function montar(area, k) {
     cartao('Clientes', { classe: 'c12', lado: 'só no site' }, origem.preparando ? vazio('Os números de clientes ainda estão sendo preparados. O painel está lendo os pedidos antigos da loja, para saber quem já tinha comprado.')
       : origem.clientes.length ? quadro('Resultado por tipo de cliente', 'Cliente', origem.clientes, (c) => CLIENTES[c]) : semVenda()),
     cartao('Cupons', { classe: 'c12', lado: 'só no site' }, origem.cupons.length ? [quadro('Resultado por cupom', 'Cupom', origem.cupons, (c) => c ?? 'Sem cupom', true), criar('p', { class: 'apagado' }, 'O desconto já está fora das vendas e do lucro.')] : semVenda()),
-    cartao('Estados', { classe: 'c12', lado: 'só no site, pelo endereço de entrega' }, origem.estados.length ? quadro('Resultado por estado', 'Estado', origem.estados, (e) => ESTADOS[e] ?? 'Sem estado') : semVenda()),
+    cartao('Estados', { classe: 'c12', lado: ['só no site, pelo endereço de entrega. ', criar('a', { href: para('frete') }, 'Ver frete e regiões')] }, origem.estados.length ? quadro('Resultado por estado', 'Estado', origem.estados, (e) => ESTADOS[e] ?? 'Sem estado') : semVenda()),
   ]
   const maior = Math.max(...horarios.flat())
   const picos = horarios.flatMap((linha, i) => linha.map((n, d) => [n, i, d])).filter(([n]) => n && n === maior)

@@ -58,8 +58,8 @@ test("a tela Gastos cabe em 360 pixels e grava só com o teclado", async (t) => 
 test("anúncio entra, some ao apagar e volta ao desfazer", async (t) => {
   const { p } = await abrir(t, "gastos?mes=2026-12");
   const cartao = p.locator(".cartao", { has: p.getByRole("heading", { name: "Anúncios" }) });
-  await cartao.getByLabel("De", { exact: true }).fill("2026-12-01");
-  await cartao.getByLabel("Até").fill("2026-12-20");
+  await cartao.getByLabel("De", { exact: true }).fill("01/12/2026");
+  await cartao.getByLabel("Até", { exact: true }).fill("20/12/2026");
   await cartao.getByLabel("Valor").fill("500");
   await cartao.getByRole("button", { name: "Gravar anúncio" }).click();
   const lista = p.getByRole("region", { name: "Anúncios" });
