@@ -48,7 +48,7 @@ O painel MUST guardar e mostrar, separados dos números sem anúncio, as views, 
 
 #### Scenario: Erro ao ler os números com anúncio
 - **WHEN** a leitura dos números com anúncio falha por outro motivo, como falta de permissão
-- **THEN** os números sem anúncio dos posts são gravados, e a tela de conexões mostra o erro
+- **THEN** os números sem anúncio dos posts são gravados, a tela de conexões mostra o erro, e esses posts são relidos até dar certo
 
 ### Requirement: Economia de chamadas
 O painel MUST ler diariamente os posts de até 90 dias e semanalmente os mais antigos.

@@ -13,6 +13,8 @@ export interface Leitura {
   link: string;
   /** Métrica que a rede não informou fica de fora ou nula, nunca zero. */
   metricas: Partial<Record<Metrica, number | null>>;
+  /** Faltou uma parte por erro: o que veio é gravado, e o post é lido de novo no próximo ciclo. */
+  incompleta?: boolean;
 }
 
 const RECENTE_MS = 90 * DIA;
@@ -33,7 +35,7 @@ export async function gravarLeituras(ctx: Contexto, leituras: Leitura[], autor: 
   await ctx.banco.batch([
     ctx.banco.prepare(`
       insert into posts (id, rede, publicado_em, titulo, link, lido_em)
-      select ${["id", "rede", "publicadoEm", "titulo", "link"].map(campo).join(", ")}, ? from json_each(?) where true
+      select ${["id", "rede", "publicadoEm", "titulo", "link"].map(campo).join(", ")}, case when ${campo("incompleta")} then null else ? end from json_each(?) where true
       on conflict (id) do update set
         publicado_em = coalesce(excluded.publicado_em, posts.publicado_em), titulo = coalesce(excluded.titulo, posts.titulo),
         link = excluded.link, lido_em = excluded.lido_em`).bind(agora.toISOString(), dados),
@@ -51,7 +53,7 @@ export async function filtrarParaLer<T extends { id: string; publicadoEm: string
   const agora = ctx.agora();
   const { results = [] } = await ctx.banco.prepare(
     "select id, lido_em from posts where id in (select value from json_each(?))",
-  ).bind(JSON.stringify(posts.map((p) => p.id))).all<{ id: string; lido_em: string }>();
+  ).bind(JSON.stringify(posts.map((p) => p.id))).all<{ id: string; lido_em: string | null }>();
   const lidos = new Map(results.map((p) => [p.id, p.lido_em]));
   return posts.filter((post) => {
     const lido = lidos.get(post.id);

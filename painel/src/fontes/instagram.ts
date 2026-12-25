@@ -86,13 +86,14 @@ export const instagram: Tarefa = {
           },
         };
         leituras.push(leitura);
-        if (falhaComAnuncio) continue;
+        // Depois de um erro nos números com anúncio, os de sempre ainda entram. O erro aparece no fim, e estes posts são
+        // relidos até dar certo: se contassem como lidos, o próximo ciclo terminaria bem e esconderia o problema
         try {
-          Object.assign(leitura.metricas, await medir(post.original, COM_ANUNCIO));
+          if (!falhaComAnuncio) Object.assign(leitura.metricas, await medir(post.original, COM_ANUNCIO));
         } catch (erro) {
-          // Os números de sempre dos outros posts ainda entram; o erro aparece no fim
           falhaComAnuncio = erro;
         }
+        leitura.incompleta = Boolean(falhaComAnuncio);
       }
     } finally {
       // Se um post falhar, o que já foi lido fica guardado
