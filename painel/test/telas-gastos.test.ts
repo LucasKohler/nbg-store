@@ -68,6 +68,22 @@ test("anúncio entra, some ao apagar e volta ao desfazer", async (t) => {
   await lista.getByText("01/12 a 20/12").waitFor();
 });
 
+test("se apagar falhar, a tela diz o erro e o botão volta a funcionar", async (t) => {
+  const { p, teste } = await abrir(t, "gastos?mes=2026-12", { sql: GASTOS });
+  let falhar = true;
+  await p.route("**/api/gastos/anuncios/*", (r: any) => (falhar ? r.fulfill({ status: 500, json: { mensagem: "Algo falhou aqui. Tente de novo." } }) : r.fallback()));
+  const apagar = p.getByRole("button", { name: /^Apagar Meta/ });
+  for (let vez = 0; vez < 2; vez++) {
+    await apagar.click();
+    await p.getByRole("alert").getByText("Algo falhou aqui.").waitFor();
+    assert.equal(await p.getByRole("alert").count(), 1);
+  }
+  falhar = false;
+  await apagar.click();
+  await p.getByText("Nenhum anúncio lançado em dezembro.").waitFor();
+  assert.ok(teste.banco.um("select apagado_em from anuncios").apagado_em);
+});
+
 test("trocar o mês mostra os gastos dele, e Trocar valor preenche o formulário", async (t) => {
   const { p } = await abrir(t, "gastos?mes=2026-12", { largura: 1280, sql: GASTOS });
   await p.getByRole("button", { name: "Trocar valor" }).click();

@@ -56,12 +56,13 @@ export function somarPedidos(pedidos: Pedido[], itens: Map<string, Item[]>) {
   for (const p of incompletos) for (const motivo of JSON.parse(p.pendencias) as Pendencia[]) motivos[motivo] = (motivos[motivo] ?? 0) + 1;
   const total = (valor: (p: Pedido) => number | null) => soma(completos.map((p) => valor(p)!));
   const lucro = total((p) => p.lucro);
+  const receitaCompleta = total(vendido);
   const conhecidos = pedidos.map(vendido).filter((v) => v !== null);
   // Com pedido no período e nenhum valor conhecido, zero seria falso
   const vendas = pedidos.length && !conhecidos.length ? null : soma(conhecidos);
   return {
     vendas, pedidos: pedidos.length, medio: conhecidos.length ? Math.round(vendas! / conhecidos.length) : null,
-    lucro, margem: margem(lucro, total(vendido)),
+    lucro, receitaCompleta, margem: margem(lucro, receitaCompleta),
     incompletos: { total: incompletos.length, motivos },
     conta: {
       pecas: total((p) => p.receita), freteCliente: total((p) => p.frete_cliente), estorno: -total((p) => p.estornado) || 0,

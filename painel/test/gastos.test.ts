@@ -153,6 +153,16 @@ test("lucro final é o lucro dos pedidos menos anúncios e gastos fixos", async 
   assert.deepEqual(atual.gastos.anuncios, [{ plataforma: "meta", valor: 20000 }]);
 });
 
+test("estorno maior que as peças não encolhe a base da margem final", async () => {
+  const t = preparar({}, "2026-12-31T15:00:00.000Z");
+  await vender(t, "2026-12-10", "2026-12-11");
+  // As peças custaram 89,90, e o estorno levou também 20,00 de frete
+  t.banco.db.exec("update pedidos set estornado = 10990 where id = '1'");
+  await fixo(t, "Plano da loja", 1000, "2026-12");
+  const { atual } = await resumo(t);
+  assert.equal(atual.margemFinal, atual.lucroFinal / 8990);
+});
+
 test("mês sem gasto fixo cadastrado não ganha lucro final", async () => {
   const t = preparar();
   await vender(t, "2026-11-10", "2026-12-10");

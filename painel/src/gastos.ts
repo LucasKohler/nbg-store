@@ -83,6 +83,6 @@ export function comGastos<T extends ReturnType<typeof somarPedidos>>(total: T, l
   const lucroFinal = gastos && lucro !== null ? lucro - gastos.totalAnuncios - gastos.totalFixos : null;
   return {
     ...total, gastos, faltaGasto, lucroFinal,
-    margemFinal: lucroFinal === null ? null : margem(lucroFinal, total.conta.pecas + total.conta.estorno),
+    margemFinal: lucroFinal === null ? null : margem(lucroFinal, total.receitaCompleta),
   };
 }

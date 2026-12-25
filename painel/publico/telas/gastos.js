@@ -41,7 +41,10 @@ export async function montar(area, k) {
       avisar('Lançamento apagado.', () => marcar(a.id, false))
     } catch (erro) {
       botao.disabled = false
-      por(area, aviso('ruim', erro.message))
+      // `area` já foi para a página: o aviso entra no cartão que está na tela
+      const lugar = botao.closest('.cartao')
+      lugar.querySelector('.aviso')?.remove()
+      por(lugar, aviso('ruim', erro.message))
     }
   }
 
