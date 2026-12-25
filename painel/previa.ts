@@ -50,6 +50,8 @@ export async function semear(t: Teste): Promise<void> {
     insert into gastos_fixos (nome, valor, vale_desde, criado_por, criado_em) values ('Plano da loja', 3100, '2026-11', 'teste', '2026-11-01T12:00:00Z'), ('Aplicativos', 1550, '2026-12', 'teste', '2026-12-01T12:00:00Z');
     insert into anuncios (plataforma, de, ate, valor, criado_por, criado_em) values ('meta', '2026-12-01', '2026-12-20', 2000, 'teste', '2026-12-20T12:00:00Z')`);
 
+  t.banco.db.exec(`update pecas set foto = 'https://acdn-us.mitiendanube.com/exemplo-240-0.webp' where id = '22'`);
+
   // A leitura da loja em dia, para os meses passados poderem fechar
   t.banco.db.exec(`insert into tarefas (fonte, cursor, proxima_em, ultima_ok) values ('nuvemshop-pedidos', '{"desde":"${t.agora.toISOString()}","pagina":1,"inicio":null}', '9999', '${t.agora.toISOString()}')`);
 

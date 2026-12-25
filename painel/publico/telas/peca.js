@@ -9,14 +9,18 @@ export function lucroComPreco({ preco, custo, lucro, proporcional }, novo) {
 }
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, barras, colunas, campo, proporcao, faltaConectar, lerDecimal, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, TIPOS } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, barras, colunas, campo, proporcao, miniatura, tabela, data, lerDecimal, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, TIPOS, REDES } = k
   const p = await buscarJson(`/api/peca?${parametros}`)
   const { unidade: u, vendas } = p
   const topo = cabecalho(p.nome, filtroDePeriodo(parametros, ir))
   topo.prepend(criar('a', { class: 'btn', href: para('produtos'), 'data-icone': 'arrow_back' }, 'Produtos'))
   const ficha = [TIPOS[p.tipo] ?? 'Sem tipo', p.serie].filter(Boolean).join(' · ')
-  por(area, topo, criar('p', { class: 'apagado' }, `${ficha}${vendas ? ` · ${plural(vendas.unidades, 'vendida', 'vendidas')} · ${dinheiro(vendas.receita)}` : ''}`))
-  if (!vendas) return por(area, cartao('Sem vendas', {}, vazio('Esta peça não vendeu neste período. Escolha um período maior para ver a conta.')))
+  const posts = cartao('Posts que mostraram esta peça', { lado: p.posts.length > 0 && plural(p.posts.length, 'post', 'posts') }, p.posts.length
+    ? tabela('Posts que mostraram esta peça', [['Post'], ['Rede'], ['Data'], ['Views', true]], p.posts.map((post) => [criar('a', { href: para('post', { id: post.id }) }, post.titulo || 'Post sem título'),
+      criar('span', { class: `ponto-cor ${post.rede}` }, REDES[post.rede]), post.publicadoEm ? data(post.publicadoEm) : 'sem data', numero(post.views)]))
+    : vazio('Nenhum post ligado. Abra um post em Conteúdo e escolha as peças que ele mostrou.'))
+  por(area, topo, criar('div', { class: 'com-foto' }, miniatura(p), criar('p', { class: 'apagado' }, `${ficha}${vendas ? ` · ${plural(vendas.unidades, 'vendida', 'vendidas')} · ${dinheiro(vendas.receita)}` : ''}`)))
+  if (!vendas) return por(area, cartao('Sem vendas', {}, vazio('Esta peça não vendeu neste período. Escolha um período maior para ver a conta.')), posts)
   const barrasDe = (contagem, nomes) => barras(contagem.map(([chave, n]) => [nomes?.[chave] ?? chave, numero(n), n]))
   const dias = []
   for (let d = Date.parse(p.periodo.de); d <= Date.parse(p.periodo.ate); d += 86_400_000) dias.push(new Date(d).toISOString().slice(0, 10))
@@ -43,6 +47,6 @@ export async function montar(area, k) {
         rotulo: 'Unidades vendidas por dia. Use as setas para trocar de dia.', cheia: true, eixo: (v) => (Number.isInteger(v) ? numero(v) : ''),
         itens: dias.map((d) => ({ nome: diaCurto(d), valor: p.dias[d] ?? 0 })), frase: (i) => [criar('strong', {}, diaCurto(dias[i])), plural(p.dias[dias[i]] ?? 0, 'unidade', 'unidades')],
       }))),
-    faltaConectar([['Posts que mostraram esta peça', 'Entram na próxima etapa, quando der para ligar um post a uma peça.']]),
+    posts,
   )
 }

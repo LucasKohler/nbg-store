@@ -21,6 +21,8 @@ O **lucro final** é o lucro dos pedidos menos anúncios e gastos fixos, e só a
 
 Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` e apague a linha `nuvemshop-clientes` de `tarefas`, para o histórico ser lido de novo.
 
+**Posts e peças** são ligados à mão, na página do post. O painel sugere pelo título e compara as vendas dessas peças nos 7 dias antes com os 7 a partir da publicação. As fotos vêm da leitura diária dos produtos; a página só aceita imagens de `mitiendanube.com`.
+
 ## Publicar uma versão com migração nova
 
 Aplique a migração antes de publicar: `npx wrangler d1 migrations apply nbg-painel --remote` e depois `npx wrangler deploy`.

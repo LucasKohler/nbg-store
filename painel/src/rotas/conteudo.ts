@@ -1,6 +1,7 @@
 import type { Contexto, Rota } from "../tipos.ts";
 import { diaDe, diaValido, inicioDoDia } from "../datas.ts";
 import { ErroCampo, inteiro, json, lerCorpo, periodo } from "../http.ts";
+import { ligarPecas, pecasDoPost } from "../ligacao.ts";
 import type { Metrica } from "../medidas.ts";
 import { METRICAS, gravarLeituras } from "../medidas.ts";
 
@@ -30,6 +31,7 @@ async function abrirPost(ctx: Contexto, id: string) {
   return {
     id: post.id, rede: post.rede, titulo: post.titulo, link: post.link, publicadoEm: post.publicado_em, leituras,
     media: media?.posts ? { views: Math.round(media.views!), posts: media.posts } : null,
+    ...await pecasDoPost(ctx, post as { id: string; titulo: string | null; publicado_em: string | null }),
   };
 }
 
@@ -98,6 +100,10 @@ export const conteudo: Rota = async (req, ctx, email) => {
   if (req.method === "GET" && url.pathname === "/api/conteudo/post") {
     const post = await abrirPost(ctx, url.searchParams.get("id") ?? "");
     return post && json(post);
+  }
+  if (req.method === "POST" && url.pathname === "/api/conteudo/post/pecas") {
+    await ligarPecas(ctx, await lerCorpo(req), email);
+    return json({ ok: true });
   }
   if (req.method === "POST" && url.pathname === "/api/conteudo/tiktok") {
     await gravarTiktok(ctx, await lerCorpo(req), email);

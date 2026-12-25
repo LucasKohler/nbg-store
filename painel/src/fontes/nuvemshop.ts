@@ -299,6 +299,15 @@ function emPortugues(texto: unknown): string {
   return typeof valor === "string" ? valor : "";
 }
 
+/** A primeira foto, na versão de 240 pixels. Só do endereço da loja: é o único que a proteção da página aceita. */
+function fotoDe(imagens: any): string | null {
+  const [primeira] = Array.isArray(imagens) ? [...imagens].sort((a, b) => (a?.position ?? 0) - (b?.position ?? 0)) : [];
+  if (!URL.canParse(primeira?.src)) return null;
+  const url = new URL(primeira.src);
+  if (!/^https?:$/.test(url.protocol) || !url.hostname.endsWith(".mitiendanube.com")) return null;
+  return `https://${url.hostname}${url.pathname.replace(/-\d+-\d+(\.\w+)$/, "-240-0$1")}`;
+}
+
 export const produtos: Tarefa = {
   fonte: "nuvemshop-produtos",
   intervaloMin: 23 * 60,
@@ -306,13 +315,13 @@ export const produtos: Tarefa = {
   async executar(ctx, cursor) {
     const pagina = Number(cursor ?? 1);
     const lote = await lerPagina(ctx, "products", {
-      fields: "id,name,handle", sort_by: "created-at-ascending", per_page: String(PRODUTOS_POR_PAGINA), page: String(pagina),
+      fields: "id,name,handle,images", sort_by: "created-at-ascending", per_page: String(PRODUTOS_POR_PAGINA), page: String(pagina),
     });
     const pecas = JSON.stringify(lote.map((bruto) => {
       const nome = emPortugues(bruto.name);
       const endereco = emPortugues(bruto.handle);
       if (!nome) throw formato();
-      return { id: identificador(bruto.id), nome, tipo: tipoDaPeca(nome, endereco), serie: serieDaPeca(nome), link: endereco || null };
+      return { id: identificador(bruto.id), nome, tipo: tipoDaPeca(nome, endereco), serie: serieDaPeca(nome), link: endereco || null, foto: fotoDe(bruto.images) };
     }));
     // Pedidos já lidos com o tipo antigo precisam de nova conta. Vem antes, porque compara com o tipo ainda gravado
     const refazer = enfileirar(ctx, `
@@ -320,10 +329,10 @@ export const produtos: Tarefa = {
       join pecas p on p.id = json_extract(n.value, '$.id') and p.tipo_manual = 0 and p.tipo is not json_extract(n.value, '$.tipo')
       join itens i on i.peca_id = p.id join pedidos o on o.id = i.pedido_id`, pecas);
     const gravar = ctx.banco.prepare(`
-      insert into pecas (id, nome, tipo, serie, link, atualizado_em)
-      select ${["id", "nome", "tipo", "serie", "link"].map(campo).join(", ")}, ? from json_each(?) where true
+      insert into pecas (id, nome, tipo, serie, link, foto, atualizado_em)
+      select ${["id", "nome", "tipo", "serie", "link", "foto"].map(campo).join(", ")}, ? from json_each(?) where true
       on conflict (id) do update set
-        nome = excluded.nome, serie = excluded.serie, link = excluded.link, atualizado_em = excluded.atualizado_em,
+        nome = excluded.nome, serie = excluded.serie, link = excluded.link, foto = excluded.foto, atualizado_em = excluded.atualizado_em,
         tipo = case when pecas.tipo_manual then pecas.tipo else excluded.tipo end`,
     ).bind(ctx.agora().toISOString(), pecas);
     await ctx.banco.batch([refazer, gravar]);

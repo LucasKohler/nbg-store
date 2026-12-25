@@ -2,6 +2,7 @@ import type { Contexto, Pendencia, Rota } from "../tipos.ts";
 import { soma } from "../calculo.ts";
 import { DIA, diaDe, inicioDoDia, somarDias } from "../datas.ts";
 import { ErroCampo, json, lerCanal, periodo } from "../http.ts";
+import { buscarPecas, postsDaPeca } from "../ligacao.ts";
 import type { Item, Pedido } from "../somas.ts";
 import { VENDIDOS, ler, lerVendas, margem, mostrar, somarPecas, taxaDe, totalizar, vendido } from "../somas.ts";
 import { resumo } from "./resumo.ts";
@@ -91,12 +92,13 @@ async function produtos(ctx: Contexto, url: URL) {
   const serie = url.searchParams.get("serie") ?? "";
   const escolhidas = todas.filter((p) => (!tipo || p.tipo === tipo) && (!serie || p.serie === serie));
   // Só o catálogo do site: peça de outro canal só existe aqui porque vendeu
-  const paradas = await ler<{ id: string; nome: string; tipo: string | null }>(ctx, `
-    select id, nome, tipo from pecas where instr(id, ':') = 0 and (?1 = '' or tipo = ?1) and (?2 = '' or serie = ?2) and id not in (
+  const paradas = await ler<{ id: string; nome: string; tipo: string | null; foto: string | null }>(ctx, `
+    select id, nome, tipo, foto from pecas where instr(id, ':') = 0 and (?1 = '' or tipo = ?1) and (?2 = '' or serie = ?2) and id not in (
       select i.peca_id from itens i join pedidos o on o.id = i.pedido_id where ${VENDIDOS} and o.pago_em >= ?3)
     order by nome`, tipo, serie, new Date(ctx.agora().getTime() - PARADA_DIAS * DIA).toISOString());
+  const fotos = new Map((await ler<{ id: string; foto: string }>(ctx, "select id, foto from pecas where foto is not null")).map((p) => [p.id, p.foto]));
   return {
-    pecas: escolhidas.map(mostrar).map((p) => ({ ...p, grupo: grupoDa(p) })),
+    pecas: escolhidas.map(mostrar).map((p) => ({ ...p, grupo: grupoDa(p), foto: fotos.get(p.id) ?? null })),
     totais: mostrar(totalizar(escolhidas)),
     paradas: { total: paradas.length, pecas: paradas.slice(0, MAXIMO_PARADAS) },
     series: [...new Set(todas.map((p) => p.serie).filter(Boolean))].sort(),
@@ -107,7 +109,7 @@ const TAMANHO = /^(PP|P|M|G|GG|XG|XGG|EG|EGG|G\d|\d{1,2}|Único)$/i;
 
 async function abrirPeca(ctx: Contexto, url: URL) {
   const id = url.searchParams.get("id") ?? "";
-  const [ficha] = await ler<{ id: string; nome: string; tipo: string | null; serie: string | null }>(ctx, "select id, nome, tipo, serie from pecas where id = ?", id);
+  const [ficha] = await ler<{ id: string; nome: string; tipo: string | null; serie: string | null; foto: string | null }>(ctx, "select id, nome, tipo, serie, foto from pecas where id = ?", id);
   if (!ficha) return null;
   const { de, ate } = periodo(ctx, url);
   const { pedidos, itens } = await lerVendas(ctx, inicioDoDia(de), inicioDoDia(somarDias(ate, 1)), lerCanal(url));
@@ -138,7 +140,7 @@ async function abrirPeca(ctx: Contexto, url: URL) {
       // Parte do preço que vai para taxa e imposto, para testar outro preço
       proporcional: pago ? soma(completos.map((p) => taxaDe(p)! + p.imposto!)) / pago : 0,
     },
-    tamanhos, canais, dias,
+    tamanhos, canais, dias, posts: await postsDaPeca(ctx, id),
   };
 }
 
@@ -152,6 +154,7 @@ export const consulta: Rota = async (req, ctx) => {
   }
   if (url.pathname === "/api/pedidos") return json(await listarPedidos(ctx, url));
   if (url.pathname === "/api/produtos") return json(await produtos(ctx, url));
+  if (url.pathname === "/api/pecas") return json({ pecas: await buscarPecas(ctx, url.searchParams.get("busca") ?? "") });
   if (url.pathname === "/api/peca") {
     const peca = await abrirPeca(ctx, url);
     return peca && json(peca);

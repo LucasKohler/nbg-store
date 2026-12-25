@@ -100,6 +100,8 @@ export function tabela(legenda, colunas, linhas, rodape) {
     rodape && criar('tfoot', {}, criar('tr', {}, rodape.map(celula)))))
 }
 
+/** Foto da peça, ou um espaço do mesmo tamanho. */
+export const miniatura = ({ foto, nome }) => (foto ? criar('img', { class: 'miniatura', src: foto, alt: nome, width: 48, height: 48, loading: 'lazy' }) : criar('span', { class: 'miniatura', 'aria-hidden': 'true' }))
 export const icone = (nome) => criar('span', { class: 'icone', 'data-icone': nome, 'aria-hidden': 'true' })
 export const etiqueta = (texto) => criar('span', { class: 'etiqueta' }, texto)
 const ICONES = { bom: 'check_circle', atencao: 'warning', ruim: 'error' }
