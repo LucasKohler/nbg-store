@@ -46,6 +46,25 @@ test("Produtos mostra a foto da peça, e um espaço neutro para a que não tem",
   assert.equal(await p.locator("main img").count(), 1);
 });
 
+test("o Instagram mostra os números com e sem anúncio; as outras redes, não", async (t) => {
+  const { p, ir, cartao, cabe, teste } = await abrir(t, "post?id=instagram:b");
+  const linha = (nome: string) => cartao("Com e sem anúncio").locator("tbody tr", { hasText: nome });
+  assert.deepEqual(await linha("Views").locator("td").allInnerTexts(), ["1.800", "21.000", "+19.200"]);
+  // Curtidas não vieram em nenhum dos lados: nada de zero inventado
+  assert.deepEqual(await linha("Curtidas").locator("td").allInnerTexts(), ["sem dado", "sem dado", "sem dado"]);
+  assert.ok(await cabe());
+  await ir("conteudo", "Conteúdo");
+  assert.equal(await cartao("Seus posts").getByRole("columnheader", { name: "Com anúncio" }).count(), 1);
+  assert.ok(await cabe());
+  await ir("post?id=youtube:a", "Como nasce uma estampa");
+  assert.equal(await cartao("Com e sem anúncio").count(), 0);
+  teste.banco.db.exec("update medidas set views_com_anuncio = null, alcance_com_anuncio = null");
+  await ir("post?id=instagram:b", "Prensa ao vivo");
+  await cartao("Com e sem anúncio").getByText("ainda não informou").waitFor();
+  await ir("conteudo", "Conteúdo");
+  assert.equal(await cartao("Seus posts").getByRole("columnheader", { name: "Com anúncio" }).count(), 0);
+});
+
 test("ligar uma peça pela busca, ver a comparação e tirar", async (t) => {
   const { p, ir, cartao, cabe, teste } = await abrir(t, "post?id=instagram:b");
   await cartao("Peças deste post").getByText("Nenhuma peça ligada").waitFor();

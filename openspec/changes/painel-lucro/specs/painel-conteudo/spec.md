@@ -35,6 +35,17 @@ O painel MUST diferenciar métrica não informada de métrica igual a zero.
 - **WHEN** o Instagram recusa uma métrica para um tipo de post
 - **THEN** as outras métricas são gravadas e a leitura continua
 
+### Requirement: Números com anúncio do Instagram
+O painel MUST guardar e mostrar, separados dos números sem anúncio, as views, o alcance, as curtidas e os comentários do Instagram com os anúncios somados.
+
+#### Scenario: Post anunciado
+- **WHEN** o Instagram informa 9.315 views sem anúncio e 190.058 com anúncio
+- **THEN** a tela do post mostra os dois números e a diferença, e o ganho e o gráfico de views seguem sem anúncio
+
+#### Scenario: Número com anúncio recusado
+- **WHEN** o Instagram recusa os números com anúncio de um post
+- **THEN** eles aparecem como "sem dado", e os números sem anúncio são gravados
+
 ### Requirement: Economia de chamadas
 O painel MUST ler diariamente os posts de até 90 dias e semanalmente os mais antigos.
 

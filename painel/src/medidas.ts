@@ -1,7 +1,9 @@
 import type { Contexto } from "./tipos.ts";
 import { DIA, diaDe } from "./datas.ts";
 
-export const METRICAS = ["views", "curtidas", "comentarios", "compartilhamentos", "salvos", "alcance", "tempo_medio"] as const;
+export const METRICAS = ["views", "curtidas", "comentarios", "compartilhamentos", "salvos", "alcance", "tempo_medio",
+  // Só o Instagram informa: somam anúncios e Facebook. As de cima não contam anúncio
+  "views_com_anuncio", "alcance_com_anuncio", "curtidas_com_anuncio", "comentarios_com_anuncio"] as const;
 export type Metrica = (typeof METRICAS)[number];
 export interface Leitura {
   id: string;

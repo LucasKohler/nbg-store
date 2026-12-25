@@ -19,6 +19,7 @@ export async function montar(area, k) {
       dado('Engajamento', views ? margem(somar(lista.flatMap((p) => INTERACOES.map((m) => p.metricas[m].total))) / views) : 'sem dado'))
       : criar('p', { class: 'vazio' }, 'Nenhum post lido ainda. ', criar('a', { href: r === 'tiktok' ? para('importar', { envio: 'videos tiktok' }) : para('ajustes', { aba: 'conexoes' }) }, r === 'tiktok' ? 'Enviar números' : 'Ver conexão')))
   }
+  const comAnuncio = posts.some((p) => p.metricas.views_com_anuncio.total !== null)
   const comGrafico = redes.filter((r) => daRede(r).length > 1)
   por(area,
     cabecalho('Conteúdo', filtroDePeriodo(parametros, ir, { canal: false })),
@@ -32,10 +33,10 @@ export async function montar(area, k) {
       }))
     })),
     cartao('Seus posts', { lado: plural(posts.length, 'post', 'posts') },
-      posts.length ? [criar('p', { class: 'apagado' }, `Total do post e, entre parênteses, quanto cresceu no período.${posts.length === 100 ? ' Mostrando os 100 que mais cresceram. Filtre por rede para ver outros.' : ''}`),
-        tabela('Posts', [['Post'], ['Rede'], ['Data'], ['Views', true], ['Curtidas', true], ['Comentários', true], ['Compart.', true], ['Salvos', true], ['Alcance', true]],
+      posts.length ? [criar('p', { class: 'apagado' }, `Total do post e, entre parênteses, quanto cresceu no período.${posts.length === 100 ? ' Mostrando os 100 que mais cresceram. Filtre por rede para ver outros.' : ''}${comAnuncio ? ' "Com anúncio" é o total de views do Instagram com os anúncios; as outras colunas não contam anúncio.' : ''}`),
+        tabela('Posts', [['Post'], ['Rede'], ['Data'], ['Views', true], comAnuncio && ['Com anúncio', true], ['Curtidas', true], ['Comentários', true], ['Compart.', true], ['Salvos', true], ['Alcance', true]].filter(Boolean),
           posts.map((p) => [criar('a', { href: para('post', { id: p.id }) }, p.titulo || 'Post sem título'), criar('span', { class: `ponto-cor ${p.rede}` }, REDES[p.rede]), diaCurto(p.publicadoEm),
-            ...['views', ...INTERACOES, 'alcance'].map((m) => metrica(p.metricas[m]))]))] : vazio('Nenhum post lido ainda neste filtro.')),
+            ...['views', ...(comAnuncio ? ['views_com_anuncio'] : []), ...INTERACOES, 'alcance'].map((m) => metrica(p.metricas[m]))]))] : vazio('Nenhum post lido ainda neste filtro.')),
     cartao('Números do TikTok', { lado: criar('a', { href: para('importar', { envio: 'videos tiktok' }) }, 'Enviar vários de uma vez') },
       criar('p', { class: 'apagado' }, 'Uma vez por semana, copie os números do aplicativo. O mesmo link soma ao histórico do post.'),
       formulario([

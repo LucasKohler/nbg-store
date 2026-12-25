@@ -60,7 +60,7 @@ export async function semear(t: Teste): Promise<void> {
     t.agora = new Date(hoje.getTime() - dia * 86_400_000);
     await gravarLeituras(t.ctx, [
       { id: "youtube:a", rede: "youtube", publicadoEm: "2026-12-01T12:00:00Z", titulo: "Como nasce uma estampa", link: "https://www.youtube.com/watch?v=a", metricas: { views: 5200 - dia * dia * 40, curtidas: 210 - dia * 4 } },
-      { id: "instagram:b", rede: "instagram", publicadoEm: "2026-12-08T12:00:00Z", titulo: "Prensa ao vivo", link: "https://www.instagram.com/p/b/", metricas: { views: 1800 - dia * 95, alcance: 1500 - dia * 80, salvos: 12, compartilhamentos: 4 } },
+      { id: "instagram:b", rede: "instagram", publicadoEm: "2026-12-08T12:00:00Z", titulo: "Prensa ao vivo", link: "https://www.instagram.com/p/b/", metricas: { views: 1800 - dia * 95, alcance: 1500 - dia * 80, salvos: 12, compartilhamentos: 4, views_com_anuncio: 21000 - dia * 900, alcance_com_anuncio: 16000 - dia * 700 } },
     ]);
   }
 }
