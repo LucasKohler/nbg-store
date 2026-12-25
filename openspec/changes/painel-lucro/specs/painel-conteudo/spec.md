@@ -42,16 +42,16 @@ O painel MUST ler diariamente os posts de até 90 dias e semanalmente os mais an
 - **WHEN** um post de 100 dias foi lido ontem
 - **THEN** ele não é lido hoje e volta a ser lido em até 7 dias
 
-### Requirement: Token do Instagram renovado
-O painel MUST renovar o token antes do vencimento e avisar se não conseguir.
+### Requirement: Conta do Instagram
+O painel MUST ler a única conta do Instagram que o token alcança, e parar com o motivo na tela se não houver exatamente uma.
 
-#### Scenario: Token perto de vencer
-- **WHEN** faltam 10 dias ou menos para o vencimento
-- **THEN** o token novo é guardado antes da próxima leitura
+#### Scenario: Conta da loja autorizada
+- **WHEN** o token alcança uma conta
+- **THEN** os posts dela são lidos, e o token não é gravado no banco
 
-#### Scenario: Renovação recusada
-- **WHEN** a renovação falha
-- **THEN** o token atual continua em uso e sai um aviso único no Telegram
+#### Scenario: Nenhuma conta, ou mais de uma
+- **WHEN** o token não alcança conta nenhuma, ou alcança várias
+- **THEN** nada é gravado, e a tela de conexões mostra o motivo
 
 ### Requirement: Números do TikTok digitados
 O painel MUST aceitar os números de um post do TikTok digitados junto com o link.

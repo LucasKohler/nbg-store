@@ -72,6 +72,6 @@ O painel MUST NOT expor segredos nem gravar nome, telefone, e-mail, endereço ou
 - **WHEN** uma fonte devolve erro contendo token ou dado de cliente
 - **THEN** o banco, o log, a tela e o aviso guardam só a fonte e o código do erro
 
-#### Scenario: Token renovável
-- **WHEN** um token renovado é guardado no banco
-- **THEN** ele fica cifrado, e o texto original não aparece em nenhuma tabela
+#### Scenario: Tokens das redes
+- **WHEN** o painel lê uma rede com um token
+- **THEN** o token fica só nos segredos do serviço e não aparece em nenhuma tabela

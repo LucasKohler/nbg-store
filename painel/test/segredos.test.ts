@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cifrar, decifrar } from "../src/cifra.ts";
 import { executarCiclo } from "../src/fila.ts";
 import { TAREFAS } from "../src/tarefas.ts";
 import { preparar } from "./apoio.ts";
@@ -21,12 +20,4 @@ test("erro de fora com token e dado de cliente deixa só a fonte e o código", a
   const avisos = JSON.stringify(t.avisos().map((a) => a.corpo));
   for (const texto of [...registros, t.banco.despejo(), tela, avisos]) assert.doesNotMatch(texto, SENSIVEIS);
   assert.match(tela, /nuvemshop (500|formato|rede)/);
-});
-
-test("o texto cifrado muda a cada vez, volta igual e não abre com outra chave", async () => {
-  const [a, b] = [await cifrar("chave", "token secreto"), await cifrar("chave", "token secreto")];
-  assert.notEqual(a, b);
-  assert.doesNotMatch(a, /token/);
-  assert.equal(await decifrar("chave", a), "token secreto");
-  await assert.rejects(decifrar("outra", a));
 });

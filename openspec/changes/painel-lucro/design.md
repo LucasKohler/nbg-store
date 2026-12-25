@@ -28,7 +28,7 @@
 
 **9. Telas em JavaScript puro, sem etapa de build.** Módulos ES servidos de `painel/publico/`. Texto entra por `textContent`; gráfico é SVG criado por DOM.
 
-**10. Token do Instagram cifrado no D1 (AES-GCM).** O segredo inicial vem da configuração; o renovado precisa ser gravado, e um Worker não altera os próprios segredos.
+**10. Token do Instagram só no segredo do Worker.** Desde 25/12/2026 a Meta só oferece a apps novos o "Unified login", com um token do sistema que não vence. Não há renovação nem cópia no banco; a tabela `conexoes` ficou sem uso.
 
 ### Banco (`painel/migrations/0001_inicial.sql`)
 
