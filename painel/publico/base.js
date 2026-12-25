@@ -149,6 +149,9 @@ export function mudouDepois(guardado, { lucroFinal }) {
   if (lucroFinal === guardado) return 'Este mês mudou depois de fechado. O lucro final continua igual, mas alguma linha da conta é outra.'
   return `Este mês mudou depois de fechado. Hoje a conta daria ${dinheiro(lucroFinal)}, ${dinheiro(Math.abs(lucroFinal - guardado))} a ${lucroFinal > guardado ? 'mais' : 'menos'}.`
 }
+/** Aviso das telas de um mês fechado que mudou, com o caminho para reabrir. */
+export const avisoDeFechado = ({ lucroFinal, fechamento }, href) => (fechamento?.diferenca
+  ? aviso('atencao', mudouDepois(lucroFinal, fechamento.diferenca), criar('a', { class: 'btn', href }, 'Ver fechamento')) : null)
 /** Para onde foi o que entrou. `conta` vem do servidor, e as linhas dela somam o lucro. `gastos` só existe com lucro final. */
 export const partesDaConta = (conta, lucro, taxasEstimadas, gastos) => [
   { rotulo: 'Custo das peças', valor: -conta.custo, classe: 'custo-1' },

@@ -69,6 +69,24 @@ test("mudança depois do fechamento mostra a diferença, e reabrir volta à conf
   assert.ok(teste.banco.um("select reaberto_em from fechamentos").reaberto_em);
 });
 
+test("Visão geral e Vendas de um mês fechado que mudou avisam, levam ao fechamento e não misturam contagens", async (t) => {
+  const { p, ir, teste } = await abrir(t, "geral");
+  const { atual } = (await teste.pedir("/api/fechamento?mes=2026-11")).dados;
+  await teste.pedir("/api/fechamento", { corpo: { mes: "2026-11", lucroFinal: atual.lucroFinal } });
+  teste.banco.db.exec("update pedidos set situacao = 'cancelado', lucro = 0 where id = (select min(id) from pedidos where pago_em < '2026-12-01')");
+  const canais = (await teste.pedir("/api/resumo?de=2026-11-01&ate=2026-11-30")).dados.canais;
+  const vivos = canais.reduce((s: number, c: any) => s + c.pedidos, 0);
+  assert.notEqual(vivos, atual.pedidos);
+  for (const [tela, titulo] of [["vendas", "Vendas"], ["geral", "Visão geral"]]) {
+    await ir(`${tela}?de=2026-11-01&ate=2026-11-30`, titulo);
+    await p.getByText("mudou depois de fechado").waitFor();
+    assert.ok(await semSobra(p), `${titulo} desliza de lado`);
+  }
+  await p.locator("section.cartao", { has: p.getByRole("heading", { name: "Por canal" }) }).locator(".cartao-topo").getByText(new RegExp(`^${vivos} pedido`)).waitFor();
+  await p.getByRole("link", { name: "Ver fechamento" }).click();
+  await p.getByRole("button", { name: "Reabrir novembro" }).waitFor();
+});
+
 test("mês em andamento e mês sem gasto dizem por que não fecham", async (t) => {
   const { p, ir } = await abrir(t, "fechar?mes=2026-12", { largura: 1280 });
   await p.getByText("a partir de 01/01/2027").waitFor();

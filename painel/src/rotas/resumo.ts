@@ -118,8 +118,8 @@ export async function resumo(ctx: Contexto, url: URL) {
     meses: meses.map((mes) => {
       const fim = mes === hoje.slice(0, 7) ? hoje : fimDoMes(mes);
       const total = conta(pedidos.filter((p) => diaDe(p.pago_em!).startsWith(mes)), `${mes}-01`, fim);
-      // Mês sem pedido pode ser de antes da primeira leitura: não vira prejuízo
-      const temConta = total.incompletos.total < total.pedidos;
+      // Mês sem pedido pode ser de antes da primeira leitura: só vira prejuízo se foi conferido e fechado
+      const temConta = total.fechamento !== null || total.incompletos.total < total.pedidos;
       return { mes, lucro: temConta ? total.lucro : null, lucroFinal: temConta ? total.lucroFinal : null, faltaGasto: total.faltaGasto, pedidos: total.pedidos, incompletos: total.incompletos.total, fechado: Boolean(total.fechamento) };
     }),
     melhores: pecas.filter((p) => p.lucro !== null && p.lucro > 0).slice(0, 4),

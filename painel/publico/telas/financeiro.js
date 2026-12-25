@@ -9,7 +9,7 @@ export function planilha(linhas) {
 }
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, etiqueta, variacao, colunas, faltaConectar, lucroDe, diasDosGastos, mudouDepois, status, data, dinheiro, margem, plural, numero, nomeDoMes, nomeDoPeriodo, sinal, REGRAS } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, etiqueta, variacao, colunas, faltaConectar, lucroDe, diasDosGastos, avisoDeFechado, status, data, dinheiro, margem, plural, numero, nomeDoMes, nomeDoPeriodo, sinal, REGRAS } = k
   const { atual, antes, periodo, meses, formas, hoje } = await buscarJson(`/api/resumo?${parametros}`)
   const [lucro, lucroAntes] = [lucroDe(atual), antes ? lucroDe(antes) : null]
   // Sem nenhum pedido completo, a conta não existe: na tela e na planilha
@@ -54,7 +54,7 @@ export async function montar(area, k) {
     incompletos > 0 && aviso('atencao', `${plural(incompletos, 'pedido está', 'pedidos estão')} fora desta conta por falta de dado.`, criar('a', { class: 'btn', href: para('pedidos', { situacao: 'incompleto' }) }, 'Completar')),
     atual.faltaGasto && aviso('atencao', `Cadastre os gastos fixos de ${nomeDoMes(atual.faltaGasto)} para ver o lucro final da loja.`, criar('a', { class: 'btn', href: paraGastos }, 'Cadastrar gastos')),
     parametros.get('canal') && criar('p', { class: 'apagado' }, 'Anúncios e gastos fixos são da loja inteira. Para ver o lucro final, escolha todos os canais.'),
-    atual.fechamento?.diferenca && aviso('atencao', mudouDepois(atual.lucroFinal, atual.fechamento.diferenca), criar('a', { class: 'btn', href: paraFechar }, 'Ver fechamento')),
+    avisoDeFechado(atual, paraFechar),
     criar('section', { class: 'cartao' },
       criar('div', { class: 'cartao-topo' }, criar('div', {}, criar('h2', {}, 'Demonstrativo'), criar('p', { class: 'apagado' }, `${nomeDoPeriodo(periodo)}${antes ? `, comparado com ${nomeDoPeriodo(antes)}` : ', sem período anterior para comparar'}`), atual.fechamento && status('bom', `Fechado em ${data(atual.fechamento.em)}`)),
         criar('div', { class: 'filtros' }, criar('a', { class: 'btn', href: paraGastos }, 'Gastos e anúncios'), criar('a', { class: 'btn', href: paraFechar }, atual.fechamento ? 'Ver fechamento' : 'Fechar mês'), criar('button', { class: 'btn', type: 'button', 'data-icone': 'download', onclick: baixar, disabled: !atual.pedidos && !temFinal }, 'Baixar planilha'))),

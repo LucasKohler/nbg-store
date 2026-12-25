@@ -17,7 +17,7 @@ function pendencias({ pendencias: p, tarefas, hoje, atual }, { MOTIVOS, para, pl
 }
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, status, variacao, barras, proporcao, partesDaConta, diasDosGastos, mudouDepois, data, lucroDe, linhas, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REDES } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, status, variacao, barras, proporcao, partesDaConta, diasDosGastos, avisoDeFechado, data, lucroDe, linhas, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REDES } = k
   const r = await buscarJson(`/api/resumo?${parametros}`)
   const { atual, antes } = r
   // Com os gastos cadastrados, o destaque é o que sobrou de verdade
@@ -28,7 +28,6 @@ export async function montar(area, k) {
   const { gastos, incompletos } = atual
   const notas = [
     atual.fechamento && `Mês fechado em ${data(atual.fechamento.em)}.`,
-    atual.fechamento?.diferenca && mudouDepois(atual.lucroFinal, atual.fechamento.diferenca),
     final && `${dinheiro(lucroDe(atual))} dos pedidos, menos ${dinheiro(gastos.totalAnuncios)} de anúncios e ${dinheiro(gastos.totalFixos)} de gastos fixos${diasDosGastos(gastos) ? ` (${diasDosGastos(gastos)})` : ''}.`,
     incompletos.total > 0 && `${plural(incompletos.total, 'pedido está', 'pedidos estão')} fora do lucro por falta de dado.`,
     atual.faltaGasto && 'Anúncios e gastos fixos ainda não entram.',
@@ -42,6 +41,7 @@ export async function montar(area, k) {
   const { conta } = atual
   por(area,
     cabecalho('Visão geral', filtroDePeriodo(parametros, ir, { anterior: comparacao(antes) })),
+    avisoDeFechado(atual, para('fechar', { mes: r.periodo.ate.slice(0, 7) })),
     criar('div', { class: 'numeros' },
       criar('section', { class: 'cartao kpi-cartao' },
         criar('div', { class: 'cartao-topo' }, criar('h2', {}, final ? 'Lucro final' : 'Lucro dos pedidos'), criar('a', { href: para('financeiro') }, 'Ver a conta')),
@@ -65,7 +65,7 @@ export async function montar(area, k) {
           marcas: r.dias.flatMap((d, i) => (d.posts ? [i] : [])),
           frase: (i) => [criar('strong', {}, diaCurto(r.dias[i].dia)), [`${dinheiro(r.dias[i].vendas)}, ${plural(r.dias[i].pedidos, 'pedido', 'pedidos')}`, r.dias[i].posts && plural(r.dias[i].posts, 'post', 'posts'), antes?.dias[i] && `em ${diaCurto(antes.dias[i].dia)}: ${dinheiro(antes.dias[i].vendas)}`].filter(Boolean).join(', ')],
         })] : vazio('Nenhuma venda neste período.')),
-      cartao('Por canal', { classe: 'c4', lado: plural(atual.pedidos, 'pedido', 'pedidos') }, r.canais.length ? barras(r.canais.map((c) => [CANAIS[c.canal], `${dinheiro(c.vendas)} · ${plural(c.pedidos, 'pedido', 'pedidos')}`, c.vendas])) : vazio('Nenhuma venda neste período.')),
+      cartao('Por canal', { classe: 'c4', lado: plural(r.canais.reduce((total, c) => total + c.pedidos, 0), 'pedido', 'pedidos') }, r.canais.length ? barras(r.canais.map((c) => [CANAIS[c.canal], `${dinheiro(c.vendas)} · ${plural(c.pedidos, 'pedido', 'pedidos')}`, c.vendas])) : vazio('Nenhuma venda neste período.')),
       cartao('Peças que mais deram lucro', { classe: 'c4', lado: criar('a', { href: para('produtos') }, 'Ver peças') }, r.melhores.length
         ? criar('ul', { class: 'lista' }, r.melhores.map((p) => criar('li', {}, criar('a', { href: para('peca', { id: p.id }) }, p.nome), criar('span', {}, criar('span', { class: 'apagado' }, `${numero(p.unidades)} un. `), criar('strong', { class: sinal(p.lucro) }, dinheiro(p.lucro))))))
         : vazio('Aparece quando houver pedido com a conta completa.')),

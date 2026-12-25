@@ -141,6 +141,17 @@ test("estorno depois do fechamento não muda o guardado e aparece como diferenç
   assert.deepEqual((await ver(t)).fechado.diferenca, { lucroFinal: lucroFinal - 1000 });
 });
 
+test("mês sem pedidos, fechado só com gastos, aparece igual no demonstrativo e no gráfico", async () => {
+  const t = await novembro({ paid_at: "2026-10-11T15:00:00Z" });
+  const { atual, itens } = await ver(t);
+  assert.deepEqual([atual.lucroFinal, itens[0].ok], [-3000, false]);
+  const doGrafico = async () => (await resumo(t, NOVEMBRO)).meses.find((m: any) => m.mes === "2026-11").lucroFinal;
+  // Aberto, um mês vazio pode ser só falta de leitura
+  assert.equal(await doGrafico(), null);
+  assert.equal((await fechar(t, -3000)).status, 201);
+  assert.deepEqual([(await resumo(t, NOVEMBRO)).atual.lucroFinal, await doGrafico()], [-3000, -3000]);
+});
+
 test("reaberto, o mês volta à conta atual, guarda quem reabriu e pode fechar de novo", async () => {
   const t = await novembro();
   const { lucroFinal } = (await ver(t)).atual;
