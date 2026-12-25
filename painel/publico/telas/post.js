@@ -9,13 +9,20 @@ export async function montar(area, { criar, por, buscarJson, parametros, para, c
   const topo = cabecalho(p.titulo || 'Post sem título', /^https?:\/\//i.test(p.link) && criar('a', { class: 'btn', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, `Abrir no ${REDES[p.rede]}`))
   topo.prepend(criar('a', { class: 'btn', href: para('conteudo'), 'data-icone': 'arrow_back' }, 'Conteúdo'))
   const mensagem = criar('p', { class: 'mensagem', role: 'status' })
-  const gravar = async (pecas, botao) => {
-    botao.disabled = true
+  // A lista vai inteira: um segundo clique antes de a tela ser refeita mandaria a antiga
+  let gravando = false
+  const travar = (sim) => {
+    gravando = sim
+    for (const b of mensagem.parentNode.querySelectorAll('li button')) b.disabled = sim
+  }
+  const gravar = async (pecas) => {
+    if (gravando) return
+    travar(true)
     try {
       await buscarJson('/api/conteudo/post/pecas', { post: p.id, pecas })
       await recarregar()
     } catch (erro) {
-      botao.disabled = false
+      travar(false)
       mensagem.textContent = erro.message
       mensagem.className = 'mensagem negativo'
     }
@@ -25,7 +32,7 @@ export async function montar(area, { criar, por, buscarJson, parametros, para, c
     const ligada = ligadas.includes(peca.id)
     const verbo = ligada ? 'Tirar' : 'Ligar'
     return criar('li', {}, criar('span', { class: 'com-foto' }, miniatura(peca), criar('a', { href: para('peca', { id: peca.id }) }, peca.nome)),
-      criar('button', { class: 'btn', type: 'button', 'aria-label': `${verbo} ${peca.nome}`, onclick() { gravar(ligada ? ligadas.filter((id) => id !== peca.id) : [...ligadas, peca.id], this) } }, verbo))
+      criar('button', { class: 'btn', type: 'button', disabled: gravando, 'aria-label': `${verbo} ${peca.nome}`, onclick: () => gravar(ligada ? ligadas.filter((id) => id !== peca.id) : [...ligadas, peca.id]) }, verbo))
   }
   const achadas = criar('div', { role: 'status' })
   const buscar = async (texto) => {

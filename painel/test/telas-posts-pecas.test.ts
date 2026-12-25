@@ -78,3 +78,33 @@ test("a peça sem venda no período ainda mostra os posts dela", async (t) => {
   await cartao("Sem vendas").waitFor();
   await cartao("Posts que mostraram esta peça").getByRole("link", { name: "Prensa ao vivo" }).waitFor();
 });
+
+test("dois cliques seguidos em peças diferentes não perdem a primeira", async (t) => {
+  const { p, teste } = await abrir(t, "post?id=instagram:b", { sql: "update posts set titulo = 'Goku e Scorpion' where id = 'instagram:b'", largura: 1280 });
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => { soltar = ok; });
+  await p.route("**/api/conteudo/post/pecas", async (r: any) => { await espera; await r.continue(); });
+  const botao = (verbo: string, nome: string) => p.getByRole("button", { name: `${verbo} ${nome}` });
+  await botao("Ligar", "Camiseta Goku - Dragon Ball").click();
+  const segundo = botao("Ligar", "Oversized Scorpion - Mortal Kombat");
+  assert.ok(await segundo.isDisabled(), "o segundo clique usaria a lista antiga");
+  // A busca que chega durante a gravação também espera
+  await p.getByLabel("Buscar peça").fill("caneca");
+  await p.keyboard.press("Enter");
+  const achada = p.getByRole("button", { name: /^Ligar Caneca/ });
+  await achada.waitFor();
+  assert.ok(await achada.isDisabled());
+  soltar();
+  await botao("Tirar", "Camiseta Goku - Dragon Ball").waitFor();
+  await segundo.click();
+  await botao("Tirar", "Oversized Scorpion - Mortal Kombat").waitFor();
+  assert.deepEqual(teste.banco.todos("select peca_id from posts_pecas order by peca_id"), [{ peca_id: "11" }, { peca_id: "22" }]);
+});
+
+test("se a gravação falhar, a tela avisa e libera os botões", async (t) => {
+  const { p } = await abrir(t, "post?id=instagram:b", { sql: "update posts set titulo = 'Goku e Scorpion' where id = 'instagram:b'", largura: 1280 });
+  await p.route("**/api/conteudo/post/pecas", (r: any) => r.fulfill({ status: 500, json: { mensagem: "Não deu para gravar." } }));
+  await p.getByRole("button", { name: "Ligar Camiseta Goku - Dragon Ball" }).click();
+  await p.getByText("Não deu para gravar.").waitFor();
+  assert.equal(await p.locator("main li button:disabled").count(), 0);
+});
