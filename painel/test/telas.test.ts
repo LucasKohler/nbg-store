@@ -307,4 +307,8 @@ test("dá para ver este ano e os últimos 12 meses", async (t) => {
   await p.getByText("Sem período anterior para comparar").waitFor();
   await escolher("12 meses");
   await p.locator(".filtro summary", { hasText: "21/12/2025 a 20/12/2026" }).waitFor();
+  await p.clock.setFixedTime(new Date("2028-02-29T15:00:00Z"));
+  await p.reload();
+  await escolher("12 meses");
+  await p.locator(".filtro summary", { hasText: "01/03/2027 a 29/02/2028" }).waitFor();
 });

@@ -17,7 +17,7 @@ export function baixarPlanilha(arquivo, linhas) {
 }
 
 export async function montar(area, k) {
-  const { por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, etiqueta, variacao, colunas, faltaConectar, lucroDe, diasDosGastos, avisoDeFechado, status, data, dinheiro, margem, plural, numero, nomeDoMes, nomeDoPeriodo, sinal, freteDaLoja, proporcao, REGRAS } = k
+  const { por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, etiqueta, variacao, colunas, faltaConectar, lucroDe, diasDosGastos, avisoDeFechado, status, data, dinheiro, margem, plural, numero, nomeDoMes, nomeDoPeriodo, sinal, freteDaLoja, partesDoFrete, proporcao, REGRAS } = k
   const { atual, antes, periodo, meses, formas, hoje } = await buscarJson(`/api/resumo?${parametros}`)
   const [lucro, lucroAntes] = [lucroDe(atual), antes ? lucroDe(antes) : null]
   // Sem nenhum pedido completo, a conta não existe: na tela e na planilha
@@ -37,13 +37,14 @@ export async function montar(area, k) {
     ...foraDosPedidos.map(([nome, agora, passado]) => [nome, agora, passado]), ...(temFinal ? [['Lucro final', atual.lucroFinal, antes?.lucroFinal]] : []),
     ['Pedidos fora da conta', String(atual.incompletos.total), antes && String(antes.incompletos.total)],
   ])
-  // Custo aparece negativo, mas a parte das vendas e a variação falam do tamanho dele. Lucro mantém o sinal
+  // Custo aparece negativo, mas a parte das vendas e a variação falam do tamanho dele. Lucro e sobra de frete mantêm o sinal
+  const tamanho = (v, custo) => (custo && v !== null ? -v || 0 : v)
   const celulas = (nome, agora, passado, custo, nota) => [
     ['th', { scope: 'row' }, nome, nota && etiqueta(nota)],
     ['td', { class: `numero ${!custo && sinal(agora) ? 'negativo' : ''}`, 'data-rotulo': 'Este período' }, dinheiro(agora)],
     antes && ['td', { class: 'numero apagado', 'data-rotulo': 'Antes' }, dinheiro(passado)],
-    antes && ['td', { class: 'numero', 'data-rotulo': 'Variação' }, variacao(custo && agora !== null ? Math.abs(agora) : agora, custo && passado !== null ? Math.abs(passado) : passado, { custo, cor: !custo }) ?? '–'],
-    ['td', { class: 'numero apagado', 'data-rotulo': '% das vendas' }, base && agora !== null ? margem((custo ? Math.abs(agora) : agora) / base) : '–'],
+    antes && ['td', { class: 'numero', 'data-rotulo': 'Variação' }, variacao(tamanho(agora, custo), tamanho(passado, custo), { custo, cor: !custo }) ?? '–'],
+    ['td', { class: 'numero apagado', 'data-rotulo': '% das vendas' }, base && agora !== null ? margem(tamanho(agora, custo) / base) : '–'],
   ].filter(Boolean).map(([tag, atributos, ...filhos]) => criar(tag, atributos, ...filhos))
   const [pix, pior] = [formas.find((f) => f.regra === 'pix' && f.taxa), formas.filter((f) => f.regra !== 'pix' && f.taxa).sort((a, b) => b.taxa - a.taxa)[0]]
   const incompletos = atual.incompletos.total
@@ -69,7 +70,7 @@ export async function montar(area, k) {
         criar('tfoot', {}, criar('tr', {}, temFinal ? celulas('Lucro final', atual.lucroFinal, antes?.lucroFinal ?? null) : celulas('Lucro dos pedidos', lucro, lucroAntes)))))
         : vazio('Nenhuma venda neste período.')),
     lucro !== null && atual.conta.freteLoja < 0 && cartao('Frete total e frete que a loja pagou', { lado: criar('a', { href: para('frete') }, 'Ver por região e estado') },
-      proporcao('Frete', [{ rotulo: 'Frete total', valor: -atual.conta.freteLoja, soNaLegenda: true }, { rotulo: 'Cliente pagou', valor: Math.min(atual.conta.freteCliente, -atual.conta.freteLoja), classe: 'do-cliente' }, { rotulo: 'Loja pagou', valor: Math.max(0, freteDaLoja(atual.conta)), classe: 'da-loja' }]),
+      proporcao('Frete', [{ rotulo: 'Frete total', valor: -atual.conta.freteLoja, soNaLegenda: true }, ...partesDoFrete(-atual.conta.freteLoja, atual.conta.freteCliente)]),
       criar('p', { class: 'apagado' }, 'O que o cliente pagou de frete entra e sai. Por isso, só a parte da loja aparece no demonstrativo.' + (atual.incompletos.total > 0 ? ' Os pedidos fora desta conta também ficam fora daqui, e a tela Frete conta todos os do site.' : ''))),
     criar('div', { class: 'grade' },
       cartao(tituloDoMes, { classe: 'c7', lado: 'últimos 6 meses' }, meses.some((m) => m.lucro !== null) ? colunas({

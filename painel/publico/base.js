@@ -126,7 +126,8 @@ export function cartao(titulo, { lado, classe = '' } = {}, ...filhos) {
 
 /** Quanto mudou contra o período anterior. Em custo, subir não é bom. */
 export function variacao(atual, antes, { custo = false, cor = true } = {}) {
-  if (!antes || atual === null || antes < 0) return null
+  // Custo negativo é sobra: não dá para dizer quantos por cento ele mudou
+  if (!antes || atual === null || antes < 0 || (custo && atual < 0)) return null
   const parte = atual / antes - 1
   const texto = `${parte > 0 ? '+' : ''}${Math.round(parte * 100)}%`
   const tipo = !cor || Math.abs(parte) < 0.005 ? '' : (parte > 0) === !custo ? 'bom' : 'atencao'
@@ -166,6 +167,11 @@ export const avisoDeFechado = ({ lucroFinal, fechamento }, href) => (fechamento?
   ? aviso('atencao', mudouDepois(lucroFinal, fechamento.diferenca), criar('a', { class: 'btn', href }, 'Ver fechamento')) : null)
 /** O que a loja pagou de frete: o custo do envio menos o que o cliente pagou. Negativo quer dizer que sobrou. */
 export const freteDaLoja = (conta) => -(conta.freteLoja + conta.freteCliente) || 0
+/** Quem pagou o frete, para a faixa. Se o cliente pagou mais que o envio, a sobra vai para a legenda. */
+export const partesDoFrete = (total, cliente) => [
+  { rotulo: 'Cliente pagou', valor: cliente, classe: 'do-cliente' }, { rotulo: 'Loja pagou', valor: Math.max(0, total - cliente), classe: 'da-loja' },
+  { rotulo: 'Sobrou do frete', valor: Math.max(0, cliente - total), soNaLegenda: true },
+]
 /** Para onde foi o que entrou. `conta` vem do servidor, e as linhas dela somam o lucro. `gastos` só existe com lucro final. */
 export const partesDaConta = (conta, lucro, taxasEstimadas, gastos) => [
   { rotulo: 'Custo das peças', valor: -conta.custo, classe: 'custo-1' },
@@ -271,8 +277,9 @@ export function filtroDePeriodo(parametros, ir, { canal = true, outros = [], ant
   const hoje = hojeAqui()
   const mes = `${hoje.slice(0, 8)}01`
   const fimPassado = somar(mes, -1)
+  const amanha = somar(hoje, 1)
   const PRONTOS = [['Hoje', hoje, hoje], ['7 dias', somar(hoje, -6), hoje], ['30 dias', somar(hoje, -29), hoje], ['Este mês', mes, hoje], ['Mês passado', `${fimPassado.slice(0, 8)}01`, fimPassado],
-    ['Este ano', `${hoje.slice(0, 4)}-01-01`, hoje], ['12 meses', somar(new Date(Date.UTC(hoje.slice(0, 4) - 1, hoje.slice(5, 7) - 1, hoje.slice(8))).toISOString().slice(0, 10), 1), hoje]]
+    ['Este ano', `${hoje.slice(0, 4)}-01-01`, hoje], ['12 meses', new Date(Date.UTC(amanha.slice(0, 4) - 1, amanha.slice(5, 7) - 1, amanha.slice(8))).toISOString().slice(0, 10), hoje]]
   const atual = { de: parametros.get('de') || mes, ate: parametros.get('ate') || hoje }
   const mudar = (novos) => {
     const p = new URLSearchParams(parametros)

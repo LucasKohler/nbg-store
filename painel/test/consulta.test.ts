@@ -314,7 +314,7 @@ test("tamanhos por tipo juntam o jeito do site e o da Shopee, e seguem os filtro
     pedidoLoja({ id: 1, products: [peca(1, "G", "2"), peca(2, "GG", "1", { product_id: 22, name_without_variants: "Oversized Scorpion - Mortal Kombat" })] }),
     pedidoLoja({ id: 2, products: [peca(3, "M"), peca(4, "G", "1", { variant_values: [] })] }), pedidoLoja({ id: 3, status: "cancelled", products: [peca(5, "P")] }));
   t.banco.db.exec(`insert into pedidos (id, canal, numero, situacao, criado_em, pago_em, receita, frete_cliente, atualizado_em) values ('shopee:1', 'shopee', '1', 'pago', '2026-12-05T12:00:00Z', '2026-12-05T12:00:00Z', 5000, 0, '2026-12-05');
-    insert into itens (pedido_id, linha, peca_id, variacao, quantidade, valor) values ('shopee:1', 1, '11', 'Ciclope 2,g', 1, 2500), ('shopee:1', 2, '11', 'G1,Costas', 1, 2500)`);
+    insert into itens (pedido_id, linha, peca_id, variacao, quantidade, valor) values ('shopee:1', 1, '11', '2,g', 1, 2500), ('shopee:1', 2, '11', 'G1,Costas', 1, 2500)`);
   const ver = async (filtro = "") => (await t.pedir(`/api/produtos?${filtro}`)).dados.tamanhos;
   assert.deepEqual(await ver(), { tradicional: { G: 3, M: 1, "Sem tamanho": 1, G1: 1 }, oversized: { GG: 1 } });
   assert.deepEqual(await ver("canal=shopee"), { tradicional: { G: 1, G1: 1 } });

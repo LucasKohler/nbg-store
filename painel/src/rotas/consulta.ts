@@ -84,9 +84,14 @@ function grupoDa(p: { margem: number | null; unidades: number }): string {
   return p.unidades >= 3 ? "campea" : "vende_pouco";
 }
 
-const TAMANHO = /^(PP|P|M|G|GG|XG|XGG|EG|EGG|G\d|\d{1,2}|ÚNICO)$/;
+// Número só vale sem letra na variação: em "2,GG", o 2 é a estampa
+const TAMANHOS = [/^(PP|P|M|G|GG|XG|XGG|EG|EGG|G\d|ÚNICO)$/, /^\d{1,2}$/];
 /** O site separa a variação com barra ("G / Preto / costas") e a Shopee com vírgula ("Ciclope,G"). */
-const tamanhoDe = (variacao: string | null) => (variacao ?? "").toUpperCase().split(/[/,]/).map((parte) => parte.trim()).find((parte) => TAMANHO.test(parte)) ?? "Sem tamanho";
+function tamanhoDe(variacao: string | null): string {
+  const partes = (variacao ?? "").toUpperCase().split(/[/,]/).map((parte) => parte.trim());
+  for (const tamanho of TAMANHOS) for (const parte of partes) if (tamanho.test(parte)) return parte;
+  return "Sem tamanho";
+}
 
 /** Unidades compradas de cada tamanho, por tipo de peça. */
 function tamanhosPorTipo(itens: Item[]): Record<string, Record<string, number>> {

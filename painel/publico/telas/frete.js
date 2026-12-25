@@ -10,7 +10,7 @@ const MEDIDAS = {
 }
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, aviso, vazio, variacao, proporcao, colunas, tabela, atalhos, lucroDe, nomeDoMes, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, ESTADOS } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, aviso, vazio, variacao, proporcao, partesDoFrete, colunas, tabela, atalhos, lucroDe, nomeDoMes, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, ESTADOS } = k
   const { hoje, periodo, atual, antes, regioes, meses, comparar, maiores, outros } = await buscarJson(`/api/frete?${parametros}`)
   const { frete } = atual
   const estados = regioes.flatMap((r) => r.estados)
@@ -19,6 +19,7 @@ export async function montar(area, k) {
   const semVenda = () => vazio('Nenhuma venda do site neste período.')
   // Negativo é o cliente ter pago mais que o custo do envio
   const daLoja = (valor) => (valor < 0 ? `sobrou ${dinheiro(-valor)}` : dinheiro(valor))
+  const fraseDaLoja = (valor) => (valor < 0 ? daLoja(valor) : `loja pagou ${daLoja(valor)}`)
 
   const kpi = (nome, valor, agora, passado, nota, custo) => criar('section', { class: 'cartao kpi-cartao' }, criar('h2', {}, nome), criar('p', { class: 'kpi' }, valor),
     variacao(agora, passado, { custo, cor: custo }), antes && criar('p', { class: 'apagado' }, `antes: ${dinheiro(passado)}`), nota && criar('p', { class: 'apagado' }, nota))
@@ -32,7 +33,7 @@ export async function montar(area, k) {
 
   const maisCaro = estados.filter((e) => e.chave && e.pedidos - e.frete.semDado >= 3).sort((a, b) => b.frete.medio - a.frete.medio)[0]
   const quemPagou = cartao('Quem pagou o frete', { lado: `Frete total ${dinheiro(frete.total)}` },
-    proporcao('Quem pagou o frete', [{ rotulo: 'Cliente pagou', valor: Math.min(frete.cliente, frete.total), classe: 'do-cliente' }, { rotulo: 'Loja pagou', valor: Math.max(0, frete.loja), classe: 'da-loja' }]),
+    proporcao('Quem pagou o frete', partesDoFrete(frete.total, frete.cliente)),
     criar('p', {}, [
       frete.loja > 0 && `De cada R$ 100,00 de frete, a loja pagou ${dinheiro(Math.round((frete.loja / frete.total) * 10_000))}.`,
       regioes[0]?.chave && regioes[0].frete.total > 0 && `${regioes[0].chave} ficou com ${margem(regioes[0].frete.total / frete.total)} do frete total.`,
@@ -80,7 +81,7 @@ export async function montar(area, k) {
       const largura = (valor) => ({ width: `${(valor / maiorRegiao) * 100}%` })
       return criar('li', {}, criar('div', { class: 'entre' }, criar('strong', {}, r.chave ?? 'Sem estado'), criar('strong', {}, dinheiro(r.frete.total))),
         criar('div', { class: 'trilha dividida' }, loja > 0 && criar('div', { class: 'da-loja', estilo: largura(loja) }), criar('div', { class: 'do-cliente', estilo: largura((r.frete.total ?? 0) - loja) })),
-        criar('p', { class: 'apagado' }, `${plural(r.pedidos, 'pedido', 'pedidos')} · loja pagou ${daLoja(r.frete.loja)} · média de ${dinheiro(r.frete.medio)}`))
+        criar('p', { class: 'apagado' }, `${plural(r.pedidos, 'pedido', 'pedidos')} · ${fraseDaLoja(r.frete.loja)} · média de ${dinheiro(r.frete.medio)}`))
     })))
 
   // No celular cada linha vira um bloco, e a lista de estados aberta empurraria o resto da tela para longe
@@ -107,7 +108,7 @@ export async function montar(area, k) {
       itens: meses.map((m) => ({ nome: nomeDoMes(m.mes).slice(0, 3), valor: m.frete.total, parte: Math.max(0, m.frete.loja ?? 0) })),
       frase: (i) => {
         const { mes, pedidos, frete: f } = meses[i]
-        return [criar('strong', {}, `${nomeDoMes(mes)} de ${mes.slice(0, 4)}`), `${dinheiro(f.total)} de frete em ${plural(pedidos, 'pedido', 'pedidos')}. Loja pagou ${daLoja(f.loja)}${f.total > 0 && f.loja > 0 ? ` (${margem(f.loja / f.total)})` : ''}${mes === hoje.slice(0, 7) ? ', mês em andamento' : ''}`]
+        return [criar('strong', {}, `${nomeDoMes(mes)} de ${mes.slice(0, 4)}`), `${dinheiro(f.total)} de frete em ${plural(pedidos, 'pedido', 'pedidos')}, ${fraseDaLoja(f.loja)}${f.total > 0 && f.loja > 0 ? ` (${margem(f.loja / f.total)})` : ''}${mes === hoje.slice(0, 7) ? ', mês em andamento' : ''}`]
       },
     })] : semVenda())
   const porPedido = (g) => (g.pedidos > g.incompletos.total ? Math.round(g.lucro / (g.pedidos - g.incompletos.total)) : null)

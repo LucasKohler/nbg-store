@@ -93,3 +93,16 @@ test("Produtos mostra a porcentagem de cada tamanho por tipo de peça", async (t
   assert.match(await texto(tamanhos), /Fora desta conta: 1 peça sem tamanho/);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desliza de lado");
 });
+
+test("quando o cliente paga mais que o envio, a tela mostra a sobra sem virar custo", async (t) => {
+  // O pedido 2 tem R$ 20,00 do cliente e passa a custar R$ 16,00
+  const sql = "update pedidos set frete_loja = 0, frete_cliente = 0; update pedidos set frete_cliente = 2000, frete_loja = 1600 where id = '2'";
+  const { p, cartao, texto } = await abrir(t, `frete?${DEZEMBRO}`, { sql });
+  assert.match(await texto(cartao("A loja pagou")), /sobrou R\$ 4,00/);
+  assert.match(await texto(cartao("Quem pagou o frete")), /Cliente pagou R\$ 20,00 Sobrou do frete R\$ 4,00/);
+  assert.match(await texto(cartao("Por região")), /· sobrou R\$ 4,00 ·/);
+  await p.goto(p.url().replace("frete", "financeiro"));
+  const linha = p.locator(".demonstrativo tr", { has: p.getByRole("rowheader", { name: "Frete pago pela loja", exact: true }) });
+  assert.match(await texto(linha), /R\$ 4,00 .*–? ?-\d+,\d%$/);
+  assert.match(await texto(cartao("Frete total e frete que a loja pagou")), /Frete total R\$ 16,00 Cliente pagou R\$ 20,00 Sobrou do frete R\$ 4,00/);
+});
