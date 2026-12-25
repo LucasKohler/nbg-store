@@ -88,13 +88,13 @@ test("YouTube: canal com mais de 50 vídeos é lido em páginas", async () => {
   assert.equal(t.banco.um("select count(*) as n from medidas").n, 60);
 });
 
-const INSIGHTS: Record<string, number> = { views: 500, reach: 400, saved: 3, shares: 2, ig_reels_avg_watch_time: 7000 };
-function perfil(t: Teste, posts: any[], recusa: (metricas: string[], c: Chamada) => any = () => null, contas: any[] = [{ id: "77" }]) {
+const INSIGHTS: Record<string, number> = { views: 500, reach: 400, saved: 3, shares: 2, ig_reels_avg_watch_time: 7000, total_views: 9000, total_viewers: 6000, total_likes: 80, total_comments: 0 };
+function perfil(t: Teste, posts: any[], recusa: (metricas: string[], c: Chamada) => any = () => null, contas: any[] = [{ id: "77" }], valores = INSIGHTS) {
   t.rede = (c) => {
     if (c.url.pathname.endsWith("/me/assigned_instagram_accounts")) return { corpo: { data: contas } };
     if (c.url.pathname.endsWith("/77/media")) return { corpo: { data: posts, paging: { cursors: { after: "x" } } } };
     const metricas = c.url.searchParams.get("metric")!.split(",");
-    return recusa(metricas, c) ?? { corpo: { data: metricas.map((name) => ({ name, values: [{ value: INSIGHTS[name] }] })) } };
+    return recusa(metricas, c) ?? { corpo: { data: metricas.map((name) => ({ name, values: [{ value: valores[name] }] })) } };
   };
 }
 const postIg = (id: string, mudar = {}) => ({ id, caption: "Peça nova\n#nbg", media_type: "VIDEO", permalink: `https://www.instagram.com/p/${id}/`, timestamp: "2026-12-10T12:00:00+0000", like_count: 5, comments_count: 1, ...mudar });
@@ -110,6 +110,50 @@ test("Instagram: grava as métricas; uma recusada não derruba as outras", async
     { post_id: "instagram:2", views: 500, curtidas: null, compartilhamentos: null, salvos: 3, alcance: 400, tempo_medio: 7000 },
   ]);
   assert.equal(t.banco.um("select titulo from posts where id = 'instagram:1'").titulo, "Peça nova");
+});
+
+test("Instagram: os números com anúncio ficam ao lado dos sem anúncio, sem mudar views, ganho nem gráfico", async () => {
+  const t = preparar();
+  perfil(t, [postIg("1")]);
+  await ateOFim(t, instagram);
+  t.avancar(DIA);
+  perfil(t, [postIg("1")], undefined, undefined, { ...INSIGHTS, views: 550, total_views: 12000 });
+  await ateOFim(t, instagram);
+  const { posts, serie } = await ver(t);
+  const { metricas } = posts[0];
+  assert.deepEqual([metricas.views, metricas.views_com_anuncio], [{ total: 550, ganho: 50 }, { total: 12000, ganho: 3000 }]);
+  assert.deepEqual([metricas.alcance_com_anuncio.total, metricas.curtidas.total, metricas.curtidas_com_anuncio.total, metricas.comentarios_com_anuncio.total], [6000, 5, 80, 0]);
+  assert.deepEqual(serie, [{ rede: "instagram", dia: "2026-12-21", views: 50 }]);
+  const { dados } = await t.pedir("/api/conteudo/post?id=instagram:1");
+  assert.deepEqual(dados.leituras.map((l: any) => [l.views, l.views_com_anuncio]), [[500, 9000], [550, 12000]]);
+});
+
+test("Instagram: recusar os números com anúncio não derruba os outros, e recusar um não derruba os demais", async () => {
+  const t = preparar();
+  perfil(t, [postIg("1"), postIg("2")], (metricas, c) =>
+    metricas.some((m) => m.startsWith("total_") && (c.url.pathname.includes("/1/") || m === "total_viewers")) ? { status: 400, corpo: { error: { code: 100 } } } : null);
+  await ateOFim(t, instagram);
+  assert.deepEqual(t.banco.todos("select views, alcance, views_com_anuncio, alcance_com_anuncio, curtidas_com_anuncio, comentarios_com_anuncio from medidas order by post_id"), [
+    { views: 500, alcance: 400, views_com_anuncio: null, alcance_com_anuncio: null, curtidas_com_anuncio: null, comentarios_com_anuncio: null },
+    { views: 500, alcance: 400, views_com_anuncio: 9000, alcance_com_anuncio: null, curtidas_com_anuncio: 80, comentarios_com_anuncio: 0 },
+  ]);
+});
+
+test("Instagram: erro nos números com anúncio aparece, mas os outros entram; só some quando dá certo", async () => {
+  const t = preparar();
+  perfil(t, [postIg("1"), postIg("2")], (metricas) => (metricas[0].startsWith("total_") ? { status: 403, corpo: { error: { code: 10 } } } : null));
+  await assert.rejects(instagram.executar(t.ctx, null), /instagram 403\/10/);
+  assert.deepEqual(t.banco.todos("select views, views_com_anuncio from medidas"), Array(2).fill({ views: 500, views_com_anuncio: null }));
+  // Já recusado uma vez, não insiste em cada post
+  assert.equal(t.fora().filter((c) => c.url.searchParams.get("metric")?.startsWith("total_")).length, 1);
+  // O ciclo seguinte não pode terminar bem enquanto a recusa durar: isso apagaria o erro da tela
+  await assert.rejects(instagram.executar(t.ctx, null), /instagram 403\/10/);
+  perfil(t, [postIg("1"), postIg("2")]);
+  assert.ok((await instagram.executar(t.ctx, null)).terminou);
+  assert.deepEqual(t.banco.todos("select views, views_com_anuncio from medidas"), Array(2).fill({ views: 500, views_com_anuncio: 9000 }));
+  const antes = t.fora().length;
+  await instagram.executar(t.ctx, null);
+  assert.equal(t.fora().length - antes, 2);
 });
 
 test("Instagram: token vencido ou limite param a leitura, mas o que já foi lido fica", async () => {
@@ -138,7 +182,7 @@ test("Instagram: lê a conta que o token alcança, só no endereço da Meta, sem
   perfil(t, [postIg("1")]);
   await ateOFim(t, instagram);
   assert.ok(t.fora().every((c) => c.url.origin === "https://graph.facebook.com" && c.url.searchParams.get("access_token") === "segredo-instagram"));
-  assert.deepEqual(t.fora().map((c) => c.url.pathname), ["/v27.0/me/assigned_instagram_accounts", "/v27.0/77/media", "/v27.0/1/insights"]);
+  assert.deepEqual(t.fora().map((c) => c.url.pathname), ["/v27.0/me/assigned_instagram_accounts", "/v27.0/77/media", "/v27.0/1/insights", "/v27.0/1/insights"]);
   assert.doesNotMatch(t.banco.despejo(), /segredo-/);
 });
 

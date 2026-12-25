@@ -12,7 +12,11 @@ const CHAMADAS_POR_CICLO = 45;
 const NOMES: Record<string, Metrica> = {
   views: "views", reach: "alcance", saved: "salvos", shares: "compartilhamentos", ig_reels_avg_watch_time: "tempo_medio",
 };
-const PIOR_CASO = Object.keys(NOMES).length + 1;
+// Pedidas à parte: se a Meta recusar uma delas, as de cima não são afetadas
+const COM_ANUNCIO: Record<string, Metrica> = {
+  total_views: "views_com_anuncio", total_viewers: "alcance_com_anuncio", total_likes: "curtidas_com_anuncio", total_comments: "comentarios_com_anuncio",
+};
+const PIOR_CASO = Object.keys(NOMES).length + Object.keys(COM_ANUNCIO).length + 2;
 
 // A documentação só mostra o token no endereço. `chamar` nunca devolve nem registra o endereço.
 async function consultar(ctx: Contexto, caminho: string, parametros: Record<string, string>): Promise<{ status: number; dados: any }> {
@@ -55,31 +59,47 @@ export const instagram: Tarefa = {
       return Object.fromEntries(dados.data.map((m: any) => [m.name, m.values?.[0]?.value]));
     };
 
+    /** As métricas do post com os nomes do painel. Se o conjunto for recusado, pede uma por vez. */
+    const medir = async (id: string, nomes: Record<string, Metrica>, pedidas = Object.keys(nomes)): Promise<Leitura["metricas"]> => {
+      let valores = await insights(id, pedidas);
+      if (!valores) {
+        valores = {};
+        for (const metrica of pedidas) Object.assign(valores, await insights(id, [metrica]));
+      }
+      return Object.fromEntries(pedidas.map((m) => [nomes[m], contador(valores![m])]));
+    };
+
     const listados = lista.dados.data.map((p: any) => ({ ...p, id: `instagram:${p.id}`, original: String(p.id), publicadoEm: p.timestamp }));
     const paraLer = await filtrarParaLer<any>(ctx, listados);
     const leituras: Leitura[] = [];
+    let falhaComAnuncio: unknown = null;
     try {
       for (const post of paraLer) {
         if (chamadas + PIOR_CASO > CHAMADAS_POR_CICLO) break;
         const pedidas = Object.keys(NOMES).filter((m) => m !== "ig_reels_avg_watch_time" || post.media_type === "VIDEO");
-        let valores = await insights(post.original, pedidas);
-        if (!valores) {
-          valores = {};
-          for (const metrica of pedidas) Object.assign(valores, await insights(post.original, [metrica]));
-        }
-        leituras.push({
+        const leitura: Leitura = {
           id: post.id, rede: "instagram", publicadoEm: post.publicadoEm ?? null, link: String(post.permalink ?? "https://www.instagram.com/"),
           titulo: typeof post.caption === "string" ? post.caption.split("\n")[0].slice(0, 120) : null,
           metricas: {
             curtidas: contador(post.like_count), comentarios: contador(post.comments_count),
-            ...Object.fromEntries(pedidas.map((m) => [NOMES[m], contador(valores![m])])),
+            ...await medir(post.original, NOMES, pedidas),
           },
-        });
+        };
+        leituras.push(leitura);
+        // Depois de um erro nos números com anúncio, os de sempre ainda entram. O erro aparece no fim, e estes posts são
+        // relidos até dar certo: se contassem como lidos, o próximo ciclo terminaria bem e esconderia o problema
+        try {
+          if (!falhaComAnuncio) Object.assign(leitura.metricas, await medir(post.original, COM_ANUNCIO));
+        } catch (erro) {
+          falhaComAnuncio = erro;
+        }
+        leitura.incompleta = Boolean(falhaComAnuncio);
       }
     } finally {
       // Se um post falhar, o que já foi lido fica guardado
       await gravarLeituras(ctx, leituras);
     }
+    if (falhaComAnuncio) throw falhaComAnuncio;
     // Sobrou post nesta página: o próximo ciclo a relê, e os já lidos hoje ficam de fora
     if (leituras.length < paraLer.length) return { cursor, terminou: false };
     const { paging } = lista.dados;

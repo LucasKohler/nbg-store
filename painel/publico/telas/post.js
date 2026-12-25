@@ -1,10 +1,13 @@
 const METRICAS = { curtidas: 'Curtidas', comentarios: 'Comentários', compartilhamentos: 'Compart.', salvos: 'Salvos', alcance: 'Alcance' }
+const COM_ANUNCIO = { views: 'Views', alcance: 'Alcance', curtidas: 'Curtidas', comentarios: 'Comentários' }
 
-export async function montar(area, { criar, por, buscarJson, parametros, para, cabecalho, cartao, vazio, variacao, etiqueta, tabela, linhas, miniatura, campo, aviso, recarregar, numero, margem, data, diaCurto, plural, REDES }) {
+export async function montar(area, { criar, por, buscarJson, parametros, para, cabecalho, cartao, vazio, variacao, etiqueta, tabela, linhas, miniatura, campo, aviso, recarregar, numero, ganho, margem, data, diaCurto, plural, REDES }) {
   const p = await buscarJson(`/api/conteudo/post?${parametros}`)
   const ultima = p.leituras.at(-1)
   const conhecido = (m) => p.leituras.findLast((l) => l[m] !== null)?.[m] ?? null
   const views = conhecido('views')
+  // Os dois lados saem da mesma leitura, para a diferença não misturar dias
+  const completa = p.leituras.findLast((l) => Object.keys(COM_ANUNCIO).some((m) => l[`${m}_com_anuncio`] !== null))
   const interacoes = ['curtidas', 'comentarios', 'compartilhamentos', 'salvos'].map(conhecido).filter((v) => v !== null)
   const topo = cabecalho(p.titulo || 'Post sem título', /^https?:\/\//i.test(p.link) && criar('a', { class: 'btn', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, `Abrir no ${REDES[p.rede]}`))
   topo.prepend(criar('a', { class: 'btn', href: para('conteudo'), 'data-icone': 'arrow_back' }, 'Conteúdo'))
@@ -49,6 +52,13 @@ export async function montar(area, { criar, por, buscarJson, parametros, para, c
       kpi('Views', numero(views), p.media && [variacao(views, p.media.views), criar('p', { class: 'apagado' }, `média dos seus outros ${plural(p.media.posts, 'post', 'posts')}: ${numero(p.media.views)}`)]),
       kpi('Engajamento', views && interacoes.length ? margem(interacoes.reduce((s, v) => s + v, 0) / views) : 'sem dado', criar('p', { class: 'apagado' }, 'curtidas, comentários, compartilhamentos e salvos, por view')),
       kpi('Alcance', numero(conhecido('alcance')))),
+    p.rede === 'instagram' && cartao('Com e sem anúncio', { lado: completa && `lido em ${data(completa.dia)}` }, completa ? [
+      tabela('Com e sem anúncio', [['Número'], ['Sem anúncio', true], ['Com anúncio', true], ['Diferença', true]], Object.entries(COM_ANUNCIO).map(([m, nome]) => {
+        const [sem, com] = [completa[m], completa[`${m}_com_anuncio`]]
+        return [nome, numero(sem), numero(com), sem === null || com === null ? 'sem dado' : ganho(com - sem)]
+      })),
+      criar('p', { class: 'apagado' }, 'Os outros números desta tela não contam anúncio. "Com anúncio" também soma o que veio do Facebook, e quem viu o post e o anúncio pode contar duas vezes no alcance.'),
+    ] : vazio('O Instagram ainda não informou os números com anúncio deste post.')),
     cartao('Peças deste post', { lado: ligadas.length > 0 && plural(ligadas.length, 'peça', 'peças') },
       p.pecas.length ? criar('ul', { class: 'lista' }, p.pecas.map(item)) : vazio('Nenhuma peça ligada. Escolha as peças que o post mostrou.'),
       p.sugestoes.length > 0 && [criar('h3', {}, 'Sugestões pelo título'), criar('ul', { class: 'lista' }, p.sugestoes.map(item))],
