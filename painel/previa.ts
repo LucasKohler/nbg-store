@@ -5,7 +5,7 @@ import { pedidos } from "./src/fontes/nuvemshop.ts";
 import { atender } from "./src/index.ts";
 import { gravarLeituras } from "./src/medidas.ts";
 import type { Teste } from "./test/apoio.ts";
-import { assinar, cadastrarCustos, envio, pedidoLoja, preparar, produtoPedido } from "./test/apoio.ts";
+import { assinar, cadastrarCustos, envio, pedidoLoja, preparar, produtoPedido, redeDaLoja } from "./test/apoio.ts";
 
 const TIPOS: Record<string, string> = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
 const PASTA = new URL("publico/", import.meta.url);
@@ -33,7 +33,7 @@ export async function semear(t: Teste): Promise<void> {
     { products: [caneca], total: "39.90" },
     { status: "cancelled" },
   ];
-  t.rede = () => ({ corpo: lista.map((p, i) => pedidoLoja({ id: i + 1, number: 1041 + i, paid_at: `2026-12-${20 - i}T13:00:00+0000`, ...p })) });
+  t.rede = redeDaLoja(lista.map((p, i) => pedidoLoja({ id: i + 1, number: 1041 + i, paid_at: `2026-12-${20 - i}T13:00:00+0000`, ...p })));
   await pedidos.executar(t.ctx, null);
 
   const hoje = t.agora;

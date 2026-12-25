@@ -7,7 +7,8 @@ import { chamar, lerJson } from "../http.ts";
 import { lerPecas, ligar } from "../pecas.ts";
 import { enfileirar, recalcular } from "../recalculo.ts";
 
-const PEDIDOS_POR_PAGINA = 50;
+// Cada pedido pode pedir mais uma chamada, e o plano grátis permite 50 por execução
+const PEDIDOS_POR_PAGINA = 40;
 const PRODUTOS_POR_PAGINA = 100;
 const SOBREPOSICAO_MS = 5 * MINUTO;
 // Sem contato, endereço nem documento do cliente. O que vier a mais nas entregas é descartado em `traduzirPedido`.
@@ -59,13 +60,28 @@ async function lerPagina(ctx: Contexto, recurso: string, parametros: Record<stri
     const texto = await resposta.text();
     if (texto.includes("Last page is")) return [];
     // Do texto da loja só sai o nome de campo que o próprio painel pediu
-    const recusados = (parametros.fields ?? "").split(",").filter((c) => new RegExp(`\\b${c}\\b`).test(texto));
+    const recusados = (parametros.fields?.split(",") ?? []).filter((c) => new RegExp(`\\b${c}\\b`).test(texto));
     throw new ErroServico("nuvemshop", ["404", ...recusados].join(" "));
   }
   if (!resposta.ok) throw new ErroServico("nuvemshop", resposta.status);
   const lista = await lerJson("nuvemshop", resposta);
   if (!Array.isArray(lista)) throw formato();
   return lista;
+}
+
+/** A lista pode trazer os envios sem os valores do frete. Eles vêm completos na consulta de cada pedido. */
+async function completarEnvios(ctx: Contexto, brutos: any[]): Promise<void> {
+  for (const bruto of brutos) {
+    const envios = [bruto.fulfillment_orders, bruto.fulfillments].find((lista) => Array.isArray(lista) && lista.length);
+    if (envios?.every((e: any) => e?.shipping?.type === "pickup" || (e?.shipping?.consumer_cost && e.shipping.merchant_cost))) continue;
+    try {
+      bruto.fulfillment_orders = await lerPagina(ctx, `orders/${encodeURIComponent(identificador(bruto.id))}/fulfillment-orders`, {});
+    } catch (erro) {
+      // Sem envios (404) ou sem permissão para lê-los (403), o frete fica desconhecido, sem travar os pedidos
+      if (!(erro instanceof ErroServico) || !["404", "403"].includes(String(erro.codigo))) throw erro;
+      if (String(erro.codigo) === "403") return console.error("frete não lido: nuvemshop 403");
+    }
+  }
 }
 
 export function traduzirPedido(bruto: any) {
@@ -213,6 +229,7 @@ export const pedidos: Tarefa = {
       updated_at_min: desde, status: "any", aggregates: "fulfillment_orders,transactions",
       fields: CAMPOS_PEDIDO, per_page: String(PEDIDOS_POR_PAGINA), page: String(pagina),
     });
+    await completarEnvios(ctx, lote);
     await gravarPedidos(ctx, traduzirPagina(lote));
     if (lote.length === PEDIDOS_POR_PAGINA) {
       return { cursor: JSON.stringify({ desde, pagina: pagina + 1, inicio: comecou }), terminou: false };

@@ -4,10 +4,10 @@ import { pedidos } from "../src/fontes/nuvemshop.ts";
 import { executarCiclo } from "../src/fila.ts";
 import { enfileirarRecalculo, recalcular, recalculo, regraDaTaxa } from "../src/recalculo.ts";
 import type { Teste } from "./apoio.ts";
-import { cadastrarCustos, pedidoLoja, preparar } from "./apoio.ts";
+import { cadastrarCustos, pedidoLoja, preparar, redeDaLoja } from "./apoio.ts";
 
 async function ler(t: Teste, ...lista: any[]) {
-  t.rede = () => ({ corpo: lista });
+  t.rede = redeDaLoja(lista);
   await pedidos.executar(t.ctx, null);
 }
 const lucro = (t: Teste, id = "9001") => t.banco.um("select lucro from pedidos where id = ?", id).lucro;
