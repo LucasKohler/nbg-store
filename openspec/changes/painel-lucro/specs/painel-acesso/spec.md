@@ -1,7 +1,7 @@
 # Spec Delta
 
 ## Purpose
-Garante que só pessoas autorizadas vejam ou mudem os dados do painel e que as leituras rodem dentro do plano grátis sem perder nem repetir dados.
+Garante que só pessoas autorizadas vejam ou mudem os dados do painel e que as leituras rodem dentro dos limites da Cloudflare sem perder nem repetir dados.
 
 ## ADDED Requirements
 
@@ -36,11 +36,15 @@ Toda gravação MUST vir da origem do próprio painel e registrar o e-mail de qu
 - **THEN** o e-mail da identidade fica registrado, mesmo que o corpo da requisição informe outro
 
 ### Requirement: Uma leitura por vez, sem perda
-O painel MUST executar no máximo uma tarefa por ciclo e avançar o cursor somente depois de gravar os dados.
+O painel MUST executar uma tarefa de cada vez e avançar o cursor somente depois de gravar os dados. Cada execução agendada MUST seguir pela fila enquanto houver tarefa na hora, sem começar nenhuma depois de cinco minutos.
+
+#### Scenario: Leitura em várias partes
+- **WHEN** uma fonte ainda tem partes a ler e a execução tem menos de cinco minutos
+- **THEN** a próxima parte é lida na mesma execução, alternando com as outras fontes que estão na hora
 
 #### Scenario: Falha isolada
 - **WHEN** a leitura de uma fonte falha
-- **THEN** o cursor dela não avança, e as outras fontes rodam nos ciclos seguintes
+- **THEN** o cursor dela não avança, ela só tenta de novo na execução seguinte, e as outras fontes continuam
 
 #### Scenario: Ciclos simultâneos
 - **WHEN** dois ciclos começam juntos

@@ -8,7 +8,7 @@ import { chamar, lerJson } from "../http.ts";
 import { lerPecas, ligar } from "../pecas.ts";
 import { enfileirar, recalcular } from "../recalculo.ts";
 
-// Cada pedido pode pedir mais uma chamada, e o plano grátis permite 50 por execução
+// Cada pedido pode pedir mais uma chamada, e a loja aceita umas 40 seguidas
 const PEDIDOS_POR_PAGINA = 40;
 const PRODUTOS_POR_PAGINA = 100;
 const HISTORICO_POR_PAGINA = 100;

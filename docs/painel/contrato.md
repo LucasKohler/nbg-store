@@ -13,7 +13,7 @@ Contrato do painel descrito no [plano](plano.md). Itens com **(verificar)** são
 ## Visão geral
 
 ```
-cron a cada 15 min ──► uma fonte por vez ──► D1 ──► API interna ──► telas
+cron a cada 15 min ──► fila por até 5min ──► D1 ──► API interna ──► telas
                                               ▲
 catálogo e planilhas ──► importação ──────────┘
                                               └──► avisos no Telegram
@@ -28,7 +28,7 @@ catálogo e planilhas ──► importação ──────────┘
 
 | Entrada | Função | Proteção |
 |---|---|---|
-| Cron `*/15 * * * *` | Executa a próxima tarefa da fila | Interna |
+| Cron `*/15 * * * *` | Executa as tarefas da fila que estão na hora, por até 5 minutos | Interna |
 | Cron `0 9 * * *` | Enfileira as leituras diárias (6h em Brasília) | Interna |
 | Telas e `/api/*` | Consulta e ajustes | Cloudflare Access em todo o Worker |
 | `/conectar/shopee` | Retorno da autorização | Access, `state` de uso único |
@@ -37,9 +37,9 @@ Não há rota pública. O Worker recusa requisição sem identidade do Access, m
 
 ## Leitura das fontes
 
-Limites do plano grátis por execução: 10 ms de processamento e 50 chamadas externas. Por isso:
+A conta está no plano pago desde 25/12/2026: as leituras passavam dos 10 ms de processamento do plano grátis. Cada leitura continua pequena, para não perder trabalho se parar no meio nem passar do ritmo aceito pela loja:
 
-- uma tarefa por execução, de uma só fonte;
+- uma tarefa de cada vez, de uma só fonte, por até 5 minutos em cada execução;
 - páginas de até 50 itens, só com os campos necessários;
 - o cursor avança depois de gravar a página. Repetir uma página não duplica nada;
 - falha repete na próxima vez. Três falhas seguidas geram um aviso.

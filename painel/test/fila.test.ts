@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Tarefa } from "../src/tipos.ts";
 import { ErroServico } from "../src/tipos.ts";
-import { executarCiclo } from "../src/fila.ts";
+import { executarCiclo, executarFila } from "../src/fila.ts";
 import { TAREFAS } from "../src/tarefas.ts";
 import { preparar } from "./apoio.ts";
 
@@ -85,4 +85,63 @@ test("um aviso por parada, só na terceira falha seguida", async () => {
   await rodar();
   quebrada = true;
   assert.deepEqual([await rodar(), await rodar(), await rodar()], [1, 1, 2]);
+});
+
+test("a execução alterna as fontes e vai até o fim do que está na hora", async () => {
+  const t = preparar();
+  const ordem: string[] = [];
+  const emPartes = (fonte: string, partes: number) => tarefa(fonte, async (_c, cursor) => {
+    t.avancar(1);
+    ordem.push(fonte);
+    const feitas = Number(cursor ?? 0) + 1;
+    return { cursor: String(feitas), terminou: feitas === partes };
+  });
+  const lista = [emPartes("a", 3), emPartes("b", 2)];
+  await executarFila(t.ctx, lista);
+  // Na primeira vez as duas empatam no horário, e vale o nome; dali em diante alternam
+  assert.deepEqual(ordem, ["a", "a", "b", "a", "b"]);
+  await executarFila(t.ctx, lista);
+  assert.equal(ordem.length, 5);
+});
+
+test("nenhuma leitura começa depois de cinco minutos, e a próxima execução continua do mesmo ponto", async () => {
+  const t = preparar();
+  const cursores: (string | null)[] = [];
+  const lista = [tarefa("a", async (_c, cursor) => { t.avancar(2); cursores.push(cursor); return { cursor: String(cursores.length), terminou: false }; })];
+  await executarFila(t.ctx, lista);
+  assert.deepEqual(cursores, [null, "1", "2"]);
+  t.avancar(9);
+  await executarFila(t.ctx, lista);
+  assert.equal(cursores[3], "3");
+});
+
+test("a fonte que falha não repete na mesma execução, e as outras seguem", async () => {
+  const t = preparar();
+  let tentativas = 0;
+  let partes = 0;
+  const lista = [
+    tarefa("a", async () => { tentativas++; await falhar(); return { cursor: null, terminou: true }; }),
+    tarefa("b", async () => { t.avancar(1); return { cursor: null, terminou: ++partes === 4 }; }),
+  ];
+  await executarFila(t.ctx, lista);
+  assert.deepEqual([tentativas, partes], [1, 4]);
+  assert.equal(t.banco.um("select falhas from tarefas where fonte = 'a'").falhas, 1);
+});
+
+test("uma leitura cortada no meio da execução volta já na seguinte", async () => {
+  const t = preparar();
+  let comecou = () => {};
+  const rodando = new Promise<void>((ok) => { comecou = ok; });
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => { soltar = ok; });
+  const cortada = executarFila(t.ctx, [
+    tarefa("a", async () => { t.avancar(4); return { cursor: null, terminou: true }; }),
+    tarefa("b", async () => { comecou(); await espera; return { cursor: "velho", terminou: true }; }),
+  ]);
+  await rodando;
+  t.avancar(11); // 15 minutos desde o começo da execução
+  assert.equal(await executarCiclo(t.ctx, [tarefa("b", async () => ({ cursor: "novo", terminou: true }))]), "b");
+  soltar();
+  await cortada;
+  assert.equal(t.banco.um("select cursor from tarefas where fonte = 'b'").cursor, "novo");
 });

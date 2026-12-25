@@ -14,15 +14,33 @@ export const NOMES: Record<string, string> = {
 // Menor que o intervalo do cron, para uma execução interrompida voltar já no ciclo seguinte
 const RESERVA_MS = 14 * MINUTO;
 const NUNCA = "9999-12-31T00:00:00.000Z";
+// Depois disso nenhuma leitura começa. A última pode levar uns 8 minutos se tudo demorar, e a execução é cortada em 15
+const TEMPO_DA_FILA_MS = 5 * MINUTO;
+
+/** Roda a fila até não sobrar nada na hora ou o tempo acabar. A fonte que falha só volta na execução seguinte. */
+export async function executarFila(ctx: Contexto, tarefas: Tarefa[]): Promise<void> {
+  const inicio = ctx.agora().getTime();
+  let restantes = tarefas;
+  while (ctx.agora().getTime() < inicio + TEMPO_DA_FILA_MS) {
+    // Toda reserva vence junto, contada do começo da execução: se ela for cortada, a seguinte já pega a leitura
+    const rodada = await rodarProxima(ctx, restantes, inicio + RESERVA_MS);
+    if (!rodada) return;
+    if (rodada.falhou) restantes = restantes.filter((t) => t.fonte !== rodada.fonte);
+  }
+}
 
 /** Roda a tarefa mais atrasada. Devolve a fonte executada, ou null se não havia nada a fazer. */
 export async function executarCiclo(ctx: Contexto, tarefas: Tarefa[]): Promise<string | null> {
+  return (await rodarProxima(ctx, tarefas, ctx.agora().getTime() + RESERVA_MS))?.fonte ?? null;
+}
+
+async function rodarProxima(ctx: Contexto, tarefas: Tarefa[], reservadaAte: number): Promise<{ fonte: string; falhou: boolean } | null> {
   const prontas = tarefas.filter((t) => t.configurada(ctx));
   if (!prontas.length) return null;
   const inicio = ctx.agora();
   const agora = inicio.toISOString();
   const fontes = JSON.stringify(prontas.map((t) => t.fonte));
-  const reserva = `${new Date(inicio.getTime() + RESERVA_MS).toISOString()}#${crypto.randomUUID()}`;
+  const reserva = `${new Date(reservadaAte).toISOString()}#${crypto.randomUUID()}`;
 
   await ctx.banco.prepare(
     "insert or ignore into tarefas (fonte, proxima_em) select value, ? from json_each(?)",
@@ -51,8 +69,9 @@ export async function executarCiclo(ctx: Contexto, tarefas: Tarefa[]): Promise<s
     ).bind(cursor, proxima, agora, tarefa.fonte, reserva).run();
   } catch (erro) {
     await registrarFalha(ctx, tarefa.fonte, reserva, agora, erro);
+    return { fonte: tarefa.fonte, falhou: true };
   }
-  return tarefa.fonte;
+  return { fonte: tarefa.fonte, falhou: false };
 }
 
 async function registrarFalha(ctx: Contexto, fonte: string, reserva: string, agora: string, erro: unknown): Promise<void> {

@@ -7,7 +7,7 @@ import { contador, filtrarParaLer, gravarLeituras } from "../medidas.ts";
 const BASE = "https://graph.facebook.com";
 const VERSAO = "v27.0";
 const POSTS_POR_PAGINA = 25;
-// O plano grátis da Cloudflare permite 50 chamadas por execução; sobra espaço para o aviso
+// Lê em partes: o que já foi lido fica gravado se a execução parar no meio
 const CHAMADAS_POR_CICLO = 45;
 const NOMES: Record<string, Metrica> = {
   views: "views", reach: "alcance", saved: "salvos", shares: "compartilhamentos", ig_reels_avg_watch_time: "tempo_medio",
