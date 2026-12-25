@@ -107,7 +107,7 @@ textarea { font-family: monospace; resize: vertical; }
 [aria-invalid="true"] { border-color: var(--ruim); background: var(--ruim-fundo); }
 .mensagem { flex-basis: 100%; font-weight: 600; }
 .mensagem:empty { display: none; }
-code { overflow-wrap: anywhere; }
+code, .quebra { overflow-wrap: anywhere; }
 label.so-controle { font-size: 0; gap: 0; flex: 0 1 auto; }
 label.so-controle > * { font-size: 14px; font-weight: 500; }
 summary { cursor: pointer; font-weight: 600; min-height: var(--toque); display: flex; align-items: center; gap: 8px; }

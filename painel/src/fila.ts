@@ -6,6 +6,7 @@ import { avisar } from "./telegram.ts";
 export const NOMES: Record<string, string> = {
   "nuvemshop-pedidos": "Pedidos do site",
   "nuvemshop-produtos": "Produtos do site",
+  "nuvemshop-clientes": "Histórico de clientes",
   youtube: "YouTube",
   instagram: "Instagram",
   recalculo: "Recálculo do lucro",
