@@ -14,15 +14,25 @@ import { viewsPorDia } from "./conteudo.ts";
 
 const MESES = 6;
 
-/** Os mesmos dias do mês anterior, se o período começa no dia 1 e fica nele; senão, os dias logo antes. */
+/** Os mesmos dias do mês anterior, se o período começa no dia 1 e fica nele; os mesmos do ano anterior, se começa em janeiro; senão, os dias logo antes. */
 export function periodoAnterior(de: string, ate: string): { de: string; ate: string } {
   if (de.endsWith("-01") && de.slice(0, 7) === ate.slice(0, 7)) {
     const fim = somarDias(de, -1);
     const mesInteiro = somarDias(ate, 1).endsWith("-01");
     return { de: `${fim.slice(0, 8)}01`, ate: mesInteiro || ate.slice(8) > fim.slice(8) ? fim : fim.slice(0, 8) + ate.slice(8) };
   }
+  if (de.endsWith("-01-01") && de.slice(0, 4) === ate.slice(0, 4)) {
+    const passado = Number(de.slice(0, 4)) - 1;
+    return { de: `${passado}-01-01`, ate: `${passado}${ate.slice(4) === "-02-29" ? "-02-28" : ate.slice(4)}` };
+  }
   const dias = (Date.parse(ate) - Date.parse(de)) / DIA + 1;
   return { de: somarDias(de, -dias), ate: somarDias(de, -1) };
+}
+
+/** O painel não tem os pedidos de antes do primeiro mês lido. Comparar com um período que ele só viu em parte daria um aumento falso. */
+export async function temHistorico(ctx: Contexto, desde: string, canal: string): Promise<boolean> {
+  const [linha] = await ler<{ primeiro: string | null }>(ctx, "select min(pago_em) as primeiro from pedidos where ?1 = '' or canal = ?1", canal);
+  return Boolean(linha.primeiro) && desde >= `${diaDe(linha.primeiro!).slice(0, 7)}-01`;
 }
 
 function porDia(pedidos: Pedido[], de: string, ate: string) {
@@ -76,7 +86,8 @@ export async function resumo(ctx: Contexto, url: URL) {
   // Uma leitura só, para o período, o anterior e os meses saírem do mesmo instante
   const inicio = [`${primeiroMes}-01`, anterior.de].sort()[0];
   const fim = [hoje, ate].sort()[1];
-  const [{ pedidos, itens }, posts, views, estados, [fila], motivos, lancados, fechamentos] = await Promise.all([
+  const [comparavel, { pedidos, itens }, posts, views, estados, [fila], motivos, lancados, fechamentos] = await Promise.all([
+    temHistorico(ctx, anterior.de, canal),
     lerVendas(ctx, inicioDoDia(inicio), inicioDoDia(somarDias(fim, 1)), canal),
     ler<{ publicado_em: string }>(ctx, "select publicado_em from posts where publicado_em >= ? and publicado_em < ?", inicioDoDia(de), inicioDoDia(somarDias(ate, 1))),
     viewsPorDia(ctx, de, ate, ""),
@@ -112,7 +123,7 @@ export async function resumo(ctx: Contexto, url: URL) {
     hoje, periodo: { de, ate },
     atual: conta(agora, de, ate),
     // Sem pedido no período anterior não há o que comparar: "+100%" seria falso
-    antes: contaAntes.pedidos ? { ...anterior, ...contaAntes, dias: porDia(antes, anterior.de, anterior.ate) } : null,
+    antes: comparavel && contaAntes.pedidos ? { ...anterior, ...contaAntes, dias: porDia(antes, anterior.de, anterior.ate) } : null,
     dias, formas: porForma(agora), horarios: porHorario(agora),
     canais: ["site", ...Object.keys(CANAIS)].map((c) => ({ canal: c, ...somarPedidos(agora.filter((p) => p.canal === c), itens) })).filter((c) => c.pedidos),
     meses: meses.map((mes) => {

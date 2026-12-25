@@ -1,6 +1,8 @@
+import { criar } from '../base.js'
+
 const LINHAS = [
-  ['Peças vendidas', 'pecas'], ['Frete pago pelo cliente', 'freteCliente'], ['Estornos', 'estorno', true], ['Taxas de pagamento e canais', 'taxas', true],
-  ['Custo das peças', 'custo', true], ['Embalagem', 'embalagem', true], ['Frete pago pela loja', 'freteLoja', true], ['Imposto', 'imposto', true],
+  ['Peças vendidas', 'pecas'], ['Estornos', 'estorno', true], ['Taxas de pagamento e canais', 'taxas', true],
+  ['Custo das peças', 'custo', true], ['Embalagem', 'embalagem', true], ['Frete pago pela loja', 'frete', true], ['Imposto', 'imposto', true],
 ]
 
 /** Planilha com ponto e vírgula e vírgula decimal, como o Excel em português abre. */
@@ -8,12 +10,18 @@ export function planilha(linhas) {
   return `\uFEFF${linhas.map((l) => l.map((c) => (typeof c === 'number' ? (c / 100).toFixed(2).replace('.', ',') : c ?? '')).join(';')).join('\r\n')}`
 }
 
+export function baixarPlanilha(arquivo, linhas) {
+  const url = URL.createObjectURL(new Blob([planilha(linhas)], { type: 'text/csv;charset=utf-8' }))
+  criar('a', { href: url, download: arquivo }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, etiqueta, variacao, colunas, faltaConectar, lucroDe, diasDosGastos, avisoDeFechado, status, data, dinheiro, margem, plural, numero, nomeDoMes, nomeDoPeriodo, sinal, REGRAS } = k
+  const { por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, etiqueta, variacao, colunas, faltaConectar, lucroDe, diasDosGastos, avisoDeFechado, status, data, dinheiro, margem, plural, numero, nomeDoMes, nomeDoPeriodo, sinal, freteDaLoja, proporcao, REGRAS } = k
   const { atual, antes, periodo, meses, formas, hoje } = await buscarJson(`/api/resumo?${parametros}`)
   const [lucro, lucroAntes] = [lucroDe(atual), antes ? lucroDe(antes) : null]
   // Sem nenhum pedido completo, a conta não existe: na tela e na planilha
-  const valor = (p, chave) => (p && lucroDe(p) !== null ? p.conta[chave] : null)
+  const valor = (p, chave) => (!p || lucroDe(p) === null ? null : chave === 'frete' ? -freteDaLoja(p.conta) || 0 : p.conta[chave])
   const base = atual.conta.pecas
   const temFinal = atual.lucroFinal !== null
   // Gasto é da loja inteira: só aparece quando dá para chegar ao lucro final
@@ -23,16 +31,12 @@ export async function montar(area, k) {
   ] : []
   const estimado = { taxas: atual.taxasEstimadas > 0 && 'parte estimada', imposto: 'estimado' }
   const linhas = LINHAS.filter(([, chave]) => chave !== 'estorno' || atual.conta.estorno || antes?.conta.estorno)
-  const baixar = () => {
-    const url = URL.createObjectURL(new Blob([planilha([
-      ['Linha', nomeDoPeriodo(periodo), antes ? nomeDoPeriodo(antes) : 'Período anterior'],
-      ...linhas.map(([nome, chave]) => [nome, valor(atual, chave), valor(antes, chave)]), ['Lucro dos pedidos', lucro, lucroAntes],
-      ...foraDosPedidos.map(([nome, agora, passado]) => [nome, agora, passado]), ...(temFinal ? [['Lucro final', atual.lucroFinal, antes?.lucroFinal]] : []),
-      ['Pedidos fora da conta', String(atual.incompletos.total), antes && String(antes.incompletos.total)],
-    ])], { type: 'text/csv;charset=utf-8' }))
-    criar('a', { href: url, download: `demonstrativo-${periodo.de}-a-${periodo.ate}.csv` }).click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  const baixar = () => baixarPlanilha(`demonstrativo-${periodo.de}-a-${periodo.ate}.csv`, [
+    ['Linha', nomeDoPeriodo(periodo), antes ? nomeDoPeriodo(antes) : 'Período anterior'],
+    ...linhas.map(([nome, chave]) => [nome, valor(atual, chave), valor(antes, chave)]), ['Lucro dos pedidos', lucro, lucroAntes],
+    ...foraDosPedidos.map(([nome, agora, passado]) => [nome, agora, passado]), ...(temFinal ? [['Lucro final', atual.lucroFinal, antes?.lucroFinal]] : []),
+    ['Pedidos fora da conta', String(atual.incompletos.total), antes && String(antes.incompletos.total)],
+  ])
   // Custo aparece negativo, mas a parte das vendas e a variação falam do tamanho dele. Lucro mantém o sinal
   const celulas = (nome, agora, passado, custo, nota) => [
     ['th', { scope: 'row' }, nome, nota && etiqueta(nota)],
@@ -64,6 +68,9 @@ export async function montar(area, k) {
           temFinal && [criar('tr', { class: 'forte' }, celulas('Lucro dos pedidos', lucro, lucroAntes)), foraDosPedidos.map(([nome, agora, passado, nota]) => criar('tr', {}, celulas(nome, agora, passado, true, nota)))]),
         criar('tfoot', {}, criar('tr', {}, temFinal ? celulas('Lucro final', atual.lucroFinal, antes?.lucroFinal ?? null) : celulas('Lucro dos pedidos', lucro, lucroAntes)))))
         : vazio('Nenhuma venda neste período.')),
+    lucro !== null && atual.conta.freteLoja < 0 && cartao('Frete total e frete que a loja pagou', { lado: criar('a', { href: para('frete') }, 'Ver por região e estado') },
+      proporcao('Frete', [{ rotulo: 'Frete total', valor: -atual.conta.freteLoja, soNaLegenda: true }, { rotulo: 'Cliente pagou', valor: Math.min(atual.conta.freteCliente, -atual.conta.freteLoja), classe: 'do-cliente' }, { rotulo: 'Loja pagou', valor: Math.max(0, freteDaLoja(atual.conta)), classe: 'da-loja' }]),
+      criar('p', { class: 'apagado' }, 'O que o cliente pagou de frete entra e sai. Por isso, só a parte da loja aparece no demonstrativo.' + (atual.incompletos.total > 0 ? ' Os pedidos fora desta conta também ficam fora daqui, e a tela Frete conta todos os do site.' : ''))),
     criar('div', { class: 'grade' },
       cartao(tituloDoMes, { classe: 'c7', lado: 'últimos 6 meses' }, meses.some((m) => m.lucro !== null) ? colunas({
         rotulo: `${tituloDoMes}. Use as setas para trocar de mês.`, eixo: (v) => `R$ ${numero(Math.round(v / 100))}`,

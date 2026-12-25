@@ -17,7 +17,7 @@ function pendencias({ pendencias: p, tarefas, hoje, atual }, { MOTIVOS, para, pl
 }
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, status, variacao, barras, proporcao, partesDaConta, diasDosGastos, avisoDeFechado, data, lucroDe, linhas, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, REDES } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, status, variacao, barras, proporcao, partesDaConta, diasDosGastos, avisoDeFechado, data, lucroDe, linhas, dinheiro, margem, numero, plural, diaCurto, sinal, freteDaLoja, CANAIS, REDES } = k
   const r = await buscarJson(`/api/resumo?${parametros}`)
   const { atual, antes } = r
   // Com os gastos cadastrados, o destaque é o que sobrou de verdade
@@ -39,6 +39,7 @@ export async function montar(area, k) {
     criar('p', { class: 'kpi' }, valor), variacao(agora, passado),
     antes && criar('p', { class: 'apagado' }, `antes: ${formatar(passado)}`))
   const { conta } = atual
+  const sobraDoFrete = Math.max(0, -freteDaLoja(conta))
   por(area,
     cabecalho('Visão geral', filtroDePeriodo(parametros, ir, { anterior: comparacao(antes) })),
     avisoDeFechado(atual, para('fechar', { mes: r.periodo.ate.slice(0, 7) })),
@@ -51,7 +52,7 @@ export async function montar(area, k) {
       kpi('Vendas', dinheiro(atual.vendas), atual.vendas, antes?.vendas, dinheiro, 'vendas'),
       kpi('Pedidos', numero(atual.pedidos), atual.pedidos, antes?.pedidos, numero, 'pedidos'),
       kpi('Ticket médio', dinheiro(atual.medio), atual.medio, antes?.medio, dinheiro, 'vendas')),
-    lucro !== null && atual.pedidos > 0 && cartao('Para onde foi cada venda', { lado: `Entrou ${dinheiro(conta.pecas + conta.freteCliente)} (peças ${dinheiro(conta.pecas)} + frete do cliente ${dinheiro(conta.freteCliente)})` },
+    lucro !== null && atual.pedidos > 0 && cartao('Para onde foi cada venda', { lado: [`Entrou ${dinheiro(conta.pecas + sobraDoFrete)}${sobraDoFrete ? `, com ${dinheiro(sobraDoFrete)} que sobrou do frete` : ''}. `, criar('a', { href: para('frete') }, 'Ver frete')] },
       proporcao('Para onde foi', partesDaConta(conta, lucro, atual.taxasEstimadas, final && gastos))),
     criar('div', { class: 'grade' },
       cartao('O que fazer agora', { classe: 'c5', lado: afazeres.length ? plural(afazeres.length, 'pendência', 'pendências') : '' }, afazeres.length

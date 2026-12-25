@@ -21,6 +21,10 @@ O **lucro final** é o lucro dos pedidos menos anúncios e gastos fixos, e só a
 
 Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` e apague a linha `nuvemshop-clientes` de `tarefas`, para o histórico ser lido de novo.
 
+**Frete** tem tela própria, só com os pedidos do site: quanto custou o envio, quanto o cliente pagou e quanto a loja pagou (a diferença), por região, estado e mês. Na Visão geral e no Financeiro, "frete da loja" é só essa diferença. O lucro é o mesmo nos dois jeitos, porque o frete do cliente entra e sai.
+
+**Tamanhos por tipo** ficam em Produtos. O tamanho sai do texto da variação: o site separa com barra, e a Shopee, com vírgula.
+
 **Posts e peças** são ligados à mão, na página do post. O painel sugere pelo título e compara as vendas dessas peças nos 7 dias antes com os 7 a partir da publicação. As fotos vêm da leitura diária dos produtos; a página só aceita imagens de `mitiendanube.com`.
 
 ## Publicar uma versão com migração nova

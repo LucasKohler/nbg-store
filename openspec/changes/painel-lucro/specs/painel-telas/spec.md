@@ -63,3 +63,40 @@ As telas MUST funcionar em 360 pixels de largura e por teclado.
 #### Scenario: Texto vindo de fora
 - **WHEN** o nome de um produto ou título de post contém código HTML
 - **THEN** ele aparece como texto e não é executado
+
+### Requirement: Frete da loja separado do frete do cliente
+O painel MUST mostrar como frete da loja só o custo do envio menos o que o cliente pagou, sem mudar o lucro.
+
+#### Scenario: Cliente pagou parte do envio
+- **WHEN** um pedido tem R$ 25,00 de custo do envio e o cliente pagou R$ 20,00
+- **THEN** a Visão geral e o Financeiro contam R$ 5,00 de frete da loja, o pedido aberto mostra os dois valores, e a soma das linhas continua igual ao lucro
+
+#### Scenario: Frete por região e estado
+- **WHEN** alguém abre a tela Frete
+- **THEN** vê o frete total, o que o cliente pagou e o que a loja pagou, no período, por região, por estado e por mês, só com pedidos do site
+
+#### Scenario: Pedido sem o dado do frete
+- **WHEN** falta o custo do envio ou o frete pago pelo cliente
+- **THEN** o pedido fica fora das somas de frete, e a tela informa quantos faltam
+
+### Requirement: Tamanhos por tipo de peça
+A tela Produtos MUST mostrar a porcentagem de unidades compradas de cada tamanho dentro de cada tipo de peça, seguindo os filtros da tela.
+
+#### Scenario: Variação escrita de jeitos diferentes
+- **WHEN** o site informa "G / Preto / costas" e a Shopee informa "Ciclope,G"
+- **THEN** as duas unidades contam como tamanho G
+
+#### Scenario: Peça sem tipo ou sem tamanho
+- **WHEN** a peça não tem tipo, é de outro tipo ou não informa tamanho
+- **THEN** ela fica fora das porcentagens, e a tela informa quantas ficaram fora
+
+### Requirement: Período e datas
+O filtro de período MUST oferecer este ano e os últimos 12 meses, e os campos de data MUST usar dia/mês/ano em qualquer idioma do navegador.
+
+#### Scenario: Data que não existe
+- **WHEN** alguém digita 31/02/2026
+- **THEN** o campo é apontado, e o período não muda
+
+#### Scenario: Comparação sem histórico
+- **WHEN** o período anterior começa antes do primeiro mês com pedidos no painel
+- **THEN** a tela informa que não há período anterior para comparar

@@ -46,10 +46,11 @@ export function opcoesDeMes(hoje, escolhido, frente = 0) {
   const lista = Array.from({ length: 13 + frente }, (_, i) => total + frente - i).map((t) => `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`)
   return Object.fromEntries((lista.includes(escolhido) ? lista : [...lista, escolhido].sort().reverse()).map((m) => [m, mesAno(m)]))
 }
-/** "1 a 24 de dezembro", "24 de dezembro" ou "20/11 a 24/12". */
+/** "1 a 24 de dezembro", "24 de dezembro", "20/11 a 24/12" ou, de um ano para outro, "26/12/2025 a 25/12/2026". */
 export function nomeDoPeriodo({ de, ate }) {
   const dia = (d) => Number(d.slice(8))
   if (de === ate) return `${dia(de)} de ${nomeDoMes(de)}`
+  if (de.slice(0, 4) !== ate.slice(0, 4)) return `${data(de)} a ${data(ate)}`
   return de.slice(0, 7) === ate.slice(0, 7) ? `${dia(de)} a ${dia(ate)} de ${nomeDoMes(de)}` : `${diaCurto(de)} a ${diaCurto(ate)}`
 }
 export const plural = (n, um, varios) => `${numero(n)} ${n === 1 ? um : varios}`
@@ -65,14 +66,23 @@ export const lerInteiro = (texto) => (/^(\d+|\d{1,3}(\.\d{3})+)$/.test(texto.tri
 
 export const MOTIVOS = {
   tipo: 'tipo da peça', custo: 'custo da peça', embalagem: 'custo da embalagem', imposto: 'alíquota do imposto',
-  taxa: 'taxa de pagamento', frete: 'frete pago pela loja', frete_cliente: 'frete pago pelo cliente', estorno: 'valor do estorno',
+  taxa: 'taxa de pagamento', frete: 'custo do envio', frete_cliente: 'frete pago pelo cliente', estorno: 'valor do estorno',
 }
 export const REDES = { instagram: 'Instagram', youtube: 'YouTube', tiktok: 'TikTok' }
 export const REGRAS = { pix: 'Pix', boleto: 'Boleto', debito: 'Débito', outro: 'Outra forma', ...Object.fromEntries(Array.from({ length: 24 }, (_, i) => [`cartao_${i + 1}x`, `Cartão ${i + 1}x`])) }
 export const SITUACOES = { pago: 'Pago', enviado: 'Enviado', cancelado: 'Cancelado', devolvido: 'Devolvido' }
 export const CANAIS = { site: 'Site', shopee: 'Shopee', tiktok_shop: 'TikTok Shop' }
+export const ESTADOS = {
+  AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul',
+  MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima',
+  SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
+}
 export const PLATAFORMAS = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', shopee: 'Shopee', outra: 'Outra' }
 export const TIPOS = { tradicional: 'Tradicional', samurai: 'Samurai', oversized: 'Oversized', outro: 'Outro' }
+
+const TAMANHOS = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'EG', 'XGG', 'EGG', 'G1', 'G2', 'G3', 'G4', 'G5']
+/** Do menor para o maior, com o que não é tamanho no fim. */
+export const lugarDoTamanho = (t) => (TAMANHOS.includes(t) ? TAMANHOS.indexOf(t) : TAMANHOS.length)
 
 export async function buscarJson(caminho, corpo) {
   let resposta
@@ -134,14 +144,14 @@ export function barras(linhas) {
 /** Lucro de um grupo de pedidos. Com todos incompletos, não há o que somar. */
 export const lucroDe = (p) => (p.pedidos && p.incompletos.total === p.pedidos ? null : p.lucro)
 
-/** Uma faixa dividida em partes, com a legenda embaixo: [{ rotulo, valor, classe, nota }]. */
+/** Uma faixa dividida em partes, com a legenda embaixo: [{ rotulo, valor, classe, nota, soNaLegenda }]. */
 export function proporcao(rotulo, partes) {
-  const visiveis = partes.filter((p) => p.valor > 0)
+  const visiveis = partes.filter((p) => p.valor > 0 && !p.soNaLegenda)
   const total = visiveis.reduce((s, p) => s + p.valor, 0)
   return criar('div', { class: 'proporcao' },
     criar('div', { class: 'faixa', role: 'img', 'aria-label': `${rotulo}: ${visiveis.map((p) => `${p.rotulo} ${dinheiro(p.valor)}`).join(', ')}` },
       visiveis.map((p) => criar('span', { class: `fatia ${p.classe}`, estilo: { 'flex-grow': p.valor } }, p.valor / total > 0.14 && criar('span', {}, dinheiro(p.valor))))),
-    criar('dl', { class: 'legenda-valores' }, partes.filter((p) => p.valor).map((p) => criar('div', {}, criar('dt', { class: `ponto-cor ${p.classe}` }, p.rotulo), criar('dd', {}, dinheiro(p.valor), p.nota && etiqueta(p.nota))))))
+    criar('dl', { class: 'legenda-valores' }, partes.filter((p) => p.valor).map((p) => criar('div', {}, criar('dt', { class: p.classe && `ponto-cor ${p.classe}` }, p.rotulo), criar('dd', {}, dinheiro(p.valor), p.nota && etiqueta(p.nota))))))
 }
 /** "24 de 31 dias", quando o período não cobre o mês inteiro. */
 export const diasDosGastos = (gastos) => gastos.dias < gastos.diasDosMeses && `${gastos.dias} de ${gastos.diasDosMeses} dias`
@@ -154,10 +164,12 @@ export function mudouDepois(guardado, { lucroFinal }) {
 /** Aviso das telas de um mês fechado que mudou, com o caminho para reabrir. */
 export const avisoDeFechado = ({ lucroFinal, fechamento }, href) => (fechamento?.diferenca
   ? aviso('atencao', mudouDepois(lucroFinal, fechamento.diferenca), criar('a', { class: 'btn', href }, 'Ver fechamento')) : null)
+/** O que a loja pagou de frete: o custo do envio menos o que o cliente pagou. Negativo quer dizer que sobrou. */
+export const freteDaLoja = (conta) => -(conta.freteLoja + conta.freteCliente) || 0
 /** Para onde foi o que entrou. `conta` vem do servidor, e as linhas dela somam o lucro. `gastos` só existe com lucro final. */
 export const partesDaConta = (conta, lucro, taxasEstimadas, gastos) => [
   { rotulo: 'Custo das peças', valor: -conta.custo, classe: 'custo-1' },
-  { rotulo: 'Frete da loja', valor: -conta.freteLoja, classe: 'custo-2' },
+  { rotulo: 'Frete da loja', valor: Math.max(0, freteDaLoja(conta)), classe: 'custo-2' },
   { rotulo: 'Taxas', valor: -conta.taxas, classe: 'custo-3', nota: taxasEstimadas > 0 && 'parte estimada' },
   { rotulo: 'Imposto', valor: -conta.imposto, classe: 'custo-4', nota: 'estimado' },
   { rotulo: 'Embalagem', valor: -conta.embalagem, classe: 'custo-5' },
@@ -176,7 +188,37 @@ export function cabecalho(titulo, ...lado) {
   return criar('header', { class: 'cabecalho' }, criar('h1', {}, titulo), lado)
 }
 
+/** "25/12/2026" para "2026-12-25". Texto que não é data segue como está, e o servidor aponta o campo. */
+export function lerDia(texto) {
+  const [, dia, mes, ano] = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(texto.trim()) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(texto.trim()) ?? []
+  return dia ? `${ano.padStart(4, '20')}-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}` : texto.trim()
+}
+const diaExiste = (dia) => { const d = new Date(`${dia}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === dia }
+/** Os valores de um formulário, com as datas no formato do servidor. */
+const valoresDe = (form) => Object.fromEntries([...new FormData(form)].map(([nome, valor]) => [nome, form.elements[nome].dataset?.dia === undefined ? valor : lerDia(valor)]))
+
+/** Data em dia/mês/ano. O campo de data do navegador segue o idioma dele, e aqui só empresta o calendário. */
+function campoDeDia(rotulo, nome, { value, min, max, class: classe }) {
+  const calendario = criar('input', { type: 'date', class: 'calendario', tabindex: -1, 'aria-hidden': 'true', min, max, onchange() { if (this.value) texto.value = data(this.value) } })
+  const texto = criar('input', {
+    name: nome, 'aria-label': rotulo, 'data-dia': true, autocomplete: 'off', inputmode: 'numeric', placeholder: 'dd/mm/aaaa', maxlength: 10, value: value && data(value),
+    oninput(e) {
+      if (e.inputType !== 'insertText') return
+      const limpo = this.value.replace(/\/{2,}/g, '/')
+      this.value = /^(\d{2}|\d{1,2}\/\d{2})$/.test(limpo) ? `${limpo}/` : limpo
+    },
+  })
+  const abrir = (e) => {
+    e.preventDefault()
+    const dia = lerDia(texto.value)
+    calendario.value = diaExiste(dia) ? dia : ''
+    calendario.showPicker()
+  }
+  return criar('label', { class: classe }, rotulo, criar('span', { class: 'com-calendario' }, texto, calendario, criar('button', { type: 'button', 'data-icone': 'calendar_today', 'aria-label': `Abrir calendário: ${rotulo}`, onclick: abrir })))
+}
+
 export function campo(rotulo, nome, atributos = {}, opcoes) {
+  if (atributos.type === 'date') return campoDeDia(rotulo, nome, atributos)
   const controle = opcoes
     ? criar('select', { name: nome, ...atributos }, Object.entries(opcoes).map(([valor, texto]) => criar('option', { value: valor }, texto)))
     : criar('input', { name: nome, autocomplete: 'off', ...atributos })
@@ -197,7 +239,7 @@ export function formulario(campos, botao, enviar, aoGravar, secundario = false) 
       mensagem.className = 'mensagem'
       acao.disabled = true
       try {
-        await enviar(Object.fromEntries(new FormData(form)))
+        await enviar(valoresDe(form))
         mensagem.textContent = 'Gravado.'
         mensagem.classList.add('positivo')
         await aoGravar?.()
@@ -229,14 +271,22 @@ export function filtroDePeriodo(parametros, ir, { canal = true, outros = [], ant
   const hoje = hojeAqui()
   const mes = `${hoje.slice(0, 8)}01`
   const fimPassado = somar(mes, -1)
-  const PRONTOS = [['Hoje', hoje, hoje], ['7 dias', somar(hoje, -6), hoje], ['30 dias', somar(hoje, -29), hoje], ['Este mês', mes, hoje], ['Mês passado', `${fimPassado.slice(0, 8)}01`, fimPassado]]
+  const PRONTOS = [['Hoje', hoje, hoje], ['7 dias', somar(hoje, -6), hoje], ['30 dias', somar(hoje, -29), hoje], ['Este mês', mes, hoje], ['Mês passado', `${fimPassado.slice(0, 8)}01`, fimPassado],
+    ['Este ano', `${hoje.slice(0, 4)}-01-01`, hoje], ['12 meses', somar(new Date(Date.UTC(hoje.slice(0, 4) - 1, hoje.slice(5, 7) - 1, hoje.slice(8))).toISOString().slice(0, 10), 1), hoje]]
   const atual = { de: parametros.get('de') || mes, ate: parametros.get('ate') || hoje }
   const mudar = (novos) => {
     const p = new URLSearchParams(parametros)
     for (const [chave, valor] of Object.entries({ pagina: '', ...novos })) if (valor) p.set(chave, valor); else p.delete(chave)
     ir(p)
   }
-  const datas = criar('form', { class: 'datas', onsubmit(e) { e.preventDefault(); mudar(Object.fromEntries(new FormData(e.currentTarget))) } },
+  const datas = criar('form', { class: 'datas', onsubmit(e) {
+    e.preventDefault()
+    const { de, ate } = e.currentTarget.elements
+    const novos = valoresDe(e.currentTarget)
+    const errado = novos.de && !diaExiste(novos.de) ? de : novos.ate && (!diaExiste(novos.ate) || novos.ate < novos.de) ? ate : null
+    for (const c of [de, ate]) if (c === errado) c.setAttribute('aria-invalid', 'true'); else c.removeAttribute('aria-invalid')
+    if (errado) errado.focus(); else mudar(novos)
+  } },
     campo('De', 'de', { type: 'date', value: atual.de }), campo('Até', 'ate', { type: 'date', value: atual.ate }), criar('button', { class: 'btn', type: 'submit' }, 'Ver período'))
   const escolhas = [canal && campo('Canal', 'canal', { class: 'so-controle' }, { '': 'Todos os canais', ...CANAIS }), ...outros].filter(Boolean)
   for (const e of escolhas) {

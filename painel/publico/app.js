@@ -2,10 +2,10 @@ import * as base from './base.js'
 import * as graficos from './graficos.js'
 
 // Cada tela e o item do menu que fica marcado nela
-const TELAS = { geral: 'geral', financeiro: 'financeiro', gastos: 'financeiro', fechar: 'financeiro', vendas: 'vendas', pedidos: 'pedidos', produtos: 'produtos', peca: 'produtos', conteudo: 'conteudo', post: 'conteudo', importar: 'importar', ajustes: 'ajustes' }
+const TELAS = { geral: 'geral', financeiro: 'financeiro', gastos: 'financeiro', fechar: 'financeiro', frete: 'frete', vendas: 'vendas', pedidos: 'pedidos', produtos: 'produtos', peca: 'produtos', conteudo: 'conteudo', post: 'conteudo', importar: 'importar', ajustes: 'ajustes' }
 // Período e canal acompanham a pessoa de uma tela para a outra
 const COMUNS = ['de', 'ate', 'canal']
-const COM_PERIODO = ['geral', 'financeiro', 'vendas', 'pedidos', 'produtos', 'peca', 'conteudo']
+const COM_PERIODO = ['geral', 'financeiro', 'frete', 'vendas', 'pedidos', 'produtos', 'peca', 'conteudo']
 const area = document.querySelector('#tela')
 const menu = document.querySelector('dialog.menu')
 let visita = 0

@@ -25,7 +25,7 @@ async function abrir(t: any, tela: string, { comDados = true, largura = 360 } = 
   return { p, ir, teste: previa.teste };
 }
 const TELAS = {
-  geral: "Visão geral", financeiro: "Financeiro", vendas: "Vendas", pedidos: "Pedidos", "pedidos?situacao=sem_frete": "Pedidos", produtos: "Produtos", "produtos?grupo=parada": "Produtos",
+  geral: "Visão geral", financeiro: "Financeiro", vendas: "Vendas", frete: "Frete", "frete?ver=loja": "Frete", pedidos: "Pedidos", "pedidos?situacao=sem_frete": "Pedidos", produtos: "Produtos", "produtos?grupo=parada": "Produtos",
   conteudo: "Conteúdo", importar: "Importar", ajustes: "Ajustes", "ajustes?aba=pecas": "Ajustes", "ajustes?aba=conexoes": "Ajustes",
 };
 
@@ -203,8 +203,8 @@ test("a Visão geral compara com o mês anterior, e o período escolhido vai jun
   await p.getByText("Comparado com 1 a 20 de novembro").waitFor();
   await p.locator(".kpi-cartao", { hasText: "Vendas" }).getByText("antes: R$ 214,80").waitFor();
   await p.locator(".filtro summary").click();
-  await p.getByLabel("De", { exact: true }).fill("2026-11-01");
-  await p.getByLabel("Até").fill("2026-11-30");
+  await p.getByLabel("De", { exact: true }).fill("01/11/2026");
+  await p.getByLabel("Até", { exact: true }).fill("30/11/2026");
   await p.getByRole("button", { name: "Ver período" }).click();
   await p.getByText("Sem período anterior para comparar").waitFor();
   await p.locator(".nav-lateral").getByRole("link", { name: "Financeiro" }).click();
@@ -276,4 +276,35 @@ test("em monitor largo, todas as telas vão até a borda direita", async (t) => 
     const ampliacoes = await p.evaluate(() => [...document.querySelectorAll(".grafico svg")].map((s: any) => s.getBoundingClientRect().width / s.viewBox.baseVal.width));
     assert.ok(ampliacoes.every((a: number) => a < 1.15), `${hash} amplia o texto do gráfico: ${ampliacoes}`);
   }
+});
+
+test("datas são digitadas em dia/mês/ano, e a que não existe é apontada sem sair da tela", async (t) => {
+  const { p } = await abrir(t, "vendas?de=2026-12-01&ate=2026-12-20", { largura: 1280 });
+  await p.locator(".filtro summary").click();
+  const [de, ate] = [p.getByLabel("De", { exact: true }), p.getByLabel("Até", { exact: true })];
+  assert.deepEqual([await de.inputValue(), await ate.inputValue()], ["01/12/2026", "20/12/2026"]);
+  await de.fill("");
+  await de.pressSequentially("31022026");
+  assert.equal(await de.inputValue(), "31/02/2026");
+  await p.getByRole("button", { name: "Ver período" }).click();
+  await p.locator('[name=de][aria-invalid="true"]:focus').waitFor();
+  await de.fill("05/12/2026");
+  await p.getByRole("button", { name: "Ver período" }).click();
+  await p.locator(".filtro summary", { hasText: "5 a 20 de dezembro" }).waitFor();
+  assert.match(p.url(), /de=2026-12-05&ate=2026-12-20/);
+});
+
+test("dá para ver este ano e os últimos 12 meses", async (t) => {
+  const { p } = await abrir(t, "geral", { largura: 1280 });
+  await p.clock.setFixedTime(new Date("2026-12-20T15:00:00Z"));
+  await p.reload();
+  const escolher = async (nome: string) => {
+    if (!await p.locator(".filtro[open]").count()) await p.locator(".filtro summary").click();
+    await p.getByRole("button", { name: nome, exact: true }).click();
+  };
+  await escolher("Este ano");
+  await p.locator(".filtro summary", { hasText: "01/01 a 20/12" }).waitFor();
+  await p.getByText("Sem período anterior para comparar").waitFor();
+  await escolher("12 meses");
+  await p.locator(".filtro summary", { hasText: "21/12/2025 a 20/12/2026" }).waitFor();
 });

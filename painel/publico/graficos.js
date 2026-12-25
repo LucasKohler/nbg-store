@@ -58,7 +58,7 @@ export function linhas({ rotulo, dias, series, eixo, frase, marcas = [], cheia =
   })
 }
 
-/** Colunas: [{ nome, valor, incompleta }]. Valor nulo não vira zero. */
+/** Colunas: [{ nome, valor, incompleta, parte }]. `parte` pinta de outra cor o pé da coluna. Valor nulo não vira zero. */
 export function colunas({ rotulo, itens, eixo, frase, cheia = false, altura = 230 }) {
   const largura = larguraDe(cheia)
   const [esquerda, topo, base] = [58, 12, altura - 26]
@@ -74,7 +74,8 @@ export function colunas({ rotulo, itens, eixo, frase, cheia = false, altura = 23
     rotulo, largura, altura, x, total: itens.length, inicial: valores.lastIndexOf(Math.max(...valores)), frase,
     desenho: [
       [0, maior / 2, maior].map((v) => [criar('line', { class: 'eixo', x1: esquerda, x2: largura - 8, y1: y(v), y2: y(v) }), criar('text', { x: esquerda - 8, y: y(v) + 4, 'text-anchor': 'end' }, eixo(v))]).flat(),
-      itens.map(({ valor, incompleta }, i) => valor !== null && criar('rect', { class: `coluna ${incompleta ? 'incompleta' : ''}`, x: x(i) - grossura / 2, width: grossura, y: Math.min(y(valor), y(0)), height: Math.abs(y(valor) - y(0)), rx: 2 })),
+      itens.map(({ valor, incompleta }, i) => valor !== null && criar('rect', { class: `coluna ${incompleta ? 'incompleta' : ''} ${itens[i].parte === undefined ? '' : 'do-cliente'}`, x: x(i) - grossura / 2, width: grossura, y: Math.min(y(valor), y(0)), height: Math.abs(y(valor) - y(0)), rx: 2 })),
+      itens.map(({ parte }, i) => parte > 0 && criar('rect', { class: 'coluna da-loja', x: x(i) - grossura / 2, width: grossura, y: y(parte), height: y(0) - y(parte), rx: 2 })),
       itens.map(({ nome }, i) => i % cada === 0 && criar('text', { x: x(i), y: altura - 6, 'text-anchor': 'middle' }, nome)),
     ].flat(),
   })

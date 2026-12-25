@@ -1,6 +1,3 @@
-const ORDEM = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'EG', 'XGG', 'EGG', 'G1', 'G2', 'G3', 'G4', 'G5']
-const lugar = (t) => (ORDEM.includes(t) ? ORDEM.indexOf(t) : ORDEM.length)
-
 /** Lucro por unidade com outro preço: taxa e imposto acompanham o preço, o resto fica igual. */
 export function lucroComPreco({ preco, custo, lucro, proporcional }, novo) {
   const fixo = preco - custo - lucro - preco * proporcional
@@ -9,7 +6,7 @@ export function lucroComPreco({ preco, custo, lucro, proporcional }, novo) {
 }
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, barras, colunas, campo, proporcao, miniatura, tabela, data, lerDecimal, dinheiro, margem, numero, plural, diaCurto, sinal, CANAIS, TIPOS, REDES } = k
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, aviso, vazio, barras, colunas, campo, proporcao, miniatura, tabela, data, lerDecimal, dinheiro, margem, numero, plural, diaCurto, sinal, lugarDoTamanho, CANAIS, TIPOS, REDES } = k
   const p = await buscarJson(`/api/peca?${parametros}`)
   const { unidade: u, vendas } = p
   const topo = cabecalho(p.nome, filtroDePeriodo(parametros, ir))
@@ -41,7 +38,7 @@ export async function montar(area, k) {
       cartao('Testar um preço', { classe: 'c4', lado: 'só uma simulação' },
         campo('Preço de venda (R$)', 'preco', { inputmode: 'decimal', value: (u.preco / 100).toFixed(2).replace('.', ','), oninput() { testar(this.value) } }), resultado)),
     criar('div', { class: 'grade' },
-      cartao('Vendas por tamanho', { lado: plural(vendas.unidades, 'unidade', 'unidades') }, barrasDe(Object.entries(p.tamanhos).sort(([a], [b]) => lugar(a) - lugar(b)))),
+      cartao('Vendas por tamanho', { lado: plural(vendas.unidades, 'unidade', 'unidades') }, barrasDe(Object.entries(p.tamanhos).sort(([a], [b]) => lugarDoTamanho(a) - lugarDoTamanho(b)))),
       cartao('Vendas por canal', { lado: plural(vendas.unidades, 'unidade', 'unidades') }, barrasDe(Object.entries(p.canais).sort((a, b) => b[1] - a[1]), CANAIS)),
       cartao('Vendas por dia', { classe: 'c12' }, colunas({
         rotulo: 'Unidades vendidas por dia. Use as setas para trocar de dia.', cheia: true, eixo: (v) => (Number.isInteger(v) ? numero(v) : ''),

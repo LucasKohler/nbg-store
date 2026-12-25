@@ -64,7 +64,7 @@ async function abrirPedido(ctx: Contexto, id: string) {
     { rotulo: "Taxa de pagamento", valor: menos(p.taxa_confirmada ?? p.taxa_estimada), origem: p.taxa_confirmada === null ? "estimada" : "confirmada" },
     ...itens.map((i) => ({ rotulo: `Custo: ${i.quantidade}x ${i.nome}`, valor: menos(i.custo), ...(i.voltou > 0 && { origem: `${i.voltou === i.quantidade ? "" : `${i.voltou} de ${i.quantidade} `}voltou para venda` }) })),
     { rotulo: "Embalagem", valor: menos(p.embalagem) },
-    { rotulo: "Frete pago pela loja", valor: menos(freteLoja), ...(p.frete_loja === null && freteLoja !== null && { origem: "digitado" }) },
+    { rotulo: "Custo do envio", valor: menos(freteLoja), ...(p.frete_loja === null && freteLoja !== null && { origem: "digitado" }) },
     { rotulo: "Imposto", valor: menos(p.imposto) },
   ];
   return {
@@ -84,13 +84,29 @@ function grupoDa(p: { margem: number | null; unidades: number }): string {
   return p.unidades >= 3 ? "campea" : "vende_pouco";
 }
 
+const TAMANHO = /^(PP|P|M|G|GG|XG|XGG|EG|EGG|G\d|\d{1,2}|ÚNICO)$/;
+/** O site separa a variação com barra ("G / Preto / costas") e a Shopee com vírgula ("Ciclope,G"). */
+const tamanhoDe = (variacao: string | null) => (variacao ?? "").toUpperCase().split(/[/,]/).map((parte) => parte.trim()).find((parte) => TAMANHO.test(parte)) ?? "Sem tamanho";
+
+/** Unidades compradas de cada tamanho, por tipo de peça. */
+function tamanhosPorTipo(itens: Item[]): Record<string, Record<string, number>> {
+  const tipos: Record<string, Record<string, number>> = {};
+  for (const { tipo, variacao, quantidade } of itens) {
+    const doTipo = (tipos[tipo ?? "sem_tipo"] ??= {});
+    const tamanho = tamanhoDe(variacao);
+    doTipo[tamanho] = (doTipo[tamanho] ?? 0) + quantidade;
+  }
+  return tipos;
+}
+
 async function produtos(ctx: Contexto, url: URL) {
   const { de, ate } = periodo(ctx, url);
   const { pedidos, itens } = await lerVendas(ctx, inicioDoDia(de), inicioDoDia(somarDias(ate, 1)), lerCanal(url));
   const todas = somarPecas(pedidos, itens);
   const tipo = url.searchParams.get("tipo") ?? "";
   const serie = url.searchParams.get("serie") ?? "";
-  const escolhidas = todas.filter((p) => (!tipo || p.tipo === tipo) && (!serie || p.serie === serie));
+  const noFiltro = (p: { tipo: string | null; serie: string | null }) => (!tipo || p.tipo === tipo) && (!serie || p.serie === serie);
+  const escolhidas = todas.filter(noFiltro);
   // Só o catálogo do site: peça de outro canal só existe aqui porque vendeu
   const paradas = await ler<{ id: string; nome: string; tipo: string | null; foto: string | null }>(ctx, `
     select id, nome, tipo, foto from pecas where instr(id, ':') = 0 and (?1 = '' or tipo = ?1) and (?2 = '' or serie = ?2) and id not in (
@@ -100,12 +116,11 @@ async function produtos(ctx: Contexto, url: URL) {
   return {
     pecas: escolhidas.map(mostrar).map((p) => ({ ...p, grupo: grupoDa(p), foto: fotos.get(p.id) ?? null })),
     totais: mostrar(totalizar(escolhidas)),
+    tamanhos: tamanhosPorTipo([...itens.values()].flat().filter(noFiltro)),
     paradas: { total: paradas.length, pecas: paradas.slice(0, MAXIMO_PARADAS) },
     series: [...new Set(todas.map((p) => p.serie).filter(Boolean))].sort(),
   };
 }
-
-const TAMANHO = /^(PP|P|M|G|GG|XG|XGG|EG|EGG|G\d|\d{1,2}|Único)$/i;
 
 async function abrirPeca(ctx: Contexto, url: URL) {
   const id = url.searchParams.get("id") ?? "";
@@ -123,7 +138,7 @@ async function abrirPeca(ctx: Contexto, url: URL) {
     if (!dela.length) continue;
     if (pedido.lucro !== null) completos.push(pedido);
     for (const { variacao, quantidade } of dela) {
-      const tamanho = (variacao ?? "").split(" / ").find((parte) => TAMANHO.test(parte)) ?? "Sem tamanho";
+      const tamanho = tamanhoDe(variacao);
       tamanhos[tamanho] = (tamanhos[tamanho] ?? 0) + quantidade;
       canais[pedido.canal] = (canais[pedido.canal] ?? 0) + quantidade;
       const dia = diaDe(pedido.pago_em!);
