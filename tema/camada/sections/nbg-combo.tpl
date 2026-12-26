@@ -1,10 +1,18 @@
 {% set s = section.settings %}
-{% set minimo = settings.nbg_combo_min | default(2) %}
-{% set pct = settings.nbg_combo_pct | default(10) %}
-{% set pix = settings.nbg_pix | default(5) %}
-{% set preco = s.preco * 100 %}
-{% set cheio = preco * minimo %}
-{% set total = (cheio * (100 - pct) / 100) | round %}
+{% set combo %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo' } %}{% endset %}{% set combo = combo | trim %}
+{% set regra_texto %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-texto' } %}{% endset %}{% set regra_texto = regra_texto | trim %}
+{% set pix %}{% include 'snippets/nbg/regra.tpl' with { regra: 'pix' } %}{% endset %}{% set pix = pix | trim %}
+{% set frete %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete' } %}{% endset %}{% set frete = frete | trim %}
+{% set frete_valor %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-valor' } %}{% endset %}{% set frete_valor = frete_valor | trim %}
+{% set peca = (s.produtos.products is defined ? s.produtos.products : s.produtos) | first %}
+{% if not peca %}{% for p in sections.primary.products %}{% if not peca and p.display_price and 'oversized' in p.name | lower %}{% set peca = p %}{% endif %}{% endfor %}{% endif %}
+{% if not peca %}{% set peca = sections.primary.products | first %}{% endif %}
+{% if combo and peca.display_price %}
+{% set faixas = combo | split(',') | take(4) %}
+{% set primeira = faixas[0] | split(':') %}
+{% set minimo = primeira[0] * 1 %}{% set pct = primeira[1] * 1 %}
+{% set preco = peca.price %}
+{% set tipo = 'oversized' in peca.name | lower ? 'oversized' : 'peças' %}
 <div class="nbg">
   <section class="n-sec n-combo" id="combo">
     <div class="n-wrap n-combo-grid">
@@ -12,36 +20,36 @@
         <span class="n-kicker n-micro" data-rev>Combo</span>
         <h2 class="n-display" data-rev="titulo">{{ s.titulo }}</h2>
         <p class="n-lead" data-rev>{{ s.texto }}</p>
-        <div class="n-combo-rule" data-rev>{{ pct }}% OFF a partir de {{ minimo }} peças</div>
+        <div class="n-combo-rule" data-rev>{{ regra_texto }}</div>
       </div>
-      <div class="n-combo-panel" data-rev data-nbg-combo data-preco-peca="{{ preco }}">
-        <div class="n-steps" role="group" aria-label="Simule o seu combo">
+      <div class="n-combo-panel" data-rev data-nbg-combo data-preco-peca="{{ preco }}" data-tipo="{{ tipo }}">
+        <div class="n-steps" role="group" aria-label="Simule o seu combo" style="grid-template-columns:repeat({{ faixas | length + 1 }},1fr)">
           <button type="button" class="n-step n-on" data-pecas="1" aria-pressed="true"><b>1</b><span>peça</span></button>
-          <button type="button" class="n-step n-next" data-pecas="2" aria-pressed="false"><b>2</b><span>peças{{ minimo <= 2 ? ' · ' ~ pct ~ '% OFF' : '' }}</span></button>
-          <button type="button" class="n-step n-next" data-pecas="3" aria-pressed="false"><b>3+</b><span>peças{{ minimo <= 3 ? ' · ' ~ pct ~ '% OFF' : '' }}</span></button>
+          {% for faixa in faixas %}{% set f = faixa | split(':') %}<button type="button" class="n-step n-next" data-pecas="{{ f[0] }}" aria-pressed="false" aria-label="{{ f[0] }} peças, {{ f[1] }}% OFF"><b>{{ f[0] }}{{ loop.last ? '+' : '' }}</b><span>{{ f[1] }}% OFF</span></button>{% endfor %}
         </div>
-        <div class="n-progress"><i data-combo="barra"></i></div>
-        <div class="n-progress-lbl" aria-live="polite"><span data-combo="tem">Com 1 peça no combo</span><span data-combo="falta">Falta {{ minimo - 1 }} para {{ pct }}% OFF</span></div>
-        <div class="n-combo-total"><span class="n-combo-frase" data-combo="frase">{{ minimo }} oversized com {{ pct }}% OFF:</span><span class="n-t n-tabular" data-combo="total">{% include 'snippets/nbg/dinheiro.tpl' with { valor: total } %}</span><span class="n-o n-tabular" data-combo="cheio">{% include 'snippets/nbg/dinheiro.tpl' with { valor: cheio } %}</span></div>
-        <div class="n-combo-pix n-tabular">ou <span data-combo="pix">{% include 'snippets/nbg/dinheiro.tpl' with { valor: (total * (100 - pix) / 100) | round } %}</span> no Pix</div>
-        <div class="n-ship-meter">
-          <div class="n-rows"><span>Frete grátis Sul/Sudeste a partir de R$ {{ settings.nbg_frete_perto | default(250) }}</span><span>Demais regiões a partir de R$ {{ settings.nbg_frete_longe | default(350) }}</span></div>
-          <div class="n-bar"><i data-combo="frete" style="width:50%"></i></div>
-        </div>
+        <div class="n-progress"><i data-combo="barra" style="width:{{ (100 / (faixas | length + 1)) | round }}%"></i></div>
+        <div class="n-progress-lbl" aria-live="polite"><span data-combo="tem">Com 1 peça no combo</span><span data-combo="falta">{{ minimo == 2 ? 'Falta 1' : 'Faltam ' ~ (minimo - 1) }} para {{ pct }}% OFF</span></div>
+        <div class="n-combo-total"><span class="n-combo-frase" data-combo="frase">1 {{ tipo == 'peças' ? 'peça' : tipo }}:</span><span class="n-t n-tabular" data-combo="total">{% include 'snippets/nbg/dinheiro.tpl' with { valor: preco } %}</span><span class="n-o n-tabular" data-combo="cheio" hidden>{% include 'snippets/nbg/dinheiro.tpl' with { valor: preco } %}</span></div>
+        {% if pix > 0 %}<div class="n-combo-pix n-tabular">ou <span data-combo="pix">{% include 'snippets/nbg/dinheiro.tpl' with { valor: (preco * (100 - pix) / 100) | round } %}</span> no Pix</div>{% endif %}
+        {% if frete > 0 %}<div class="n-ship-meter">
+          <div class="n-rows"><span>Frete grátis a partir de {{ frete_valor }}</span></div>
+          <div class="n-bar"><i data-combo="frete" style="width:{{ preco < frete ? (preco * 100 / frete) | round : 100 }}%"></i></div>
+        </div>{% endif %}
         <a class="n-btn n-btn-buy n-pixel-step" href="{{ s.link ? s.link : store.products_url }}">Montar combo</a>
       </div>
     </div>
   </section>
 </div>
+{% endif %}
 {% schema %}
 {
   "name": "NBG · Combo",
   "class": "section-nbg",
   "settings": [
-    { "type": "paragraph", "content": "O desconto e o frete grátis de verdade são os do painel da Nuvemshop. Aqui é só a explicação; os números ficam em Configurações do tema > NBG." },
+    { "type": "paragraph", "content": "Desconto, frete grátis e preço vêm do painel da Nuvemshop. Sem promoção por quantidade ativa para a loja toda, esta seção não aparece." },
     { "type": "setting", "setting_type": "text", "id": "titulo", "label": "Título", "default": "Monte seu combo" },
     { "type": "setting", "setting_type": "text", "id": "texto", "label": "Texto", "default": "Misture personagens e tamanhos à vontade. O desconto entra sozinho no carrinho." },
-    { "type": "setting", "setting_type": "number", "id": "preco", "label": "Preço de uma oversized (R$)", "default": 125 },
+    { "type": "setting", "setting_type": "product_list", "id": "produtos", "label": "Peça do simulador (usa a primeira; vazio, a primeira oversized da loja)" },
     { "type": "setting", "setting_type": "url", "id": "link", "label": "Link do botão" }
   ],
   "presets": [{ "name": "NBG · Combo" }]

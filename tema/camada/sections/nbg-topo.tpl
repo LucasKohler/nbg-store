@@ -1,14 +1,23 @@
 {% set s = section.settings %}
 {% set itens = menus[s.menu] %}
-<div class="nbg n-topo{{ template == 'home' ? '' : ' n-in' }}" data-nbg-topo data-pix="{{ settings.nbg_pix | default(5) }}" data-parcelas="{{ settings.nbg_parcelas | default(3) }}" data-combo-min="{{ settings.nbg_combo_min | default(2) }}" data-combo-pct="{{ settings.nbg_combo_pct | default(10) }}" data-frete-perto="{{ settings.nbg_frete_perto | default(250) }}" data-frete-longe="{{ settings.nbg_frete_longe | default(350) }}" data-sacola-url="{{ store.cart_url }}">
+{% set pix %}{% include 'snippets/nbg/regra.tpl' with { regra: 'pix' } %}{% endset %}{% set pix = pix | trim %}
+{% set vezes %}{% include 'snippets/nbg/regra.tpl' with { regra: 'parcelas' } %}{% endset %}{% set vezes = vezes | trim %}
+{% set frete %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete' } %}{% endset %}{% set frete = frete | trim %}
+{% set frete_valor %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-valor' } %}{% endset %}{% set frete_valor = frete_valor | trim %}
+{% set frete_curto %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-curto' } %}{% endset %}{% set frete_curto = frete_curto | trim %}
+{% set regioes %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-regioes' } %}{% endset %}{% set regioes = regioes | trim %}
+{% set combo %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo' } %}{% endset %}{% set combo = combo | trim %}
+{% set combo_texto %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-texto' } %}{% endset %}{% set combo_texto = combo_texto | trim %}
+<div class="nbg n-topo{{ template == 'home' ? '' : ' n-in' }}" data-nbg-topo data-pix="{{ pix }}" data-parcelas="{{ vezes }}" data-combo="{{ combo }}" data-frete="{{ frete }}" data-frete-regioes="{{ regioes }}" data-sacola-url="{{ store.cart_url }}">
   <a class="n-pular" href="#MainContent">Pular para o conteúdo</a>
   <div class="n-topbar" data-nbg-avisos>
-    <span class="n-so-desk">Frete grátis <b>Sul/Sudeste</b> acima de R$ {{ settings.nbg_frete_perto | default(250) }}</span><i class="n-sep n-so-desk"></i>
-    <span class="n-so-desk">Demais regiões acima de R$ {{ settings.nbg_frete_longe | default(350) }}</span><i class="n-sep n-so-desk"></i>
-    <span class="n-so-desk"><b>{{ settings.nbg_pix | default(5) }}% OFF no Pix</b></span><i class="n-sep n-so-desk"></i>
-    <span class="n-so-desk">{{ s.aviso }}</span>
-    <div class="n-so-cel">Frete grátis <b>Sul/Sudeste</b> acima de R$ {{ settings.nbg_frete_perto | default(250) }} · <b>{{ settings.nbg_pix | default(5) }}% OFF no Pix</b></div>
-    <div class="n-so-cel n-l2">Demais regiões acima de R$ {{ settings.nbg_frete_longe | default(350) }} · {{ s.aviso }}</div>
+    {% if frete_valor %}<span class="n-so-desk">Frete grátis acima de <b>{{ frete_valor }}</b></span><i class="n-sep n-so-desk"></i>{% endif %}
+    {% if combo_texto %}<span class="n-so-desk"><b>{{ combo_texto }}</b></span><i class="n-sep n-so-desk"></i>{% endif %}
+    {% if pix > 0 %}<span class="n-so-desk"><b>{{ pix }}% OFF no Pix</b></span><i class="n-sep n-so-desk"></i>{% endif %}
+    {% if settings.nbg_cashback %}<span class="n-so-desk"><b>{{ settings.nbg_cashback }}</b></span><i class="n-sep n-so-desk"></i>{% endif %}
+    <span class="n-so-desk">{% if vezes > 0 %}{{ vezes }}x sem juros · {% endif %}{{ s.aviso }}</span>
+    {% if frete_valor or pix > 0 %}<div class="n-so-cel">{% if frete_valor %}Frete grátis acima de <b>{{ frete_curto }}</b>{% endif %}{% if pix > 0 %}{{ frete_valor ? ' · ' : '' }}<b>{{ pix }}% OFF no Pix</b>{% endif %}</div>{% endif %}
+    <div class="n-so-cel n-l2">{{ combo_texto ? combo_texto : s.aviso }}</div>
   </div>
   <div class="n-header">
     <div class="n-wrap">
@@ -16,7 +25,7 @@
       <a href="{{ store.url }}" class="n-brand" aria-label="{{ store.name }} — início"><img src="{% include 'snippets/nbg/url-imagem.tpl' with { escolhida: s.logo, arquivo: 'logo.png' } %}" alt="{{ store.name }}"></a>
       <nav class="n-nav n-so-desk" aria-label="Navegação principal">
         {% for item in itens %}
-          <span class="n-nav-item"><a href="{{ item.url }}"{% if item.current %} class="n-active" aria-current="page"{% endif %}{% if item.url | is_external %} target="_blank" rel="noopener"{% endif %}>{{ item.name }}</a>
+          <span class="n-nav-item"><a{% if item.url %} href="{{ item.url }}"{% else %} tabindex="0"{% endif %}{% if item.current %} class="n-active" aria-current="page"{% endif %}{% if item.url | is_external %} target="_blank" rel="noopener"{% endif %}>{{ item.name }}</a>
             {% if item.subitems %}<div class="n-sub">{% for sub in item.subitems %}<a href="{{ sub.url }}">{{ sub.name }}</a>{% endfor %}</div>{% endif %}
           </span>
         {% endfor %}
@@ -36,7 +45,7 @@
     <nav aria-label="Menu do celular">
       {% for item in itens %}
         {% if item.subitems %}
-          <details><summary class="n-display">{{ item.name }}</summary><div><a href="{{ item.url }}">Ver tudo</a>{% for sub in item.subitems %}<a href="{{ sub.url }}">{{ sub.name }}</a>{% endfor %}</div></details>
+          <details><summary class="n-display">{{ item.name }}</summary><div>{% if item.url %}<a href="{{ item.url }}">Ver tudo</a>{% endif %}{% for sub in item.subitems %}<a href="{{ sub.url }}">{{ sub.name }}</a>{% endfor %}</div></details>
         {% else %}
           <a class="n-display" href="{{ item.url }}">{{ item.name }}</a>
         {% endif %}
@@ -53,7 +62,7 @@
   "settings": [
     { "type": "setting", "setting_type": "image_picker", "id": "logo", "label": "Logo (vazio usa a do tema)" },
     { "type": "setting", "setting_type": "menu", "id": "menu", "label": "Menu", "default": "navigation" },
-    { "type": "setting", "setting_type": "text", "id": "aviso", "label": "Último aviso da barra", "default": "3x sem juros · 1ª troca grátis" }
+    { "type": "setting", "setting_type": "text", "id": "aviso", "label": "Último aviso da barra", "default": "1ª troca grátis" }
   ]
 }
 {% endschema %}

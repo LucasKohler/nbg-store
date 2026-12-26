@@ -407,8 +407,8 @@ body:has(.nbg){background:var(--paper);overflow-x:clip}
   .n-hero-ship span:last-child{grid-column:1/-1}
   .n-roster{background:var(--ink);padding:18px 0 0}
   .n-roster-head{padding:0 16px 12px;color:#fff;display:flex;justify-content:space-between;align-items:baseline}
-  .n-roster-head h2{font-size:24px}
-  .n-roster-head span{font-size:13px;color:#CFC3D4;font-weight:700}
+  .n-roster-head h2{font-size:min(24px,5.1vw)}
+  .n-roster-head span{white-space:nowrap;font-size:13px;color:#CFC3D4;font-weight:700}
   .n-roster-bar{display:flex;overflow-x:auto;height:168px;scrollbar-width:none}
   .n-fighter{flex:0 0 128px;position:relative;border:none;overflow:hidden;background:var(--c);clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);margin:0 -8px}
   .n-fighter:first-child{clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%);margin-left:0}
@@ -645,7 +645,7 @@ body:has(.nbg){background:var(--paper);overflow-x:clip}
 /* início */
 .n-hero-peca{position:absolute;inset:0;z-index:2}
 .n-hero-golpe{position:absolute;inset:0;z-index:0;clip-path:polygon(0 0,0 0,0 100%,0 100%)}
-.n-hero h1 b{font-weight:inherit;display:block;white-space:nowrap;font-size:min(1em,calc(640px/var(--l,8)))}
+.n-hero h1 b{font-weight:inherit;display:block;white-space:nowrap;font-size:min(1em,calc(580px/var(--l,8)))}
 .n-hero h1 i{font-style:normal;display:inline-block}
 .n-fighter,.n-uni{cursor:pointer}
 .n-size:disabled,.n-sz:disabled,.n-szb:disabled{opacity:.38;text-decoration:line-through}
@@ -669,6 +669,8 @@ body:has(.nbg){background:var(--paper);overflow-x:clip}
 .n-banner-combo-d{font-size:14px;color:#DDD3E3}
 .n-ordenar{display:flex;align-items:center;gap:10px}
 .n-fpreco :where(input){min-width:0;width:100%}
+/* O nome ocupa a sobra: preço, tamanhos e botão ficam alinhados na fileira */
+.n-card-name,.n-pcard-name{flex:1 0 auto}
 .n-pcard-price{flex-wrap:wrap}.n-pcard-price strong{white-space:nowrap}
 .n-limpar{margin-top:14px;border-color:var(--ink)}
 .n-pg{display:inline-flex;align-items:center;justify-content:center;padding:0 12px}
@@ -816,6 +818,7 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
   .n-hero{grid-template-columns:460px 1fr}
   .n-hero-copy{padding:44px 24px 44px 32px}
   .n-hero h1{font-size:58px}
+  .n-hero h1 b{font-size:min(1em,calc(500px/var(--l,8)))}
   .n-price-main{font-size:36px;white-space:nowrap}.n-price-pix{white-space:nowrap}.n-hero .n-size{min-width:0;flex:1}
   .n-combo-total{flex-wrap:wrap}.n-combo-total .n-t,.n-combo-total .n-o{white-space:nowrap}
   .n-trust .n-wrap{row-gap:18px}.n-craft .n-wrap > :nth-child(odd),.n-trust .n-wrap > :nth-child(odd){border-left:0;padding-left:0}
@@ -1037,7 +1040,7 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
   [data-rev="titulo"]{clip-path:inset(-30% -5% -30% -5%)}
   [data-rev="fatia"].n-espera{opacity:1;transform:translateY(102%)}
   [data-rev="fatia"].n-espera:nth-child(even){transform:translateY(-102%)}
-  [data-rev="moldura"]{clip-path:inset(0)}
+  [data-rev="moldura"]{clip-path:inset(0);overflow:clip}
   [data-rev="moldura"].n-espera{opacity:1;transform:none;clip-path:inset(0 100% 0 0)}
   [data-rev="moldura"] img{transition:scale 1.3s var(--n-sai)}
   [data-rev="moldura"].n-espera img{scale:1.25}
@@ -1048,3 +1051,29 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
 @media (max-width:359.98px){.n-sec-head{flex-wrap:wrap;gap:8px 16px}}
 .n-folha-preco{display:block;margin-top:12px;font-size:24px;font-weight:800;margin-bottom:6px}
 .n-card-price .n-pix i{font-style:normal}
+/* Filtro de preço nativo do Ipanema */
+.n-fpreco .n-escondido{display:none}
+.n-fpreco .form-group{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.n-fpreco label{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.n-fpreco input{width:100%;min-width:0;height:44px;border:1.5px solid var(--ink);padding:0 10px;font:inherit;font-weight:600;background:#fff}
+.n-fpreco button{grid-column:1/-1}
+.n-specs > :only-child{grid-column:1/-1}
+.n-combo-alert{flex-wrap:wrap;gap:4px 12px}.n-combo-alert > :last-child{white-space:nowrap}
+/* Sacola: a Nuvemshop põe espaços para aplicativos dentro do item, e agrupa as linhas do resumo numa caixa só */
+.n-citem > .js-nubesdk-slot{grid-column:1/-1}
+.n-citem > .js-nubesdk-slot:empty{display:none}
+.n-totais .cart-subtotals-container{display:block;padding:0;border:0}
+.n-totais .n-sum-total{display:block}
+.n-totais .cart-subtotal,.n-totais .js-total-promotions-detail-row,.n-totais .cart-total{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+/* Quando a quantidade muda, a loja refaz a linha do desconto sem as nossas classes */
+.n-totais .cart-subtotal,.n-totais .js-total-promotions-detail-row{padding:9px 0;border-bottom:1px solid var(--line)}
+.n-totais .js-total-promotions-detail-row{color:var(--pix);font-size:15px;font-weight:800}
+.n-totais .cart-promotion-number{white-space:nowrap}
+.n-cupom-abre{justify-content:space-between}.n-cupom-abre::after{content:'+';font-size:22px;line-height:1}
+.n-totais .n-sum-valor{white-space:nowrap}
+.n-ship-res .radio-button-content:has(.radio-button-icons-container) .radio-button-label{padding-left:26px}
+
+/* Peça com uma foto só: sem a coluna das miniaturas */
+.n-gal.n-gal-uma{grid-template-columns:1fr}
+/* Destaque sem recorte: a foto do produto cobre o fundo */
+.n-hero-cutout.n-foto,.n-fighter img.n-foto{width:100%;height:100%;object-fit:cover}

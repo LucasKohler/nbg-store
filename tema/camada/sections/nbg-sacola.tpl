@@ -1,6 +1,6 @@
 {% set s = section.settings %}
-{% set minimo = settings.nbg_combo_min | default(2) %}{% set pct = settings.nbg_combo_pct | default(10) %}{% set pix = settings.nbg_pix | default(5) %}
-{% set perto = settings.nbg_frete_perto | default(250) %}{% set longe = settings.nbg_frete_longe | default(350) %}
+{% set combo %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-texto' } %}{% endset %}{% set combo = combo | trim %}{% set faixas %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-faixas' } %}{% endset %}{% set faixas = faixas | trim %}
+{% set frete %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete' } %}{% endset %}{% set frete = frete | trim %}{% set frete_valor %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-valor' } %}{% endset %}{% set frete_valor = frete_valor | trim %}{% set vezes %}{% include 'snippets/nbg/regra.tpl' with { regra: 'parcelas' } %}{% endset %}{% set vezes = vezes | trim %}
 {% set itens = cart.items_count | default(0) %}
 {% set promocoes = cart.promotional_discount.promotions_applied %}
 {% set sugestoes = s.produtos.products is defined ? s.produtos.products : s.produtos %}
@@ -10,11 +10,11 @@
     <div class="n-wrap">
       <div>
         <span class="n-tag n-micro n-so-desk" data-rev>Checkout rápido · Nuvem Pago</span>
-        <span class="n-tag n-micro n-so-cel" data-combo-selo data-ativo="⚡ Desconto ativo" data-inativo="⚡ {{ pct }}% OFF a partir de {{ minimo }} peças">⚡ {{ promocoes ? 'Desconto ativo' : pct ~ '% OFF a partir de ' ~ minimo ~ ' peças' }}</span>
+        {% if combo %}<span class="n-tag n-micro n-so-cel" data-combo-selo data-ativo="⚡ Desconto ativo" data-inativo="⚡ {{ combo }}">⚡ {{ promocoes ? 'Desconto ativo' : combo }}</span>{% endif %}
         <h1 class="n-display" data-rev="titulo">Sua sacola</h1>
-        <p class="n-so-desk" data-rev>Desconto de {{ pct }}% aplicado automaticamente a partir de {{ minimo }} peças.</p>
+        {% if combo %}<p class="n-so-desk" data-rev>{{ faixas }}. O desconto entra sozinho.</p>{% endif %}
       </div>
-      {% if itens > 0 %}<div class="n-selo-combo n-so-desk" data-combo-selo data-ativo="⚡ Desconto ativo" data-inativo="⚡ {{ pct }}% OFF a partir de {{ minimo }} peças">⚡ {{ promocoes ? 'Desconto ativo' : pct ~ '% OFF a partir de ' ~ minimo ~ ' peças' }}</div>{% endif %}
+      {% if itens > 0 and combo %}<div class="n-selo-combo n-so-desk" data-combo-selo data-ativo="⚡ Desconto ativo" data-inativo="⚡ {{ combo }}">⚡ {{ promocoes ? 'Desconto ativo' : combo }}</div>{% endif %}
     </div>
   </section>
   <div class="n-cart-wrap">
@@ -23,11 +23,11 @@
     <div hidden><span id="store-curr">{{ cart.currency | default('BRL') }}</span><div class="js-subtotal-price subtotal-price hidden" data-priceraw="{{ cart.subtotal }}"></div><div class="total-price hidden" data-priceraw="{{ cart.total }}"></div></div>
     <form class="n-wrap n-cart-grid" action="{{ store.cart_url }}" method="post" data-store="cart-form" data-component="cart">
       <div>
-        <div class="n-meter-box" data-nbg-frete-meta data-centavos="{{ cart.total }}">
-          <div class="n-meter-row"><span>🚚 Frete grátis <b>Sul/Sudeste</b><span class="n-so-desk"> (mín. R$ {{ perto }})</span></span><span class="n-tabular n-falta" data-falta-perto role="status"></span></div>
-          <div class="n-bar"><i data-barra-perto style="width:0"></i></div>
-          <div class="n-meter-nota">Norte, Nordeste e Centro-Oeste: frete grátis econômico acima de <b>R$ {{ longe }}</b> <span data-falta-longe></span></div>
-        </div>
+        {% if frete > 0 %}<div class="n-meter-box" data-nbg-frete-meta data-centavos="{{ cart.total }}">
+          <div class="n-meter-row"><span>🚚 Frete grátis<span class="n-so-desk"> acima de {{ frete_valor }}</span></span><span class="n-tabular n-falta" data-falta role="status"></span></div>
+          <div class="n-bar"><i data-barra-frete style="width:0"></i></div>
+          <div class="n-meter-nota">Vale para o envio econômico.</div>
+        </div>{% endif %}
         <div class="js-ajax-cart-list" data-nbg-itens>
           {{ component('nubesdk-slot', { type: 'before_line_items' }) }}
           {% for item in cart.items %}
@@ -84,11 +84,11 @@
         <div class="js-ajax-cart-submit"{% if not cart.checkout_enabled %} style="display:none"{% endif %}><button type="submit" id="go-to-checkout" name="go_to_checkout" value="1" class="n-btn n-btn-buy n-pixel-step n-finalizar">Finalizar compra segura →</button></div>
         <div class="js-ajax-cart-minimum n-erro"{% if cart.checkout_enabled %} style="display:none"{% endif %}>Sua sacola ainda não chegou ao valor mínimo de compra da loja.</div>
         {{ component('nubesdk-slot', { type: 'after_go_to_checkout' }) }}
-        <div class="n-seguro">Checkout protegido Nuvem Pago · Pix instantâneo ou {{ settings.nbg_parcelas | default(3) }}x sem juros</div>
+        <div class="n-seguro">Checkout protegido Nuvem Pago · Pix instantâneo{{ vezes > 0 ? ' ou ' ~ vezes ~ 'x sem juros' : '' }}</div>
       </aside>
     </form>
     {% else %}
-    <div class="n-wrap"><div class="n-vazio"><div class="n-vazio-peca" aria-hidden="true"><img src="{{ 'images/nbg/recorte-scorpion.webp' | static_url }}" alt=""></div><h2 class="n-display">Sacola vazia. Escolha seu lutador.</h2><p>Leve {{ minimo }} peças ou mais e ganhe {{ pct }}% OFF.</p><a class="n-btn n-btn-buy n-pixel-step" href="{{ store.products_url }}">Ver as camisetas</a></div></div>
+    <div class="n-wrap"><div class="n-vazio"><div class="n-vazio-peca" aria-hidden="true"><img src="{{ 'images/nbg/recorte-scorpion.webp' | static_url }}" alt=""></div><h2 class="n-display">Sacola vazia. Escolha seu personagem.</h2>{% if combo %}<p>{{ combo }}.</p>{% endif %}<a class="n-btn n-btn-buy n-pixel-step" href="{{ store.products_url }}">Ver as camisetas</a></div></div>
     {% endif %}
   </div>
   {% include 'snippets/nbg/garantias.tpl' %}

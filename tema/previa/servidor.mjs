@@ -7,7 +7,7 @@ import { pagina, dados, somar, CAMADA } from './render.mjs'
 
 const aqui = dirname(fileURLToPath(import.meta.url))
 const tipos = { '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png' }
-const tudo = [...dados.produtos, dados.kit, dados.esgotado, dados.semPreco]
+const tudo = [...dados.produtos, ...dados.destaques, dados.kit, dados.esgotado, dados.semPreco]
 let itens = []
 
 const mudar = (f) => {

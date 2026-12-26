@@ -1,5 +1,6 @@
+{% paginate by 24 %}
 {% set s = section.settings %}
-{% set minimo = settings.nbg_combo_min | default(2) %}{% set pct = settings.nbg_combo_pct | default(10) %}
+{% set combo %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-texto' } %}{% endset %}{% set combo = combo | trim %}{% set faixas %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-faixas' } %}{% endset %}{% set faixas = faixas | trim %}{% set frete %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-valor' } %}{% endset %}{% set frete = frete | trim %}
 <div class="nbg n-in n-p-catalogo">
   {% include 'snippets/nbg/migalhas.tpl' with { atual: category.name } %}
   <section class="n-page-banner">
@@ -9,14 +10,14 @@
         <h1 class="n-display" data-rev="titulo">{{ category.name }}</h1>
         {% if category.description %}<div class="n-banner-texto" data-rev>{{ category.description | raw }}</div>{% elseif s.texto %}<p data-rev>{{ s.texto }}</p>{% endif %}
       </div>
-      <div class="n-banner-combo n-so-desk" data-rev>
+      {% if combo %}<div class="n-banner-combo n-so-desk" data-rev>
         <div class="n-micro">Combo progressivo ativo</div>
-        <div class="n-banner-combo-t">{{ pct }}% OFF a partir de {{ minimo }} peças</div>
-        <div class="n-banner-combo-d">Misture estampas e tamanhos à vontade</div>
-      </div>
+        <div class="n-banner-combo-t">{{ combo }}</div>
+        <div class="n-banner-combo-d">{{ faixas == combo ? 'Misture estampas e tamanhos à vontade' : faixas }}</div>
+      </div>{% endif %}
     </div>
   </section>
-  <div class="n-combo-strip"><div class="n-wrap"><span>⚡ Leve {{ minimo }}+ peças e ganhe {{ pct }}% OFF automático no carrinho</span><span class="n-so-desk">Frete grátis Sul/Sudeste acima de R$ {{ settings.nbg_frete_perto | default(250) }} · Demais regiões acima de R$ {{ settings.nbg_frete_longe | default(350) }}</span></div></div>
+  {% if combo or frete %}<div class="n-combo-strip"><div class="n-wrap">{% if combo %}<span>⚡ {{ combo }}, automático na sacola</span>{% endif %}{% if frete %}<span{% if combo %} class="n-so-desk"{% endif %}>Frete grátis acima de {{ frete }}</span>{% endif %}</div></div>{% endif %}
   <div class="n-plp">
     <div class="n-wrap n-plp-layout">
       <aside class="n-filters" id="n-filtros" aria-label="Filtros">

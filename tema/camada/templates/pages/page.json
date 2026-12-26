@@ -7,8 +7,8 @@
         "pergunta_1": {
           "type": "nbg-pergunta",
           "settings": {
-            "pergunta": "O desconto de 10% no combo precisa de cupom?",
-            "resposta": "Não! Ao adicionar 2 ou mais peças na sacola, os 10% OFF entram automaticamente."
+            "pergunta": "O desconto do combo precisa de cupom?",
+            "resposta": "Não! O desconto entra sozinho na sacola quando você chega à quantidade de peças da promoção."
           }
         },
         "pergunta_2": {

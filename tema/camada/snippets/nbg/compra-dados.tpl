@@ -5,4 +5,4 @@
   {%- for opcao in variacao.options -%}{%- set opcoes = opcoes | merge([opcao.name]) -%}{%- endfor -%}
   {%- set variacoes = variacoes | merge([{ nome: variacao.name, opcoes: opcoes }]) -%}
 {%- endfor -%}
-data-produto="{{ produto.id }}"{% if not produto.display_price %} data-sem-preco="1"{% endif %} data-nome="{{ produto.name }}" data-url="{{ produto.url }}" data-variacoes="{{ variacoes | json_encode }}" data-variantes="{{ produto.variants_object | json_encode }}"
+data-produto="{{ produto.id }}" data-parcelas="{% include 'snippets/nbg/regra.tpl' with { regra: 'parcelas', peca: produto } %}"{% if not produto.display_price %} data-sem-preco="1"{% endif %} data-nome="{{ produto.name }}" data-url="{{ produto.url }}" data-variacoes="{{ variacoes | json_encode }}" data-variantes="{{ produto.variants_object | json_encode }}"
