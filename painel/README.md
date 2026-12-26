@@ -21,6 +21,8 @@ O **lucro final** é o lucro dos pedidos menos anúncios e gastos fixos, e só a
 
 Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` e apague a linha `nuvemshop-clientes` de `tarefas`, para o histórico ser lido de novo.
 
+**Previsão**, na Visão geral, soma o faturamento e o líquido dos pedidos pagos que ainda não chegaram: os que faltam enviar e os que estão a caminho, de qualquer data. A entrega vem da Nuvemshop e, nos outros canais, da situação `entregue` na tabela importada. Enviado há mais de 30 dias sem essa marca conta como entregue. Na primeira leitura depois de publicar, o painel volta 45 dias na loja para trazer as entregas.
+
 **Frete** tem tela própria, só com os pedidos do site: quanto custou o envio, quanto o cliente pagou e quanto a loja pagou (a diferença), por região, estado e mês. Na Visão geral e no Financeiro, "frete da loja" é só essa diferença. O lucro é o mesmo nos dois jeitos, porque o frete do cliente entra e sai.
 
 **Conteúdo** mostra os posts publicados no período, com o último total informado pela rede; os outros ficam em "Todos os posts". As redes só informam o total de hoje, então o crescimento é a diferença entre duas leituras do painel e só existe a partir do dia em que a medição começou.

@@ -3,7 +3,7 @@
 Orquestrador: Claude (pedido direto do Lucas) · Revisor: Codex
 Trilha: Completa
 Dependências novas: nenhuma
-Migração: banco D1 novo e vazio, só do painel (`painel/migrations/0001_inicial.sql`). Nenhum banco existente muda. `painel/migrations/0006_com_anuncio.sql` acrescenta quatro colunas em `medidas`, para guardar os números do Instagram com anúncio que o Lucas pediu em 25/12/2026; nada é apagado nem alterado.
+Migração: banco D1 novo e vazio, só do painel (`painel/migrations/0001_inicial.sql`). Nenhum banco existente muda. `painel/migrations/0006_com_anuncio.sql` acrescenta quatro colunas em `medidas`, para guardar os números do Instagram com anúncio que o Lucas pediu em 25/12/2026. `painel/migrations/0007_entregue.sql` acrescenta a coluna `entregue` em `pedidos`, para a previsão que ele pediu no mesmo dia; nada é apagado nem alterado.
 
 ## Why
 

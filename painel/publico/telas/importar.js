@@ -11,7 +11,7 @@ const ENVIOS = {
 }
 const REGRAS = {
   pedidos: ['Uma linha por peça. Pedido com duas peças ocupa duas linhas, com o mesmo número. Ao reenviar, mande todas as linhas do pedido.',
-    'situacao: pendente, pago, enviado, cancelado ou devolvido. Cancelado é só o que não foi enviado.',
+    'situacao: pendente, pago, enviado (a caminho), entregue, cancelado ou devolvido. Cancelado é só o que não foi enviado.',
     'valor: total da linha em reais, já com o desconto dado pela loja.',
     'pecas_por_unidade: obrigatório em kit. Um kit de 2 leva 2.',
     'taxas, frete_loja e estorno: do pedido inteiro. Deixe vazio quando não souber e use 0 só quando for zero mesmo. Devolvido sem estorno fica incompleto.'],

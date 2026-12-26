@@ -141,6 +141,10 @@ export function traduzirPedido(bruto: any) {
   const enviados = listas.flat().filter((e) => ENVIADOS.has(e.status));
   const enviado = enviados.length > 0 || ["shipped", "delivered"].includes(bruto.shipping_status);
   const enviadoEm = enviado ? momento(enviados.find((e) => e.fulfilled_at)?.fulfilled_at ?? bruto.updated_at) : null;
+  // Com o pedido dividido, só chegou quando todos os envios chegaram
+  const chegou = bruto.shipping_status === "delivered" || listas.some((lista) => lista.every((e) => e.status === "DELIVERED"));
+  // Cancelado depois do envio não está a caminho, mesmo sem estorno
+  const entregue = !enviado || (!chegou && bruto.status === "cancelled") ? null : chegou;
   const pago = LIQUIDADAS.has(pagamento);
   const situacao: Situacao = !enviado && (bruto.status === "cancelled" || pagamento === "refunded") ? "cancelado"
     : !pago ? "pendente"
@@ -154,7 +158,7 @@ export function traduzirPedido(bruto: any) {
   return {
     id: identificador(bruto.id),
     numero: identificador(bruto.number),
-    situacao, criadoEm, enviadoEm,
+    situacao, criadoEm, enviadoEm, entregue,
     pagoEm: pago ? momento(bruto.paid_at ?? bruto.created_at) : null,
     receita, estornado, freteCliente, freteLoja,
     forma: typeof bruto.payment_details?.method === "string" ? bruto.payment_details.method : null,
@@ -208,16 +212,18 @@ export async function gravarPedidos(ctx: Contexto, pedidos: PedidoLido[], canal 
       on conflict (id) do nothing`).bind(agora, itens),
     ctx.banco.prepare(`
       insert into pedidos (id, numero, situacao, criado_em, pago_em, enviado_em, receita, estornado,
-        frete_cliente, frete_loja, forma_pagamento, parcelas, taxa_confirmada, uf, cupom, desconto_cupom, atualizado_em, canal, ajustado_por)
+        frete_cliente, frete_loja, forma_pagamento, parcelas, taxa_confirmada, uf, cupom, desconto_cupom, entregue, atualizado_em, canal, ajustado_por)
       select ${campo("id")}, ${["numero", "situacao", "criadoEm", "pagoEm", "enviadoEm", "receita", "estornado",
-        "freteCliente", "freteLoja", "forma", "parcelas", "taxaConfirmada", "uf", "cupom", "descontoCupom"].map(campo).join(", ")}, ?, ?, ?
+        "freteCliente", "freteLoja", "forma", "parcelas", "taxaConfirmada", "uf", "cupom", "descontoCupom", "entregue"].map(campo).join(", ")}, ?, ?, ?
       from json_each(?) where true
       on conflict (id) do update set
         numero = excluded.numero, situacao = excluded.situacao, criado_em = excluded.criado_em, pago_em = excluded.pago_em,
-        enviado_em = excluded.enviado_em, receita = excluded.receita, estornado = excluded.estornado,
+        -- Sem a data do envio, a loja só dá a da última mudança do pedido: vale a mais antiga já vista
+        enviado_em = case when excluded.canal = 'site' and pedidos.enviado_em < excluded.enviado_em then pedidos.enviado_em else excluded.enviado_em end,
+        receita = excluded.receita, estornado = excluded.estornado,
         frete_cliente = excluded.frete_cliente, frete_loja = excluded.frete_loja, forma_pagamento = excluded.forma_pagamento,
         parcelas = excluded.parcelas, taxa_confirmada = excluded.taxa_confirmada,
-        uf = excluded.uf, cupom = excluded.cupom, desconto_cupom = excluded.desconto_cupom, atualizado_em = excluded.atualizado_em,
+        uf = excluded.uf, cupom = excluded.cupom, desconto_cupom = excluded.desconto_cupom, entregue = excluded.entregue, atualizado_em = excluded.atualizado_em,
         ajustado_por = coalesce(excluded.ajustado_por, pedidos.ajustado_por), versao = pedidos.versao + 1, lucro = null, pendencias = '[]'`,
     ).bind(agora, canal, autor, cabecas),
     // Item tirado do pedido na loja sai daqui também
@@ -245,9 +251,10 @@ export const pedidos: Tarefa = {
   async executar(ctx, cursor) {
     const agora = ctx.agora();
     const inicial = ctx.config.inicio ? inicioDoDia(ctx.config.inicio) : new Date(agora.getTime() - 90 * DIA).toISOString();
-    const { desde, pagina, inicio } = cursor
-      ? JSON.parse(cursor)
-      : { desde: inicial, pagina: 1, inicio: null };
+    const guardado = cursor ? JSON.parse(cursor) : { desde: inicial, pagina: 1, inicio: null, entregas: true };
+    // Cursor de antes de o painel guardar a entrega: volta 45 dias, uma vez, para trazê-la
+    const voltar = new Date(agora.getTime() - 45 * DIA).toISOString();
+    const { desde, pagina, inicio } = guardado.entregas ? guardado : { desde: guardado.desde < voltar ? guardado.desde : voltar, pagina: 1, inicio: null };
     const comecou = inicio ?? agora.toISOString();
     const lote = await lerPagina(ctx, "orders", {
       updated_at_min: desde, status: "any", aggregates: "fulfillment_orders,transactions",
@@ -259,10 +266,10 @@ export const pedidos: Tarefa = {
     const pagos = new Map(lidos.map((p) => [p.id, p.situacao === "cancelado" ? null : p.pagoEm]));
     await gravarPedidos(ctx, lidos, "site", null, gravarCompras(ctx, await lerCompras(ctx, lote, (bruto) => pagos.get(String(bruto.id)) ?? null)));
     if (lote.length === PEDIDOS_POR_PAGINA) {
-      return { cursor: JSON.stringify({ desde, pagina: pagina + 1, inicio: comecou }), terminou: false };
+      return { cursor: JSON.stringify({ desde, pagina: pagina + 1, inicio: comecou, entregas: true }), terminou: false };
     }
     const proximo = new Date(Date.parse(comecou) - SOBREPOSICAO_MS).toISOString();
-    return { cursor: JSON.stringify({ desde: proximo, pagina: 1, inicio: null }), terminou: true };
+    return { cursor: JSON.stringify({ desde: proximo, pagina: 1, inicio: null, entregas: true }), terminou: true };
   },
 };
 

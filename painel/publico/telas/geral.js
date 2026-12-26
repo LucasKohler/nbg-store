@@ -16,6 +16,22 @@ function pendencias({ pendencias: p, tarefas, hoje, atual }, { MOTIVOS, para, pl
   ].filter(Boolean)
 }
 
+/** O que está vendido e ainda não chegou no cliente. Não depende do período da tela. */
+function previsao({ enviar, caminho, total, semInformacao }, { criar, cartao, tabela, vazio, dinheiro, numero, plural, sinal }) {
+  const linha = (nome, g) => [nome, numero(g.pedidos), dinheiro(g.vendas), g.pedidos ? criar('strong', { class: sinal(g.lucro) }, dinheiro(g.lucro)) : dinheiro(0)]
+  const notas = [
+    'Estes pedidos já estão nas vendas do dia em que foram pagos. O líquido desconta peças, taxas, embalagem, frete e imposto, mas não anúncios nem gastos fixos.',
+    total.incompletos > 0 && `${plural(total.incompletos, 'pedido está', 'pedidos estão')} fora do líquido, por falta de dado.`,
+    total.semVendas > 0 && `${plural(total.semVendas, 'pedido também está', 'pedidos também estão')} fora do faturamento, porque falta o frete pago pelo cliente ou o valor do estorno.`,
+    'Enviado há mais de 30 dias conta como entregue.',
+    semInformacao > 0 && `${plural(semInformacao, 'pedido enviado ficou', 'pedidos enviados ficaram')} de fora, porque o painel ainda não sabe se chegou.`,
+  ].filter(Boolean)
+  return cartao('Previsão: pedidos que ainda não chegaram', { lado: 'todas as datas' },
+    total.pedidos ? tabela('Previsão', [['Situação'], ['Pedidos', true], ['Faturamento', true], ['Líquido', true]],
+      [linha('Falta enviar', enviar), linha('A caminho do cliente', caminho)], linha('Total previsto', total)) : vazio(semInformacao ? 'Nenhum pedido para somar ainda.' : 'Nenhum pedido pago esperando envio ou entrega.'),
+    criar('p', { class: 'apagado' }, notas.join(' ')))
+}
+
 export async function montar(area, k) {
   const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, status, variacao, barras, proporcao, partesDaConta, diasDosGastos, avisoDeFechado, data, lucroDe, linhas, dinheiro, margem, numero, plural, diaCurto, sinal, freteDaLoja, CANAIS, REDES } = k
   const r = await buscarJson(`/api/resumo?${parametros}`)
@@ -52,6 +68,7 @@ export async function montar(area, k) {
       kpi('Vendas', dinheiro(atual.vendas), atual.vendas, antes?.vendas, dinheiro, 'vendas'),
       kpi('Pedidos', numero(atual.pedidos), atual.pedidos, antes?.pedidos, numero, 'pedidos'),
       kpi('Ticket médio', dinheiro(atual.medio), atual.medio, antes?.medio, dinheiro, 'vendas')),
+    previsao(r.previsao, k),
     lucro !== null && atual.pedidos > 0 && cartao('Para onde foi cada venda', { lado: [`Entrou ${dinheiro(conta.pecas + sobraDoFrete)}${sobraDoFrete ? `, com ${dinheiro(sobraDoFrete)} que sobrou do frete` : ''}. `, criar('a', { href: para('frete') }, 'Ver frete')] },
       proporcao('Para onde foi', partesDaConta(conta, lucro, atual.taxasEstimadas, final && gastos))),
     criar('div', { class: 'grade' },

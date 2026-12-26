@@ -382,3 +382,14 @@ test("linhas da mesma peça com quantidades diferentes aceitam a correção de v
   assert.equal((await enviar(t, [linha({ quantidade: "2", valor: "190" }), linha({ valor: "100" })])).status, 201);
   assert.deepEqual(itens(t).map((i) => [i.quantidade, i.valor, i.voltou]).sort(), [[1, 10000, 1], [2, 19000, 0]]);
 });
+
+test("entregue na tabela vira enviado que já chegou", async () => {
+  const t = comCustos();
+  const ver = () => [pedido(t).situacao, pedido(t).entregue];
+  await enviar(t, [linha()]);
+  assert.deepEqual(ver(), ["pago", null]);
+  await enviar(t, [linha({ situacao: "enviado", enviado_em: "2026-12-12" })]);
+  assert.deepEqual(ver(), ["enviado", 0]);
+  await enviar(t, [linha({ situacao: "entregue" })]);
+  assert.deepEqual(ver(), ["enviado", 1]);
+});
