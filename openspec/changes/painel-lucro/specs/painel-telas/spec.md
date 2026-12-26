@@ -113,5 +113,9 @@ A Visão geral MUST mostrar o faturamento e o líquido dos pedidos pagos que fal
 - **THEN** ele conta como entregue e fica fora da previsão
 
 #### Scenario: Pedido sem dado
-- **WHEN** falta um dado da conta, ou o canal não informou se o pedido enviado chegou
-- **THEN** o primeiro entra no faturamento e fica fora do líquido, o segundo fica fora dos dois, e a tela diz quantos são
+- **WHEN** falta um dado da conta
+- **THEN** o pedido fica fora do líquido, e também do faturamento se faltar o frete pago pelo cliente ou o valor do estorno, e a tela diz quantos são
+
+#### Scenario: Não dá para saber se chegou
+- **WHEN** o canal não informou se o pedido enviado chegou, ou ele foi cancelado depois do envio sem estorno
+- **THEN** ele fica fora da previsão, e a tela diz quantos são

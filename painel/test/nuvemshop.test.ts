@@ -48,7 +48,7 @@ test("a leitura segue por páginas e recomeça cinco minutos antes de quando com
   assert.equal(primeira.terminou, false);
   t.avancar(15);
   const segunda = await pedidos.executar(t.ctx, primeira.cursor);
-  assert.deepEqual([segunda.terminou, JSON.parse(segunda.cursor!)], [true, { desde: "2026-12-20T14:55:00.000Z", pagina: 1, inicio: null }]);
+  assert.deepEqual([segunda.terminou, JSON.parse(segunda.cursor!)], [true, { desde: "2026-12-20T14:55:00.000Z", pagina: 1, inicio: null, entregas: true }]);
   const [a, b] = t.fora().map((c) => c.url.searchParams);
   assert.equal(a.get("updated_at_min"), "2026-09-21T15:00:00.000Z");
   assert.deepEqual([b.get("page"), b.get("updated_at_min")], ["2", a.get("updated_at_min")]);
@@ -308,4 +308,27 @@ test("a lista de produtos é lida até a última página", async () => {
   t.rede = ({ url }) => ({ corpo: Array.from({ length: url.searchParams.get("page") === "3" ? 5 : 100 }, (_, i) => ({ id: Number(url.searchParams.get("page")) * 1000 + i, name: { pt: "Camiseta" }, handle: { pt: "c" } })) });
   assert.equal(await ateOFim(t, produtos), null);
   assert.equal(t.banco.um("select count(*) as n from pecas").n, 205);
+});
+
+test("cursor de antes da entrega volta 45 dias uma vez só", async () => {
+  const t = preparar();
+  const pedidosDaLoja = redeDaLoja([pedidoLoja({ fulfillment_orders: [envio(0, 18, { status: "DELIVERED" })] })]);
+  t.rede = pedidosDaLoja;
+  // Vale também para uma leitura do código antigo que parou no meio
+  const antigo = JSON.stringify({ desde: "2026-12-20T14:00:00.000Z", pagina: 3, inicio: "2026-12-20T14:30:00.000Z" });
+  const { cursor } = await pedidos.executar(t.ctx, antigo);
+  await pedidos.executar(t.ctx, cursor);
+  const listas = t.fora().filter((c) => c.url.pathname.endsWith("/orders")).map((c) => [c.url.searchParams.get("updated_at_min"), c.url.searchParams.get("page")]);
+  assert.deepEqual(listas, [["2026-11-05T15:00:00.000Z", "1"], ["2026-12-20T14:55:00.000Z", "1"]]);
+  assert.equal(linha(t).entregue, 1);
+});
+
+test("sem a data do envio, editar o pedido não o deixa mais novo", async () => {
+  const t = preparar();
+  const semData = (updated_at: string) => pedidoLoja({ updated_at, fulfillment_orders: [envio(0, 18, { status: "DISPATCHED" })] });
+  await ler(t, semData("2026-12-11T12:00:00Z"));
+  await ler(t, semData("2026-12-19T12:00:00Z"));
+  assert.equal(linha(t).enviado_em, "2026-12-11T12:00:00.000Z");
+  await ler(t, pedidoLoja());
+  assert.equal(linha(t).enviado_em, null);
 });

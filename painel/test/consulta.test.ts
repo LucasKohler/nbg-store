@@ -344,14 +344,17 @@ test("a previsão soma o que falta enviar e o que está a caminho, de qualquer d
     pedidoLoja({ id: 8, status: "cancelled" }), pedidoLoja({ id: 9, payment_status: "pending", paid_at: null }),
     // Pedido dividido: um pacote chegou e o outro não
     pedidoLoja({ id: 10, fulfillment_orders: [envio(0, 9, { status: "DELIVERED", fulfilled_at: "2026-12-12T12:00:00Z" }), envio(0, 9, { status: "DISPATCHED" })] }),
-    enviado(11, "DISPATCHED"));
-  t.banco.db.exec("update pedidos set entregue = null, canal = 'shopee' where id = '11'");
+    enviado(11, "DISPATCHED"),
+    // Cancelado depois do envio, sem estorno
+    enviado(12, "DISPATCHED", "2026-12-15T12:00:00Z", { status: "cancelled" }),
+    pedidoLoja({ id: 13, fulfillment_orders: [envio(null, 18)] }));
+  t.banco.db.exec("update pedidos set entregue = null, canal = 'shopee', enviado_em = null where id = '11'");
   const { previsao } = (await t.pedir("/api/resumo?de=2026-12-20&ate=2026-12-20")).dados;
   const lucro = (id: string) => t.banco.um("select lucro from pedidos where id = ?", id).lucro;
   assert.deepEqual(previsao, {
-    enviar: { pedidos: 2, vendas: 17980, lucro: lucro("1"), incompletos: 1 },
-    caminho: { pedidos: 2, vendas: 17980, lucro: lucro("3") + lucro("10"), incompletos: 0 },
-    total: { pedidos: 4, vendas: 35960, lucro: lucro("1") + lucro("3") + lucro("10"), incompletos: 1 }, semInformacao: 1,
+    enviar: { pedidos: 3, vendas: 17980, lucro: lucro("1"), incompletos: 2, semVendas: 1 },
+    caminho: { pedidos: 2, vendas: 17980, lucro: lucro("3") + lucro("10"), incompletos: 0, semVendas: 0 },
+    total: { pedidos: 5, vendas: 35960, lucro: lucro("1") + lucro("3") + lucro("10"), incompletos: 2, semVendas: 1 }, semInformacao: 2,
   });
   const daShopee = (await t.pedir("/api/resumo?canal=shopee")).dados.previsao;
   assert.deepEqual([daShopee.total.pedidos, daShopee.semInformacao], [0, 1]);

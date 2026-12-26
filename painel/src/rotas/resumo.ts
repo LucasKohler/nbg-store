@@ -85,10 +85,10 @@ async function preverEntregas(ctx: Contexto, canal: string) {
   const limite = new Date(ctx.agora().getTime() - 30 * DIA).toISOString();
   const abertos = await ler<Pedido>(ctx, `
     select * from pedidos o where ${VENDIDOS} and (?1 = '' or o.canal = ?1)
-      and (o.situacao = 'pago' or (o.situacao = 'enviado' and o.entregue is not 1 and o.enviado_em >= ?2))`, canal, limite);
+      and (o.situacao = 'pago' or (o.situacao = 'enviado' and o.entregue is not 1 and coalesce(o.enviado_em, o.pago_em) >= ?2))`, canal, limite);
   const somar = (lista: Pedido[]) => {
     const total = somarPedidos(lista, new Map());
-    return { pedidos: total.pedidos, vendas: total.vendas, lucro: lucroDe(total), incompletos: total.incompletos.total };
+    return { pedidos: total.pedidos, vendas: total.vendas, lucro: lucroDe(total), incompletos: total.incompletos.total, semVendas: lista.filter((p) => vendido(p) === null).length };
   };
   const conhecidos = abertos.filter((p) => p.situacao === "pago" || p.entregue === 0);
   return {
