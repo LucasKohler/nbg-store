@@ -331,3 +331,27 @@ test("o quadro de para onde foi a venda diz quanto ficou de fora, e some com tud
   await ir("geral", "Visão geral");
   assert.doesNotMatch(await quadro.innerText(), /fora deste quadro/);
 });
+
+test("o painel pode ser instalado como aplicativo, mesmo com os arquivos atrás do login", async (t) => {
+  const { p } = await abrir(t, "geral");
+  // Sem as credenciais, o login recusa o arquivo e o celular não oferece instalar
+  assert.equal(await p.locator("link[rel=manifest]").getAttribute("crossorigin"), "use-credentials");
+  const cdp = await p.context().newCDPSession(p);
+  const { errors, data } = await cdp.send("Page.getAppManifest");
+  assert.deepEqual(errors, []);
+  const app = JSON.parse(data);
+  assert.deepEqual([app.display, app.start_url], ["standalone", "/"]);
+  const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+  // A janela dos testes é anônima, e nela o Chrome nunca instala
+  assert.deepEqual(installabilityErrors.map((e: any) => e.errorId).filter((e: string) => e !== "in-incognito"), []);
+});
+
+test("com a entrada vencida, o botão recarrega o painel para entrar de novo", async (t) => {
+  const { p } = await abrir(t, "geral");
+  await p.route("**/api/resumo*", (r: any) => r.fulfill({ status: 403, body: "Acesso negado." }));
+  await p.evaluate(() => { location.hash = "geral?canal=site"; });
+  await p.getByText("Sua entrada venceu.").waitFor();
+  await p.unroute("**/api/resumo*");
+  await Promise.all([p.waitForEvent("load"), p.getByRole("button", { name: "Entrar de novo" }).click()]);
+  await p.locator("main h1", { hasText: "Visão geral" }).waitFor();
+});

@@ -95,7 +95,7 @@ export async function buscarJson(caminho, corpo) {
   } catch {
     throw new Error('Sem conexão. Confira a internet e tente de novo.')
   }
-  if (resposta.type === 'opaqueredirect' || resposta.status === 403) throw new Error('Sua entrada venceu. Recarregue a página para entrar de novo.')
+  if (resposta.type === 'opaqueredirect' || resposta.status === 403) throw Object.assign(new Error('Sua entrada venceu. Entre de novo para continuar.'), { venceu: true })
   const dados = await resposta.json().catch(() => ({}))
   if (!resposta.ok) throw Object.assign(new Error(dados.mensagem ?? 'Algo falhou. Tente de novo.'), { campo: dados.campo })
   return dados

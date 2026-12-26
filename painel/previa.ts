@@ -8,12 +8,12 @@ import { gravarLeituras } from "./src/medidas.ts";
 import type { Teste } from "./test/apoio.ts";
 import { assinar, cadastrarCustos, envio, pedidoLoja, preparar, produtoPedido, redeDaLoja } from "./test/apoio.ts";
 
-const TIPOS: Record<string, string> = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
+const TIPOS: Record<string, string> = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", png: "image/png", webmanifest: "application/manifest+json" };
 const PASTA = new URL("publico/", import.meta.url);
 
 async function arquivo(req: Request): Promise<Response> {
   const caminho = new URL(req.url).pathname.slice(1) || "index.html";
-  if (!/^[\w/-]+\.(html|js|css)$/.test(caminho)) return new Response("Não encontrado.", { status: 404 });
+  if (!/^[\w/-]+\.(html|js|css|png|webmanifest)$/.test(caminho)) return new Response("Não encontrado.", { status: 404 });
   try {
     return new Response(await readFile(new URL(caminho, PASTA)), { headers: { "content-type": TIPOS[caminho.split(".").pop()!] } });
   } catch {
