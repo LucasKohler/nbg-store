@@ -46,7 +46,9 @@ async function abrir(focar) {
   try {
     await montar()
   } catch (erro) {
-    rascunho.replaceChildren(base.criar('h1', {}, 'Não abriu'), base.aviso('ruim', erro.message, base.criar('button', { class: 'btn', type: 'button', onclick: () => abrir(true) }, 'Tentar de novo')))
+    // Instalado no celular, o painel não tem o botão de recarregar do navegador
+    const [acao, rotulo] = erro.venceu ? [() => location.reload(), 'Entrar de novo'] : [() => abrir(true), 'Tentar de novo']
+    rascunho.replaceChildren(base.criar('h1', {}, 'Não abriu'), base.aviso('ruim', erro.message, base.criar('button', { class: 'btn', type: 'button', onclick: acao }, rotulo)))
   }
   // A pessoa já foi para outra tela enquanto esta carregava
   if (esta !== visita) return
