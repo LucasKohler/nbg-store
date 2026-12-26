@@ -8,7 +8,7 @@ import { lerCanal, periodo } from "../http.ts";
 import { CANAIS } from "../pecas.ts";
 import { regraDaTaxa } from "../recalculo.ts";
 import type { Pedido } from "../somas.ts";
-import { VENDIDOS, ler, lerVendas, mostrar, somarPecas, somarPedidos, taxaDe, vendido } from "../somas.ts";
+import { VENDIDOS, ler, lerVendas, lucroDe, mostrar, somarPecas, somarPedidos, taxaDe, vendido } from "../somas.ts";
 import { TAREFAS } from "../tarefas.ts";
 import { viewsPorDia } from "./conteudo.ts";
 
@@ -77,6 +77,26 @@ function porHorario(pedidos: Pedido[]): number[][] {
   return mapa;
 }
 
+/**
+ * Pedidos pagos que ainda não chegaram no cliente, de qualquer data.
+ * Nem toda entrega é marcada na loja: depois de 30 dias do envio, o pedido conta como entregue.
+ */
+async function preverEntregas(ctx: Contexto, canal: string) {
+  const limite = new Date(ctx.agora().getTime() - 30 * DIA).toISOString();
+  const abertos = await ler<Pedido>(ctx, `
+    select * from pedidos o where ${VENDIDOS} and (?1 = '' or o.canal = ?1)
+      and (o.situacao = 'pago' or (o.situacao = 'enviado' and o.entregue is not 1 and o.enviado_em >= ?2))`, canal, limite);
+  const somar = (lista: Pedido[]) => {
+    const total = somarPedidos(lista, new Map());
+    return { pedidos: total.pedidos, vendas: total.vendas, lucro: lucroDe(total), incompletos: total.incompletos.total };
+  };
+  const conhecidos = abertos.filter((p) => p.situacao === "pago" || p.entregue === 0);
+  return {
+    enviar: somar(conhecidos.filter((p) => p.situacao === "pago")), caminho: somar(conhecidos.filter((p) => p.situacao === "enviado")),
+    total: somar(conhecidos), semInformacao: abertos.length - conhecidos.length,
+  };
+}
+
 export async function resumo(ctx: Contexto, url: URL) {
   const { de, ate } = periodo(ctx, url);
   const canal = lerCanal(url);
@@ -86,7 +106,7 @@ export async function resumo(ctx: Contexto, url: URL) {
   // Uma leitura só, para o período, o anterior e os meses saírem do mesmo instante
   const inicio = [`${primeiroMes}-01`, anterior.de].sort()[0];
   const fim = [hoje, ate].sort()[1];
-  const [comparavel, { pedidos, itens }, posts, views, estados, [fila], motivos, lancados, fechamentos] = await Promise.all([
+  const [comparavel, { pedidos, itens }, posts, views, estados, [fila], motivos, lancados, fechamentos, previsao] = await Promise.all([
     temHistorico(ctx, anterior.de, canal),
     lerVendas(ctx, inicioDoDia(inicio), inicioDoDia(somarDias(fim, 1)), canal),
     ler<{ publicado_em: string }>(ctx, "select publicado_em from posts where publicado_em >= ? and publicado_em < ?", inicioDoDia(de), inicioDoDia(somarDias(ate, 1))),
@@ -98,6 +118,7 @@ export async function resumo(ctx: Contexto, url: URL) {
       where ${VENDIDOS} group by m.value order by total desc`),
     lerLancados(ctx),
     lerFechamentos(ctx),
+    preverEntregas(ctx, canal),
   ]);
 
   const entre = (a: string, b: string) => pedidos.filter((p) => diaDe(p.pago_em!) >= a && diaDe(p.pago_em!) <= b);
@@ -120,7 +141,7 @@ export async function resumo(ctx: Contexto, url: URL) {
   const meses = Array.from({ length: MESES }, (_, i) => somarMeses(hoje, 1 - MESES + i));
   const pecas = somarPecas(agora, itens).map(mostrar);
   return {
-    hoje, periodo: { de, ate },
+    hoje, periodo: { de, ate }, previsao,
     atual: conta(agora, de, ate),
     // Sem pedido no período anterior não há o que comparar: "+100%" seria falso
     antes: comparavel && contaAntes.pedidos ? { ...anterior, ...contaAntes, dias: porDia(antes, anterior.de, anterior.ate) } : null,

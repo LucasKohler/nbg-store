@@ -100,3 +100,18 @@ O filtro de período MUST oferecer este ano e os últimos 12 meses, e os campos 
 #### Scenario: Comparação sem histórico
 - **WHEN** o período anterior começa antes do primeiro mês com pedidos no painel
 - **THEN** a tela informa que não há período anterior para comparar
+
+### Requirement: Previsão dos pedidos que não chegaram
+A Visão geral MUST mostrar o faturamento e o líquido dos pedidos pagos que faltam enviar e dos que estão a caminho do cliente, sem depender do período escolhido.
+
+#### Scenario: Pedido entregue, cancelado ou devolvido
+- **WHEN** a loja marca o pedido como entregue, ou ele é cancelado ou devolvido
+- **THEN** ele sai da previsão na leitura seguinte
+
+#### Scenario: Entrega nunca marcada
+- **WHEN** um pedido foi enviado há mais de 30 dias e a loja não marcou a entrega
+- **THEN** ele conta como entregue e fica fora da previsão
+
+#### Scenario: Pedido sem dado
+- **WHEN** falta um dado da conta, ou o canal não informou se o pedido enviado chegou
+- **THEN** o primeiro entra no faturamento e fica fora do líquido, o segundo fica fora dos dois, e a tela diz quantos são

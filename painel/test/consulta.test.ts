@@ -332,3 +332,27 @@ test("este ano compara com o ano passado só quando o painel tem os pedidos dele
   const antes = await ver("de=2026-01-01&ate=2026-12-20");
   assert.deepEqual([antes.de, antes.ate, antes.pedidos], ["2025-01-01", "2025-12-20", 1]);
 });
+
+test("a previsão soma o que falta enviar e o que está a caminho, de qualquer data", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  const enviado = (id: number, status: string, quando = "2026-12-15T12:00:00Z", mais = {}) => pedidoLoja({ id, fulfillment_orders: [envio(0, 18, { status, fulfilled_at: quando })], ...mais });
+  await ler(t,
+    pedidoLoja({ id: 1, paid_at: "2026-10-01T12:00:00Z" }), pedidoLoja({ id: 2, fulfillment_orders: [envio(0, null)] }),
+    enviado(3, "DISPATCHED"), enviado(4, "DELIVERED"), enviado(5, "DISPATCHED", "2026-12-15T12:00:00Z", { shipping_status: "delivered" }),
+    enviado(6, "DISPATCHED", "2026-11-19T12:00:00Z"), enviado(7, "DISPATCHED", "2026-12-15T12:00:00Z", { payment_status: "refunded" }),
+    pedidoLoja({ id: 8, status: "cancelled" }), pedidoLoja({ id: 9, payment_status: "pending", paid_at: null }),
+    // Pedido dividido: um pacote chegou e o outro não
+    pedidoLoja({ id: 10, fulfillment_orders: [envio(0, 9, { status: "DELIVERED", fulfilled_at: "2026-12-12T12:00:00Z" }), envio(0, 9, { status: "DISPATCHED" })] }),
+    enviado(11, "DISPATCHED"));
+  t.banco.db.exec("update pedidos set entregue = null, canal = 'shopee' where id = '11'");
+  const { previsao } = (await t.pedir("/api/resumo?de=2026-12-20&ate=2026-12-20")).dados;
+  const lucro = (id: string) => t.banco.um("select lucro from pedidos where id = ?", id).lucro;
+  assert.deepEqual(previsao, {
+    enviar: { pedidos: 2, vendas: 17980, lucro: lucro("1"), incompletos: 1 },
+    caminho: { pedidos: 2, vendas: 17980, lucro: lucro("3") + lucro("10"), incompletos: 0 },
+    total: { pedidos: 4, vendas: 35960, lucro: lucro("1") + lucro("3") + lucro("10"), incompletos: 1 }, semInformacao: 1,
+  });
+  const daShopee = (await t.pedir("/api/resumo?canal=shopee")).dados.previsao;
+  assert.deepEqual([daShopee.total.pedidos, daShopee.semInformacao], [0, 1]);
+});

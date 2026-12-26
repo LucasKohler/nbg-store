@@ -7,7 +7,7 @@ export const VENDIDOS = "o.pago_em is not null and o.situacao not in ('pendente'
 export const NO_PERIODO = `${VENDIDOS} and o.pago_em >= ?1 and o.pago_em < ?2 and (?3 = '' or o.canal = ?3)`;
 
 export interface Pedido {
-  id: string; canal: string; numero: string; situacao: Situacao; criado_em: string; pago_em: string | null; enviado_em: string | null;
+  id: string; canal: string; numero: string; situacao: Situacao; criado_em: string; pago_em: string | null; enviado_em: string | null; entregue: number | null;
   receita: number; estornado: number | null; frete_cliente: number | null; frete_loja: number | null; frete_digitado: number | null;
   forma_pagamento: string | null; parcelas: number | null; taxa_estimada: number | null; taxa_confirmada: number | null;
   embalagem: number | null; imposto: number | null; lucro: number | null; pendencias: string;

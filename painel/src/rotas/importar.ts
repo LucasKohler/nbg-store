@@ -15,7 +15,7 @@ const COLUNAS: Record<string, string[]> = {
   videos: ["link", "titulo", "publicado_em", "views", "curtidas", "comentarios", "compartilhamentos", "salvos"],
 };
 const MAXIMO_LINHAS = 200;
-const SITUACOES = ["pendente", "pago", "enviado", "cancelado", "devolvido"];
+const SITUACOES = ["pendente", "pago", "enviado", "entregue", "cancelado", "devolvido"];
 /** Telefone, documento, CEP ou e-mail colado em campo de texto. Nome de pessoa não dá para reconhecer. */
 const PESSOAL = /(?:\d[\s().+/-]*){9}|\b\d{2}\.?\d{3}-?\d{3}\b|\S@\S+\.\S/;
 const NUNCA = "9999-12-31T00:00:00.000Z";
@@ -181,8 +181,9 @@ async function importarPedidos(ctx: Contexto, canal: string, linhas: Linha[], em
   const pedidos = [...grupos].map(([id, doGrupo]) => {
     const primeira = doGrupo[0];
     const antes = gravados.get(id);
-    const situacao = doPedido(doGrupo, "situacao", (l) => l.texto("situacao")?.toLowerCase() ?? null) as Situacao | null;
-    if (!situacao || !SITUACOES.includes(situacao)) throw primeira.erro("situacao", `use ${SITUACOES.join(", ")}.`);
+    const informada = doPedido(doGrupo, "situacao", (l) => l.texto("situacao")?.toLowerCase() ?? null);
+    if (!informada || !SITUACOES.includes(informada)) throw primeira.erro("situacao", `use ${SITUACOES.join(", ")}.`);
+    const situacao = (informada === "entregue" ? "enviado" : informada) as Situacao;
     const data = (coluna: string) => doPedido(doGrupo, coluna, (l) => l.momento(coluna, ctx.agora()));
     const pagoEm = data("pago_em") ?? antes?.pago_em ?? null;
     const enviadoEm = data("enviado_em") ?? antes?.enviado_em ?? null;
@@ -220,7 +221,7 @@ async function importarPedidos(ctx: Contexto, canal: string, linhas: Linha[], em
     const estornado = dinheiroDoPedido(doGrupo, "estorno") ?? guardado ?? (situacao === "devolvido" ? null : 0);
     if (estornado !== null && estornado > receita) throw primeira.erro("estorno", "é maior que o valor do pedido.");
     return {
-      id, numero: id.slice(canal.length + 1), situacao, criadoEm, pagoEm, enviadoEm, receita, estornado,
+      id, numero: id.slice(canal.length + 1), situacao, criadoEm, pagoEm, enviadoEm, entregue: situacao === "enviado" ? informada === "entregue" : null, receita, estornado,
       freteCliente: 0, // não passa pela loja
       freteLoja: dinheiroDoPedido(doGrupo, "frete_loja") ?? antes?.frete_loja ?? null,
       forma: null, parcelas: null,
