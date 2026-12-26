@@ -44,10 +44,10 @@ test("ganho entre dias, primeiro registro e correção para menos", async () => 
   assert.deepEqual(serie, [{ rede: "youtube", dia: "2026-12-21", views: 300 }]);
   t.avancar(DIA);
   await gravarLeituras(t.ctx, [leitura(1250)]);
-  assert.equal((await ver(t, "?de=2026-12-22&ate=2026-12-22")).posts[0].metricas.views.ganho, -50);
+  assert.equal((await ver(t, "?de=2026-12-22&ate=2026-12-22&posts=todos")).posts[0].metricas.views.ganho, -50);
   // Fora do período, o total aparece sem ganho inventado
   t.avancar(5 * DIA);
-  assert.deepEqual((await ver(t, "?de=2026-12-25&ate=2026-12-27")).posts[0].metricas.views, { total: 1250, ganho: null });
+  assert.deepEqual((await ver(t, "?de=2026-12-25&ate=2026-12-27&posts=todos")).posts[0].metricas.views, { total: 1250, ganho: null });
 });
 
 test("um dia sem o número não apaga o ganho do gráfico", async () => {
@@ -62,7 +62,7 @@ test("curtida oculta é sem dado; zero informado é zero", async () => {
   const t = preparar();
   canal(t, [{ id: "a", publicado: "2026-12-01T00:00:00Z", estatisticas: { viewCount: "10" } }, { id: "b", publicado: "2026-12-01T00:00:00Z", estatisticas: { viewCount: "9", likeCount: "0" } }]);
   await ateOFim(t, youtube);
-  assert.deepEqual((await ver(t)).posts.map((p: any) => p.metricas.curtidas.total), [null, 0]);
+  assert.deepEqual((await ver(t, "?posts=todos")).posts.map((p: any) => p.metricas.curtidas.total), [null, 0]);
 });
 
 test("YouTube: post recente todo dia, antigo uma vez por semana", async () => {
@@ -210,10 +210,11 @@ test("TikTok: números digitados em outra semana somam ao histórico do mesmo po
   assert.equal((await t.pedir("/api/conteudo/tiktok", { corpo })).status, 201);
   t.avancar(7 * DIA);
   assert.equal((await t.pedir("/api/conteudo/tiktok", { corpo: { link: video, views: 250 } })).status, 201);
-  const { posts } = await ver(t, "?rede=tiktok");
+  const { posts } = await ver(t, "?rede=tiktok&posts=todos");
   assert.equal(posts.length, 1);
   assert.deepEqual([posts[0].titulo, posts[0].link, posts[0].metricas.views], ["Prensa", video, { total: 250, ganho: 150 }]);
-  assert.deepEqual(posts[0].metricas.curtidas, { total: null, ganho: null });
+  // O segundo envio veio sem as curtidas: vale o último número informado
+  assert.deepEqual(posts[0].metricas.curtidas, { total: 0, ganho: null });
   assert.equal(t.banco.um("select digitado_por from medidas").digitado_por, EMAIL);
 });
 
@@ -235,7 +236,7 @@ test("TikTok: link ou número inválido não grava e diz o campo", async () => {
 test("dia sem número antes do período não esconde o ganho", async () => {
   const t = preparar();
   for (const views of [1000, null, 1300]) { await gravarLeituras(t.ctx, [leitura(views)]); t.avancar(DIA); }
-  const { posts, serie } = (await t.pedir("/api/conteudo?de=2026-12-22&ate=2026-12-22")).dados;
+  const { posts, serie } = (await t.pedir("/api/conteudo?de=2026-12-22&ate=2026-12-22&posts=todos")).dados;
   assert.deepEqual([posts[0].metricas.views.ganho, serie[0].views], [300, 300]);
 });
 
@@ -248,4 +249,81 @@ test("o post aberto traz as leituras e a média dos outros da mesma rede", async
   assert.deepEqual(dados.leituras.map((l: any) => [l.dia, l.views, l.digitado]), [["2026-12-20", 100, 0], ["2026-12-21", 250, 0]]);
   assert.deepEqual(dados.media, { views: 300, posts: 2 });
   assert.equal((await t.pedir("/api/conteudo/post?id=youtube:z")).status, 404);
+});
+
+test("a lista traz só os posts publicados no período, com o total de hoje; todos, só quando pedido", async () => {
+  const t = preparar();
+  // Lidos em 20/12: o de novembro aparece em novembro mesmo sem leitura naquele mês
+  await gravarLeituras(t.ctx, [
+    leitura(10, { id: "youtube:nov", publicadoEm: "2026-11-15T12:00:00Z" }), leitura(20, { id: "youtube:antigo", publicadoEm: "2020-10-31T12:00:00Z" }),
+    leitura(30, { id: "youtube:dez" }), leitura(40, { id: "tiktok:1", rede: "tiktok", publicadoEm: null }),
+  ]);
+  const ids = async (consulta: string) => (await ver(t, consulta)).posts.map((p: any) => p.id);
+  assert.deepEqual(await ids("?de=2026-11-01&ate=2026-11-30"), ["youtube:nov"]);
+  assert.deepEqual(await ids("?de=2026-01-01&ate=2026-12-20"), ["youtube:dez", "youtube:nov"]);
+  assert.deepEqual(await ids("?de=2026-11-01&ate=2026-11-30&posts=todos"), ["tiktok:1", "youtube:dez", "youtube:antigo", "youtube:nov"]);
+  const novembro = await ver(t, "?de=2026-11-01&ate=2026-11-30");
+  assert.deepEqual([novembro.posts[0].metricas.views, novembro.semData], [{ total: 10, ganho: null }, 1]);
+  assert.equal((await ver(t, "?rede=youtube")).semData, 0);
+  assert.equal((await ver(t, "?posts=todos")).semData, 0);
+});
+
+test("o dia da publicação é o de São Paulo, em qualquer formato de horário", async () => {
+  const t = preparar();
+  // Meia-noite de 1º de dezembro aqui, e um segundo antes dela
+  const horarios = { a: "2026-12-01T03:00:00+0000", b: "2026-12-01T03:00:00Z", c: "2026-12-01T03:00:00.000Z", d: "2026-12-01T02:59:59+0000", e: "2026-12-01T02:59:59.000Z" };
+  await gravarLeituras(t.ctx, Object.entries(horarios).map(([id, publicadoEm]) => leitura(1, { id: `youtube:${id}`, publicadoEm })));
+  const ids = async (consulta: string) => (await ver(t, consulta)).posts.map((p: any) => p.id.slice(-1)).sort().join("");
+  assert.equal(await ids("?de=2026-12-01&ate=2026-12-01"), "abc");
+  assert.equal(await ids("?de=2026-11-30&ate=2026-11-30"), "de");
+});
+
+test("os totais de cada rede contam todos os posts, e não só os 100 da lista", async () => {
+  const t = preparar();
+  const post = (i: number, metricas: any) => leitura(null, { id: `instagram:${i}`, rede: "instagram", metricas });
+  await gravarLeituras(t.ctx, [
+    ...Array.from({ length: 118 }, (_, i) => post(i, { views: 10, curtidas: 1, salvos: null })),
+    // Sem interação informada, sem views ou com zero views: contam como post, e não mexem no engajamento
+    post(200, { views: 1000 }), post(201, { views: null, curtidas: 50 }), post(202, { views: 0, curtidas: 50 }),
+    leitura(5, { publicadoEm: "2020-01-01T12:00:00Z" }),
+  ]);
+  const { posts, redes } = await ver(t);
+  assert.equal(posts.length, 100);
+  assert.deepEqual(redes.find((r: any) => r.rede === "instagram"), { rede: "instagram", desde: "2026-12-20", posts: 121, views: 2180, engajamento: 0.1, ganho: null });
+  // A rede lida, mas sem post no período, aparece com zero
+  assert.deepEqual(redes.find((r: any) => r.rede === "youtube"), { rede: "youtube", desde: "2026-12-20", posts: 0, views: 0, engajamento: null, ganho: null });
+  assert.equal(redes.length, 2);
+});
+
+test("o crescimento da rede soma também os posts de antes do período", async () => {
+  const t = preparar();
+  const antigo = { id: "youtube:b", publicadoEm: "2020-01-01T12:00:00Z" };
+  await gravarLeituras(t.ctx, [leitura(100), leitura(500, antigo)]);
+  t.avancar(DIA);
+  await gravarLeituras(t.ctx, [leitura(130), leitura(570, antigo)]);
+  const { posts, redes } = await ver(t);
+  assert.deepEqual([posts.length, redes[0].posts, redes[0].views, redes[0].ganho], [1, 1, 130, 100]);
+  // A última leitura vale para o total, mesmo com o período terminando antes dela
+  const ontem = await ver(t, "?de=2026-12-01&ate=2026-12-20");
+  assert.deepEqual([ontem.posts[0].metricas.views, ontem.redes[0].ganho], [{ total: 130, ganho: null }, null]);
+});
+
+test("leitura sem um dos números não apaga o total, o ganho nem a soma da rede", async () => {
+  const t = preparar();
+  // 1.000 em 20/12, 1.300 em 21/12 e, em 22/12, só as curtidas
+  for (const metricas of [{ views: 1000 }, { views: 1300, curtidas: 13 }, { views: null, curtidas: 26 }]) {
+    await gravarLeituras(t.ctx, [leitura(null, { metricas })]);
+    t.avancar(DIA);
+  }
+  const { posts, redes, serie } = await ver(t, "?de=2026-12-21&ate=2026-12-22&posts=todos");
+  assert.deepEqual([posts[0].metricas.views, posts[0].metricas.curtidas], [{ total: 1300, ganho: 300 }, { total: 26, ganho: 13 }]);
+  assert.deepEqual([redes[0].views, redes[0].engajamento, redes[0].ganho, serie.length], [1300, 0.02, 300, 1]);
+});
+
+test("rede lida sem nenhuma view informada continua nos cartões, com as views sem dado", async () => {
+  const t = preparar();
+  await gravarLeituras(t.ctx, [leitura(null, { id: "instagram:1", rede: "instagram", metricas: { curtidas: 5 } })]);
+  const { posts, redes } = await ver(t);
+  assert.equal(posts.length, 1);
+  assert.deepEqual(redes, [{ rede: "instagram", desde: null, posts: 1, views: null, engajamento: null, ganho: null }]);
 });

@@ -1,29 +1,31 @@
 const INTERACOES = ['curtidas', 'comentarios', 'compartilhamentos', 'salvos']
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, atalhos, cartao, vazio, linhas, tabela, campo, formulario, faltaConectar, lerInteiro, recarregar, numero, ganho, margem, plural, diaCurto, sinal, REDES } = k
-  const { posts, serie } = await buscarJson(`/api/conteudo?${parametros}`)
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, atalhos, cartao, vazio, linhas, tabela, campo, formulario, faltaConectar, lerInteiro, recarregar, numero, ganho, margem, plural, data, diaCurto, sinal, REDES } = k
+  const { periodo, posts, serie, redes: lidas, semData } = await buscarJson(`/api/conteudo?${parametros}`)
   const rede = parametros.get('rede') ?? ''
+  const todos = parametros.get('posts') === 'todos'
   const redes = Object.keys(REDES).filter((r) => !rede || r === rede)
-  const endereco = (valor) => { const p = new URLSearchParams(parametros); if (valor) p.set('rede', valor); else p.delete('rede'); return `#conteudo${String(p) && `?${p}`}` }
+  const endereco = (chave, valor) => { const p = new URLSearchParams(parametros); if (valor) p.set(chave, valor); else p.delete(chave); return `#conteudo${String(p) && `?${p}`}` }
   const metrica = ({ total, ganho: g }) => criar('span', {}, numero(total), g ? criar('span', { class: `apagado ${sinal(g) ?? ''}` }, ` (${ganho(g)})`) : '')
   const daRede = (r) => serie.filter((d) => d.rede === r)
-  const somar = (lista) => lista.reduce((s, v) => s + (v ?? 0), 0)
+  const total = lidas.reduce((s, r) => s + r.posts, 0)
   const cartaoDaRede = (r) => {
-    const lista = posts.filter((p) => p.rede === r && p.metricas.views.total && INTERACOES.some((m) => p.metricas[m].total !== null))
-    const dias = daRede(r)
-    const views = somar(lista.map((p) => p.metricas.views.total))
+    const l = lidas.find((x) => x.rede === r)
     const dado = (nome, valor) => criar('div', {}, criar('p', { class: 'apagado' }, nome), criar('p', { class: 'kpi' }, valor))
-    return criar('section', { class: 'cartao c4' }, criar('h2', { class: `ponto-cor ${r}` }, REDES[r]), posts.some((p) => p.rede === r) ? criar('div', { class: 'entre' },
-      dado('Views no período', dias.length ? numero(somar(dias.map((d) => d.views))) : 'sem dado'), dado('Posts', numero(posts.filter((p) => p.rede === r).length)),
-      dado('Engajamento', views ? margem(somar(lista.flatMap((p) => INTERACOES.map((m) => p.metricas[m].total))) / views) : 'sem dado'))
-      : criar('p', { class: 'vazio' }, 'Nenhum post lido ainda. ', criar('a', { href: r === 'tiktok' ? para('importar', { envio: 'videos tiktok' }) : para('ajustes', { aba: 'conexoes' }) }, r === 'tiktok' ? 'Enviar números' : 'Ver conexão')))
+    return criar('section', { class: 'cartao c4' }, criar('h2', { class: `ponto-cor ${r}` }, REDES[r]), l ? [
+      l.posts ? criar('div', { class: 'entre' }, dado(todos ? 'Posts' : 'Posts publicados', numero(l.posts)), dado('Views até hoje', numero(l.views)), dado('Engajamento', margem(l.engajamento)))
+        : criar('p', { class: 'vazio' }, 'Nenhum post publicado neste período.'),
+      criar('p', { class: 'apagado' }, !l.desde ? 'Crescimento: a rede ainda não informou as views.' : l.ganho === null ? `Crescimento: ainda sem duas leituras neste período. Medindo desde ${data(l.desde)}.`
+        : `Crescimento no período, com os posts antigos: ${ganho(l.ganho)} views.${l.desde > periodo.de ? ` Medindo desde ${data(l.desde)}.` : ''}`),
+    ] : criar('p', { class: 'vazio' }, 'Nenhum post lido ainda. ', criar('a', { href: r === 'tiktok' ? para('importar', { envio: 'videos tiktok' }) : para('ajustes', { aba: 'conexoes' }) }, r === 'tiktok' ? 'Enviar números' : 'Ver conexão')))
   }
   const comAnuncio = posts.some((p) => p.metricas.views_com_anuncio.total !== null)
   const comGrafico = redes.filter((r) => daRede(r).length > 1)
   por(area,
     cabecalho('Conteúdo', filtroDePeriodo(parametros, ir, { canal: false })),
-    atalhos('Rede', [['Todas', endereco(''), !rede], ...Object.entries(REDES).map(([r, nome]) => [nome, endereco(r), rede === r])]),
+    atalhos('Rede', [['Todas', endereco('rede', ''), !rede], ...Object.entries(REDES).map(([r, nome]) => [nome, endereco('rede', r), rede === r])]),
+    atalhos('Quais posts', [['Publicados no período', endereco('posts', ''), !todos], ['Todos os posts', endereco('posts', 'todos'), todos]]),
     criar('div', { class: 'grade' }, redes.map(cartaoDaRede)),
     comGrafico.length > 0 && cartao('Views ganhas por dia', { lado: 'cada rede na sua escala' }, comGrafico.map((r) => {
       const dias = daRede(r)
@@ -32,11 +34,14 @@ export async function montar(area, k) {
         eixo: (v) => numero(Math.round(v)), frase: (i) => [criar('strong', {}, diaCurto(dias[i].dia)), `${ganho(dias[i].views)} views`],
       }))
     })),
-    cartao('Seus posts', { lado: plural(posts.length, 'post', 'posts') },
-      posts.length ? [criar('p', { class: 'apagado' }, `Total do post e, entre parênteses, quanto cresceu no período.${posts.length === 100 ? ' Mostrando os 100 que mais cresceram. Filtre por rede para ver outros.' : ''}${comAnuncio ? ' "Com anúncio" é o total de views do Instagram com os anúncios; as outras colunas não contam anúncio.' : ''}`),
+    cartao('Seus posts', { lado: plural(total, 'post', 'posts') },
+      semData > 0 && criar('p', { class: 'apagado' }, `${plural(semData, 'post', 'posts')} sem data de publicação: só em "Todos os posts".`),
+      posts.length ? [criar('p', { class: 'apagado' }, ['Último total informado pela rede e, entre parênteses, quanto cresceu no período.',
+        total > posts.length && `Mostrando os ${posts.length} ${todos && serie.length ? 'que mais cresceram' : 'com mais views'}.`,
+        comAnuncio && '"Com anúncio" é o total de views do Instagram com os anúncios; as outras colunas não contam anúncio.'].filter(Boolean).join(' ')),
         tabela('Posts', [['Post'], ['Rede'], ['Data'], ['Views', true], comAnuncio && ['Com anúncio', true], ['Curtidas', true], ['Comentários', true], ['Compart.', true], ['Salvos', true], ['Alcance', true]].filter(Boolean),
-          posts.map((p) => [criar('a', { href: para('post', { id: p.id }) }, p.titulo || 'Post sem título'), criar('span', { class: `ponto-cor ${p.rede}` }, REDES[p.rede]), diaCurto(p.publicadoEm),
-            ...['views', ...(comAnuncio ? ['views_com_anuncio'] : []), ...INTERACOES, 'alcance'].map((m) => metrica(p.metricas[m]))]))] : vazio('Nenhum post lido ainda neste filtro.')),
+          posts.map((p) => [criar('a', { href: para('post', { id: p.id }) }, p.titulo || 'Post sem título'), criar('span', { class: `ponto-cor ${p.rede}` }, REDES[p.rede]), data(p.publicadoEm),
+            ...['views', ...(comAnuncio ? ['views_com_anuncio'] : []), ...INTERACOES, 'alcance'].map((m) => metrica(p.metricas[m]))]))] : vazio(todos ? 'Nenhum post lido ainda neste filtro.' : 'Nenhum post publicado neste período.')),
     cartao('Números do TikTok', { lado: criar('a', { href: para('importar', { envio: 'videos tiktok' }) }, 'Enviar vários de uma vez') },
       criar('p', { class: 'apagado' }, 'Uma vez por semana, copie os números do aplicativo. O mesmo link soma ao histórico do post.'),
       formulario([

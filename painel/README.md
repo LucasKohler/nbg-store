@@ -23,6 +23,8 @@ Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` 
 
 **Frete** tem tela própria, só com os pedidos do site: quanto custou o envio, quanto o cliente pagou e quanto a loja pagou (a diferença), por região, estado e mês. Na Visão geral e no Financeiro, "frete da loja" é só essa diferença. O lucro é o mesmo nos dois jeitos, porque o frete do cliente entra e sai.
 
+**Conteúdo** mostra os posts publicados no período, com o último total informado pela rede; os outros ficam em "Todos os posts". As redes só informam o total de hoje, então o crescimento é a diferença entre duas leituras do painel e só existe a partir do dia em que a medição começou.
+
 **Tamanhos por tipo** ficam em Produtos. O tamanho sai do texto da variação: o site separa com barra, e a Shopee, com vírgula.
 
 **Posts e peças** são ligados à mão, na página do post. O painel sugere pelo título e compara as vendas dessas peças nos 7 dias antes com os 7 a partir da publicação. As fotos vêm da leitura diária dos produtos; a página só aceita imagens de `mitiendanube.com`.

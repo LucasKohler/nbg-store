@@ -113,6 +113,9 @@ test("números do TikTok entram na lista", async (t) => {
   await p.locator('[name=views][aria-invalid="true"]').waitFor();
   await p.getByLabel("Views", { exact: true }).fill("1.234");
   await p.getByRole("button", { name: "Gravar números" }).click();
+  // Sem data de publicação, não dá para dizer se é do período: a tela avisa onde ele está
+  await p.getByText('1 post sem data de publicação: só em "Todos os posts".').waitFor();
+  await p.getByRole("link", { name: "Todos os posts" }).click();
   await p.locator("tbody tr", { hasText: "Vídeo <img src=x onerror=alert(2)>" }).getByText("1.234").waitFor();
 });
 
@@ -170,7 +173,7 @@ test("vídeos do TikTok entram em lote por arquivo CSV", async (t) => {
   await p.waitForFunction(() => (document.querySelector("textarea") as HTMLTextAreaElement).value.includes("745"));
   await p.getByRole("button", { name: "Enviar" }).click();
   await p.getByText("1 vídeo(s) gravado(s).").waitFor();
-  await ir("conteudo", "Conteúdo");
+  await ir("conteudo?posts=todos", "Conteúdo");
   await p.getByRole("link", { name: "Camiseta nova" }).waitFor();
 });
 
