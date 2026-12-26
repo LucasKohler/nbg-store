@@ -70,7 +70,9 @@ export async function montar(area, k) {
       kpi('Ticket médio', dinheiro(atual.medio), atual.medio, antes?.medio, dinheiro, 'vendas')),
     previsao(r.previsao, k),
     lucro !== null && atual.pedidos > 0 && cartao('Para onde foi cada venda', { lado: [`Entrou ${dinheiro(conta.pecas + sobraDoFrete)}${sobraDoFrete ? `, com ${dinheiro(sobraDoFrete)} que sobrou do frete` : ''}. `, criar('a', { href: para('frete') }, 'Ver frete')] },
-      proporcao('Para onde foi', partesDaConta(conta, lucro, atual.taxasEstimadas, final && gastos))),
+      proporcao('Para onde foi', partesDaConta(conta, lucro, atual.taxasEstimadas, final && gastos)),
+      incompletos.total > 0 && criar('p', { class: 'apagado' }, `Menor que as vendas: ${plural(incompletos.total, 'pedido ficou', 'pedidos ficaram')} fora deste quadro por falta de dado, somando ${dinheiro(atual.vendas - atual.receitaCompleta)}. `,
+        criar('a', { href: para('pedidos', { situacao: 'incompleto' }) }, 'Ver pedidos'))),
     criar('div', { class: 'grade' },
       cartao('O que fazer agora', { classe: 'c5', lado: afazeres.length ? plural(afazeres.length, 'pendência', 'pendências') : '' }, afazeres.length
         ? criar('ul', { class: 'lista pendencias' }, afazeres.map(([tipo, nome, frase, botao, href], i) => criar('li', {}, criar('div', {}, status(tipo, nome), criar('p', {}, frase)), criar('a', { class: `btn ${i ? '' : 'principal'}`, href }, botao))))

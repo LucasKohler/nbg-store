@@ -315,3 +315,19 @@ test("dá para ver este ano e os últimos 12 meses", async (t) => {
   await escolher("12 meses");
   await p.locator(".filtro summary", { hasText: "01/03/2027 a 29/02/2028" }).waitFor();
 });
+
+test("o quadro de para onde foi a venda diz quanto ficou de fora, e some com tudo completo", async (t) => {
+  const { p, ir, teste } = await abrir(t, "geral");
+  const { atual } = (await teste.pedir("/api/resumo")).dados;
+  const fora = ((atual.vendas - atual.receitaCompleta) / 100).toFixed(2).replace(".", ",");
+  assert.ok(atual.incompletos.total > 0 && atual.vendas > atual.receitaCompleta);
+  const quadro = p.locator(".cartao", { hasText: "Para onde foi cada venda" });
+  const texto = (await quadro.innerText()).replace(/\s+/g, " ");
+  assert.ok(texto.includes(`${atual.incompletos.total} pedidos ficaram fora deste quadro por falta de dado, somando R$ ${fora}.`), texto);
+  await quadro.getByRole("link", { name: "Ver pedidos" }).click();
+  await p.locator("main h1", { hasText: "Pedidos" }).waitFor();
+  assert.match(p.url(), /situacao=incompleto/);
+  teste.banco.db.exec("delete from itens where pedido_id in (select id from pedidos where lucro is null); delete from pedidos where lucro is null");
+  await ir("geral", "Visão geral");
+  assert.doesNotMatch(await quadro.innerText(), /fora deste quadro/);
+});
