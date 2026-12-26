@@ -10,7 +10,7 @@ import { regraDaTaxa } from "../recalculo.ts";
 import type { Pedido } from "../somas.ts";
 import { VENDIDOS, ler, lerVendas, lucroDe, mostrar, somarPecas, somarPedidos, taxaDe, vendido } from "../somas.ts";
 import { TAREFAS } from "../tarefas.ts";
-import { viewsPorDia } from "./conteudo.ts";
+import { redesDoPeriodo } from "./conteudo.ts";
 
 const MESES = 6;
 
@@ -106,11 +106,11 @@ export async function resumo(ctx: Contexto, url: URL) {
   // Uma leitura só, para o período, o anterior e os meses saírem do mesmo instante
   const inicio = [`${primeiroMes}-01`, anterior.de].sort()[0];
   const fim = [hoje, ate].sort()[1];
-  const [comparavel, { pedidos, itens }, posts, views, estados, [fila], motivos, lancados, fechamentos, previsao] = await Promise.all([
+  const [comparavel, { pedidos, itens }, posts, redes, estados, [fila], motivos, lancados, fechamentos, previsao] = await Promise.all([
     temHistorico(ctx, anterior.de, canal),
     lerVendas(ctx, inicioDoDia(inicio), inicioDoDia(somarDias(fim, 1)), canal),
     ler<{ publicado_em: string }>(ctx, "select publicado_em from posts where publicado_em >= ? and publicado_em < ?", inicioDoDia(de), inicioDoDia(somarDias(ate, 1))),
-    viewsPorDia(ctx, de, ate, ""),
+    redesDoPeriodo(ctx, de, ate),
     ler<{ fonte: string; falhas: number; ultimo_erro: string | null; ultima_ok: string | null }>(ctx, "select * from tarefas"),
     ler<{ total: number; desde: string | null }>(ctx, "select count(*) as total, min(pago_em) as desde from pedidos where situacao = 'pago' and pago_em is not null"),
     ler<{ motivo: string; total: number; desde: string }>(ctx, `
@@ -155,10 +155,7 @@ export async function resumo(ctx: Contexto, url: URL) {
       return { mes, lucro: temConta ? total.lucro : null, lucroFinal: temConta ? total.lucroFinal : null, faltaGasto: total.faltaGasto, pedidos: total.pedidos, incompletos: total.incompletos.total, fechado: Boolean(total.fechamento) };
     }),
     melhores: pecas.filter((p) => p.lucro !== null && p.lucro > 0).slice(0, 4),
-    redes: ["instagram", "youtube", "tiktok"].map((rede) => {
-      const lidas = views.filter((v) => v.rede === rede);
-      return { rede, views: lidas.length ? soma(lidas.map((v) => v.views)) : null };
-    }),
+    redes,
     pendencias: {
       enviar: { total: fila.total, desde: fila.desde && diaDe(fila.desde) },
       motivos: motivos.map((m) => ({ ...m, desde: diaDe(m.desde) })),

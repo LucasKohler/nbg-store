@@ -90,6 +90,7 @@ export async function montar(area, k) {
         ? criar('ul', { class: 'lista' }, r.melhores.map((p) => criar('li', {}, criar('a', { href: para('peca', { id: p.id }) }, p.nome), criar('span', {}, criar('span', { class: 'apagado' }, `${numero(p.unidades)} un. `), criar('strong', { class: sinal(p.lucro) }, dinheiro(p.lucro))))))
         : vazio('Aparece quando houver pedido com a conta completa.')),
       cartao('Conteúdo', { classe: 'c4', lado: criar('a', { href: para('conteudo') }, 'Ver posts') },
-        barras(r.redes.map((c) => [REDES[c.rede], c.views === null ? 'sem dado' : `${numero(c.views)} views`, c.views, c.rede])))),
+        barras(r.redes.map((c) => [REDES[c.rede], !c.lida ? 'nenhum post lido' : !c.posts ? 'nenhum post' : `${c.views === null ? 'views sem dado' : `${numero(c.views)} views`} · ${plural(c.posts, 'post', 'posts')}`, c.views, c.rede])),
+        criar('p', { class: 'apagado' }, 'Posts publicados neste período, com as views até hoje.'))),
   )
 }

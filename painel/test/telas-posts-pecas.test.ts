@@ -147,3 +147,23 @@ test("Conteúdo separa os posts do período dos antigos, com o ano na data e o c
   await cartao("YouTube").getByText("Nenhum post publicado neste período.").waitFor();
   assert.match(await cartao("YouTube").innerText(), /Crescimento: ainda sem duas leituras neste período\. Medindo desde \d{2}\/12\/2026\./);
 });
+
+test("o quadro Conteúdo da Visão geral mostra os mesmos números da tela de Posts, já na primeira leitura", async (t) => {
+  const { cartao, cabe, teste, ir } = await abrir(t, "geral?de=2026-12-01&ate=2026-12-20", { sql: `
+    delete from medidas; delete from posts;
+    insert into posts (id, rede, publicado_em, link) values ('instagram:novo', 'instagram', '2026-12-05T12:00:00+0000', 'https://exemplo.test/p'), ('instagram:outro', 'instagram', '2026-12-06T12:00:00+0000', 'https://exemplo.test/p'),
+      ('instagram:velho', 'instagram', '2020-10-31T12:00:00+0000', 'https://exemplo.test/p'), ('youtube:velho', 'youtube', '2020-10-31T12:00:00Z', 'https://exemplo.test/p');
+    insert into medidas (post_id, dia, views) values ('instagram:novo', '2026-12-20', 1200), ('instagram:outro', '2026-12-20', 34), ('instagram:velho', '2026-12-20', 9999), ('youtube:velho', '2026-12-20', 500);` });
+  const quadro = async () => (await cartao("Conteúdo").innerText()).replace(/\s+/g, " ");
+  assert.match(await quadro(), /Instagram 1\.234 views · 2 posts YouTube nenhum post TikTok nenhum post lido/);
+  assert.ok(await cabe());
+  const periodo = "?de=2026-12-01&ate=2026-12-20";
+  const [inicio, tela] = [await teste.pedir(`/api/resumo${periodo}`), await teste.pedir(`/api/conteudo${periodo}`)];
+  for (const r of tela.dados.redes) {
+    const { posts, views } = inicio.dados.redes.find((x: any) => x.rede === r.rede);
+    assert.deepEqual([posts, views], [r.posts, r.views]);
+  }
+  teste.banco.db.exec("update medidas set views = null");
+  await ir("geral?de=2026-12-01&ate=2026-12-20&canal=site", "Visão geral");
+  await cartao("Conteúdo").getByText("views sem dado · 2 posts").waitFor();
+});
