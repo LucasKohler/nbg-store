@@ -1,0 +1,35 @@
+{
+  "name": "nbg-whatsapp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "triggers": {
+    "crons": ["*/5 * * * *", "0 12 * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "BANCO",
+      "database_name": "nbg-whatsapp",
+      "database_id": "12de5988-9caf-477e-ac71-6dbb539d31ba",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "ENTREGA": "meta",
+    "AVISOS_AUTOMATICOS": "",
+    "TESTE_TELEFONES": "",
+    "NUVEMSHOP_LOJA_ID": "418247",
+    "META_PHONE_NUMBER_ID": "1581340195054639",
+    "TELEGRAM_CHAT_ID": "-1006029274307",
+    "TELEGRAM_ATENDENTES": "9144857524",
+    "PIX_VALIDADE_MIN": "1440",
+    "FRETES_MOTOBOY": "",
+    "INSTRUCOES_RETIRADA": "",
+    "TETO_MARKETING_MES": "30",
+    "TARIFA_MARKETING": "0.3217",
+    "CATEGORIA_AVALIACAO": "utilidade",
+    "URL_PUBLICA": "https://nbg-whatsapp.lucaskohler.workers.dev"
+  }
+}
