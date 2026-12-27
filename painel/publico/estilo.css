@@ -258,6 +258,7 @@ tr.aberta > * { background: var(--trilha); }
 }
 @media (max-width: 639px) {
   .tamanhos thead th { font-size: 11px; } .tamanhos th[scope="row"] { width: 32px; } .tamanhos td > * { display: block; }
+  .muitos { min-width: 460px; } .muitos th[scope="row"] { position: sticky; left: 0; background: var(--cartao); }
   .destaque { font-size: 32px; }
   .cartao { padding: 16px; }
   .cabecalho .filtros { width: 100%; }

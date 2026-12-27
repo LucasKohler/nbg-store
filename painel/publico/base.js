@@ -78,7 +78,7 @@ export const ESTADOS = {
   SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
 }
 export const PLATAFORMAS = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', shopee: 'Shopee', outra: 'Outra' }
-export const TIPOS = { tradicional: 'Tradicional', samurai: 'Samurai', oversized: 'Oversized', outro: 'Outro' }
+export const TIPOS = { tradicional: 'Tradicional', samurai: 'Samurai', oversized: 'Oversized', moletom: 'Moletom', short: 'Short', outro: 'Outro' }
 
 const TAMANHOS = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'EG', 'XGG', 'EGG', 'G1', 'G2', 'G3', 'G4', 'G5']
 /** Do menor para o maior, com o que não é tamanho no fim. */
