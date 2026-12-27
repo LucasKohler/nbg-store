@@ -2,7 +2,7 @@
 
 Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Instagram e no TikTok. Um Worker da Cloudflare com banco D1, no plano pago (US$ 5 por mês para a conta inteira), sem dependências. O painel **só lê** a loja e as redes.
 
-- Regras e contratos: `painel-lucro/`, `painel-gastos/` e `painel-clientes/`, em `openspec/changes/`
+- Regras e contratos: `painel-lucro/`, `painel-gastos/`, `painel-clientes/` e `painel-visitas/`, em `openspec/changes/`
 - Testes: `npm test`, na raiz do repositório
 - Ver com dados inventados: `node painel/previa.ts` e abrir http://localhost:8790 (`--vazio` abre sem dados)
 - Checar os tipos: `npx -p typescript@5 tsc -p painel`
@@ -27,6 +27,8 @@ Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` 
 
 **Conteúdo** mostra os posts publicados no período, com o último total informado pela rede; os outros ficam em "Todos os posts". As redes só informam o total de hoje, então o crescimento é a diferença entre duas leituras do painel e só existe a partir do dia em que a medição começou.
 
+**Visitas**, em Vendas, vêm do Google Analytics no momento em que a tela abre, e nada fica guardado. Se ele falhar, só esses quadros ficam sem dado. O tema não envia o evento de ver a peça, e quem usa bloqueador não aparece.
+
 **Tamanhos por tipo** ficam em Produtos. O tamanho sai do texto da variação: o site separa com barra, e a Shopee, com vírgula.
 
 **Posts e peças** são ligados à mão, na página do post. O painel sugere pelo título e compara as vendas dessas peças nos 7 dias antes com os 7 a partir da publicação. As fotos vêm da leitura diária dos produtos; a página só aceita imagens de `mitiendanube.com`.
@@ -49,6 +51,7 @@ Rode os comandos dentro de `painel/`.
 | `NUVEMSHOP_TOKEN` | Aplicativo sob medida da loja, só com leitura de pedidos e de produtos |
 | `YOUTUBE_CHAVE` | Google Cloud, chave restrita à YouTube Data API v3 |
 | `INSTAGRAM_TOKEN` | App da Meta com o "Unified login" e a permissão `instagram_manage_insights`, em Generate access tokens. Autorize só a conta da loja. Não vence |
+| `ANALYTICS_CONTA` | Google Cloud, com a Google Analytics Data API ativa: o arquivo JSON inteiro da chave de uma conta de serviço sem papel no projeto. No Analytics, dê a ela só a função Leitor na propriedade de `ANALYTICS_PROPRIEDADE` |
 | `CIFRA_CHAVE` | 32 bytes aleatórios, por exemplo `openssl rand -base64 32`. Gera o código dos clientes |
 | `TELEGRAM_BOT_TOKEN` | Bot que manda os avisos |
 
