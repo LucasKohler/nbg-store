@@ -103,6 +103,8 @@ test("moletom e short ganham coluna própria nos tamanhos, e os cinco tipos cabe
   assert.match(await texto(tamanhos), /Moletom GG é o que mais sai, com 100% Short M é o que mais sai, com 100%/);
   assert.doesNotMatch(await texto(tamanhos), /Fora desta conta/);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desliza de lado");
+  const nomes = await tamanhos.locator("thead th").evaluateAll((ths: any[]) => ths.map((th) => th.scrollWidth <= th.clientWidth));
+  assert.deepEqual(nomes, Array(6).fill(true), "nome de coluna por cima do outro");
   if (process.env.FOTO) await tamanhos.screenshot({ path: process.env.FOTO });
 });
 

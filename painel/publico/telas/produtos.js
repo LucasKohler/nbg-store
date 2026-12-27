@@ -22,12 +22,12 @@ function cartaoDeTamanhos(tamanhos, { criar, cartao, vazio, numero, plural, luga
       const [[maior, n], segundo] = Object.entries(c).sort((a, b) => b[1] - a[1] || lugarDoTamanho(a[0]) - lugarDoTamanho(b[0]))
       return criar('li', {}, criar('strong', {}, nome), criar('span', {}, `${maior} é o que mais sai, com ${parte(n, somar(c))}${segundo ? `. Depois, ${segundo[0]}, com ${parte(segundo[1], somar(c))}` : ''}`))
     })),
-    criar('table', { class: 'calor tamanhos' }, criar('caption', { class: 'so-leitor' }, 'Porcentagem de cada tamanho por tipo de peça'),
+    criar('div', { class: 'rolagem', role: 'region', 'aria-label': 'Tamanhos por tipo', tabindex: 0 }, criar('table', { class: `calor tamanhos${lista.length > 4 ? ' muitos' : ''}` }, criar('caption', { class: 'so-leitor' }, 'Porcentagem de cada tamanho por tipo de peça'),
       criar('thead', {}, criar('tr', {}, criar('td', {}), lista.map(([nome, c]) => criar('th', { scope: 'col' }, nome, criar('span', { class: 'apagado' }, ` ${numero(somar(c))} un.`))))),
       criar('tbody', {}, Object.keys(todos).sort((a, b) => lugarDoTamanho(a) - lugarDoTamanho(b) || a.localeCompare(b)).map((t) => criar('tr', {}, criar('th', { scope: 'row' }, t), lista.map(([, c]) => {
         const n = c[t] ?? 0
         return criar('td', { class: n ? `n${Math.ceil((n / Math.max(...Object.values(c))) * 5)}` : null }, criar('strong', {}, parte(n, somar(c))), criar('span', {}, ` ${numero(n)}`))
-      }))))), nota)
+      })))))), nota)
 }
 
 export async function montar(area, k) {
