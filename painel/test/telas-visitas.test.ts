@@ -11,7 +11,7 @@ after(() => chrome?.close());
 const VISITAS = {
   estado: "ok", visitas: 32882, visitasAntes: 30000, etapas: { sacola: 995, pagamento: 204, compra: 111 },
   canais: [{ nome: "Paid Social", visitas: 20000, compras: 11, valor: 109990 }, { nome: "Organic Search", visitas: 12882, compras: 100, valor: 789366 }],
-  origens: [{ nome: "ig", visitas: 20000, compras: 11, valor: 109990 }, { nome: "<img src=x onerror=alert(1)>", visitas: 3, compras: 0, valor: 0 }],
+  origens: [{ nome: "ig", visitas: 20000, compras: 11, valor: 109990 }, { nome: "<img src=x onerror=alert(1)>", visitas: 3, compras: 0, valor: 0 }, { nome: "constructor", visitas: 2, compras: 0, valor: 0 }],
   dias: [{ dia: "2026-12-01", visitas: 12882 }, { dia: "2026-12-02", visitas: 20000 }],
 };
 
@@ -43,6 +43,8 @@ for (const largura of [360, 1280]) test(`Vendas mostra visitas, etapas e origem 
   assert.match(await texto(caminhos), /Anúncio em rede social.*20\.000.*R\$ 1\.099,90.*Busca \(Google e outros\)/);
   await caminhos.getByText("Ver por site ou rede").click();
   await caminhos.getByText("<img src=x").waitFor();
+  assert.equal(await caminhos.getByText("constructor", { exact: true }).count(), 1);
+  assert.match(await texto(cartao("Da visita à compra")), /conta como outra visita/);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desliza de lado");
 });
 

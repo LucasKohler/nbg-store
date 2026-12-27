@@ -14,8 +14,8 @@ function quadrosDeVisitas(v, { criar, cartao, vazio, variacao, barras, colunas, 
   if (v.estado !== 'ok') return cartao('Visitas do site', { classe: 'c12' }, vazio('O Google Analytics não respondeu agora. Os outros números desta tela não dependem dele. Recarregue daqui a pouco.'))
   if (!v.visitas) return cartao('Visitas do site', { classe: 'c12' }, vazio('O Google Analytics não tem visita neste período.'))
   const parte = (n) => margem(n / v.visitas)
-  const origem = (legenda, titulo, lista, nomes) => tabela(legenda, [[titulo], ['Visitas', true], ['Compras', true], ['Compram', true], ['Valor', true]],
-    lista.map((l) => [criar('span', { class: 'quebra' }, nomes[l.nome] ?? l.nome), numero(l.visitas), numero(l.compras), margem(l.visitas ? l.compras / l.visitas : null), dinheiro(l.valor)]))
+  const origem = (legenda, titulo, lista, nomes) => tabela(legenda, [[titulo], ['Visitas', true], ['Compras', true], ['Compras por visita', true], ['Valor', true]],
+    lista.map((l) => [criar('span', { class: 'quebra' }, Object.hasOwn(nomes, l.nome) ? nomes[l.nome] : l.nome), numero(l.visitas), numero(l.compras), margem(l.visitas ? l.compras / l.visitas : null), dinheiro(l.valor)]))
   return [
     cartao('Visitas do site', { lado: 'Google Analytics' },
       criar('div', { class: 'linha-valor' }, criar('p', { class: 'kpi' }, numero(v.visitas)), variacao(v.visitas, v.visitasAntes)),
@@ -25,7 +25,7 @@ function quadrosDeVisitas(v, { criar, cartao, vazio, variacao, barras, colunas, 
       })),
     cartao('Da visita à compra', { lado: '% das visitas' }, barras([['Visitaram o site', v.visitas], ['Puseram na sacola', v.etapas.sacola], ['Foram para o pagamento', v.etapas.pagamento], ['Compraram', v.etapas.compra]]
       .map(([nome, n]) => [nome, `${numero(n)} · ${parte(n)}`, n])),
-      criar('p', { class: 'apagado' }, 'O Analytics não enxerga quem usa bloqueador. Por isso as compras daqui costumam ser menos que os pedidos do painel.')),
+      criar('p', { class: 'apagado' }, 'Cada linha conta as visitas em que aquilo aconteceu. Quem volta outro dia para comprar conta como outra visita. O Analytics não enxerga quem usa bloqueador, e por isso as compras daqui costumam ser menos que os pedidos do painel.')),
     cartao('De onde vêm as visitas', { classe: 'c12', lado: 'compras e valor pelo Analytics' }, origem('Visitas por caminho', 'Caminho', v.canais, CAMINHOS),
       criar('details', {}, criar('summary', {}, 'Ver por site ou rede'), origem('Visitas por site ou rede', 'Site ou rede', v.origens, ORIGENS))),
   ]
