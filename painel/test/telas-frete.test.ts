@@ -94,6 +94,18 @@ test("Produtos mostra a porcentagem de cada tamanho por tipo de peça", async (t
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desliza de lado");
 });
 
+test("moletom e short ganham coluna própria nos tamanhos, e os cinco tipos cabem no celular", async (t) => {
+  const { p, cartao, texto } = await abrir(t, `produtos?${DEZEMBRO}`, { largura: 360, sql: `
+    insert into pecas (id, nome, tipo, atualizado_em) values ('s', 'Camiseta Samurai - Vega', 'samurai', '2026-12-01'), ('m', 'MOLETOM CANGURU - GAMBIT', 'moletom', '2026-12-01'), ('b', 'Short Performance - BATMAN', 'short', '2026-12-01');
+    delete from itens; insert into itens (pedido_id, linha, peca_id, variacao, quantidade, valor) values
+    ('1', 1, '11', 'G', 1, 100), ('1', 2, 's', 'G', 1, 100), ('2', 1, 'm', 'GG', 2, 100), ('3', 1, 'b', 'M', 1, 100), ('4', 1, '22', 'G1', 1, 100)` });
+  const tamanhos = cartao("Tamanhos por tipo de peça");
+  assert.match(await texto(tamanhos), /Moletom GG é o que mais sai, com 100% Short M é o que mais sai, com 100%/);
+  assert.doesNotMatch(await texto(tamanhos), /Fora desta conta/);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desliza de lado");
+  if (process.env.FOTO) await tamanhos.screenshot({ path: process.env.FOTO });
+});
+
 test("quando o cliente paga mais que o envio, a tela mostra a sobra sem virar custo", async (t) => {
   // O pedido 2 tem R$ 20,00 do cliente e passa a custar R$ 16,00
   const sql = "update pedidos set frete_loja = 0, frete_cliente = 0; update pedidos set frete_cliente = 2000, frete_loja = 1600 where id = '2'";

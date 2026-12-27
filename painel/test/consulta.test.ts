@@ -244,6 +244,16 @@ test("ajustes mostram as peças sem tipo, e a busca acha qualquer uma", async ()
   assert.equal((await t.pedir("/api/ajustes/pecas/44", { corpo: { tipo: "outro" } })).status, 404);
 });
 
+test("o custo por tipo vale para todo moletom, sem cadastrar peça por peça", async () => {
+  const t = preparar();
+  cadastrarCustos(t.banco);
+  await ler(t, pedidoLoja({ products: [produtoPedido({ product_id: 77, name_without_variants: "MOLETOM CANGURU - GAMBIT - XMEN" })] }));
+  assert.equal(t.banco.um("select lucro from pedidos").lucro, null);
+  assert.equal((await t.pedir("/api/ajustes/custos", { corpo: { alvo: "tipo:moletom", valor: 6000, valeDesde: "2026-01-01" } })).status, 201);
+  assert.equal(t.banco.um("select custo from itens").custo, 6000);
+  assert.notEqual(t.banco.um("select lucro from pedidos").lucro, null);
+});
+
 test("frete do cliente ou estorno sem valor não vira venda inventada", async () => {
   const t = preparar();
   cadastrarCustos(t.banco);

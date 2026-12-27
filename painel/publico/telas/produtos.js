@@ -8,7 +8,7 @@ function cartaoDeTamanhos(tamanhos, { criar, cartao, vazio, numero, plural, luga
   const somar = (contagem) => Object.values(contagem).reduce((s, n) => s + n, 0)
   const semTamanho = Object.values(tamanhos).reduce((s, c) => s + (c['Sem tamanho'] ?? 0), 0)
   const contar = (tipo) => Object.fromEntries(Object.entries(tamanhos[tipo] ?? {}).filter(([t]) => t !== 'Sem tamanho'))
-  const tipos = ['tradicional', 'samurai', 'oversized'].map((tipo) => [TIPOS[tipo], contar(tipo)]).filter(([, c]) => somar(c))
+  const tipos = Object.keys(TIPOS).filter((tipo) => tipo !== 'outro').map((tipo) => [TIPOS[tipo], contar(tipo)]).filter(([, c]) => somar(c))
   const semTipo = somar(contar('sem_tipo')) + somar(contar('outro'))
   const fora = [semTipo && `${plural(semTipo, 'peça', 'peças')} de outro tipo ou sem tipo`, semTamanho && `${plural(semTamanho, 'peça', 'peças')} sem tamanho`].filter(Boolean).join(' e ')
   const nota = fora && criar('p', { class: 'apagado' }, `Fora desta conta: ${fora}.`)
