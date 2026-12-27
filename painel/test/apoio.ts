@@ -125,7 +125,7 @@ export function preparar(config: Partial<Config> = {}, agora = "2026-12-20T15:00
     banco,
     agora: () => teste.agora,
     buscar: (async (entrada: any, opcoes: any = {}) => {
-      const chamada = { url: new URL(String(entrada)), metodo: opcoes.method ?? "GET", cabecalhos: new Headers(opcoes.headers), corpo: opcoes.body ? JSON.parse(opcoes.body) : null };
+      const chamada = { url: new URL(String(entrada)), metodo: opcoes.method ?? "GET", cabecalhos: new Headers(opcoes.headers), corpo: opcoes.body instanceof URLSearchParams ? Object.fromEntries(opcoes.body) : opcoes.body ? JSON.parse(opcoes.body) : null };
       chamadas.push(chamada);
       if (chamada.url.hostname === TIME) return Response.json({ keys: [{ ...jwk, kid: "chave-1" }] });
       if (chamada.url.hostname === "api.telegram.org") return Response.json({ ok: true });

@@ -24,6 +24,9 @@ export interface Config {
   youtubeChave: string;
   youtubeCanal: string;
   instagramToken: string;
+  /** JSON da conta de serviço do Google, como o Google entrega */
+  analyticsConta: string;
+  analyticsPropriedade: string;
   cifraChave: string;
   telegramBotToken: string;
   telegramChatId: string;
