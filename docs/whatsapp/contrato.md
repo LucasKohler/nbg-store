@@ -133,10 +133,18 @@ Todos em `pt_BR`. Os quatro primeiros são de **utilidade**. Modelo não pode co
 O modelo do carrinho é escolhido pela soma de `quantity` dos produtos do checkout relido: 1 peça usa `carrinho_abandonado_1_peca`; 2 ou mais usam `carrinho_abandonado_combo`.
 
 **`carrinho_abandonado_1_peca`** · marketing · botões *Voltar ao carrinho* e *Não quero mais ofertas*
-> (texto aprovado na Meta, preenchido pelo orquestrador)
+> Olá, {{1}}! Vimos que você deixou {{2}} no seu carrinho na NBG Store. 🛒
+>
+> Para te ajudar a fechar, liberamos *5% OFF* nessa peça com o cupom *VOLTA5*, e ainda soma com 5% OFF no Pix!
+>
+> Se ficou alguma dúvida sobre tamanho ou frete, é só responder por aqui. (Para não receber ofertas, responda SAIR.)
 
 **`carrinho_abandonado_combo`** · marketing · botões *Voltar ao carrinho* e *Não quero mais ofertas*
-> (texto aprovado na Meta, preenchido pelo orquestrador)
+> Olá, {{1}}! Seus itens ({{2}}) continuam no seu carrinho na NBG Store. 🛒
+>
+> Seu *desconto progressivo automático* (até 20% OFF) já está no pedido, e no Pix você ganha mais *5% OFF*!
+>
+> Ficou com alguma dúvida sobre medidas ou frete? É só responder esta mensagem que a gente te ajuda. (Para não receber ofertas, responda SAIR.)
 
 O botão *Voltar ao carrinho* usa `abandoned_checkout_url`. O começo do endereço é fixo no modelo: `https://www.nbgstore.com.br/` (conferido no painel em 24/12/2026).
 
