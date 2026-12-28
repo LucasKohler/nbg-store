@@ -83,7 +83,7 @@ test("conversa do protocolo: início, aviso, lista e o que não existe", async (
   assert.deepEqual([aviso.status, aviso.dados], [202, ""]);
   assert.deepEqual((await enviar(t, "/mcp", rpc("ping"))).dados, { jsonrpc: "2.0", id: 1, result: {} });
   const { tools } = (await enviar(t, "/mcp", rpc("tools/list"))).dados.result;
-  assert.ok(tools.length === 11 && tools.every((f: any) => f.description && f.inputSchema.type === "object" && f.annotations.readOnlyHint === true));
+  assert.ok(tools.length === 12 && tools.every((f: any) => f.description && f.inputSchema.type === "object" && f.annotations.readOnlyHint === true));
   assert.equal((await enviar(t, "/mcp", rpc("inventado"))).dados.error.code, -32601);
   assert.equal((await enviar(t, "/mcp", rpc("tools/call", { name: "inventada" }))).dados.error.code, -32602);
   for (const ruim of [[rpc("ping")], "texto", null, { id: 1 }]) assert.equal((await enviar(t, "/mcp", ruim)).status, 400);

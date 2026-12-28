@@ -8,6 +8,7 @@ import { ajustes } from "./rotas/ajustes.ts";
 import { clientes } from "./rotas/clientes.ts";
 import { consulta } from "./rotas/consulta.ts";
 import { conteudo } from "./rotas/conteudo.ts";
+import { estatisticas } from "./rotas/estatisticas.ts";
 import { fechamento } from "./rotas/fechamento.ts";
 import { frete } from "./rotas/frete.ts";
 import { gastos } from "./rotas/gastos.ts";
@@ -15,7 +16,7 @@ import { importar } from "./rotas/importar.ts";
 import { visitas } from "./rotas/visitas.ts";
 import { TAREFAS } from "./tarefas.ts";
 
-const ROTAS: Rota[] = [consulta, clientes, ajustes, gastos, fechamento, frete, conteudo, importar, visitas];
+const ROTAS: Rota[] = [consulta, clientes, ajustes, gastos, fechamento, frete, conteudo, importar, visitas, estatisticas];
 interface Arquivos { fetch(req: Request): Promise<Response> }
 
 const PROTECAO = {

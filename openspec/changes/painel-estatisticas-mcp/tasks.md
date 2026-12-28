@@ -8,7 +8,7 @@ Testes sem rede, com relógio fixo e dados inventados: o repositório é públic
 
 ## Onda 2
 
-- [ ] 2.1 [claude] Tela Estatísticas e ferramenta `estatisticas`, com testes por cenário. ALVOS: `painel/src/rotas/estatisticas.ts`, `painel/publico/telas/estatisticas.js`, `painel/publico/app.js`, `painel/publico/index.html`, `painel/src/index.ts`, `painel/src/mcp.ts`, `painel/test/estatisticas.test.ts`. REF: `specs/painel-estatisticas/spec.md`. DEPENDE DE: 1.1
+- [x] 2.1 [claude] Tela Estatísticas e ferramenta `estatisticas`, com testes por cenário. ALVOS: `painel/src/rotas/estatisticas.ts`, `painel/publico/telas/estatisticas.js`, `painel/publico/app.js`, `painel/publico/index.html`, `painel/src/index.ts`, `painel/src/mcp.ts`, `painel/test/estatisticas.test.ts`. REF: `specs/painel-estatisticas/spec.md`. DEPENDE DE: 1.1
 
 ## Onda 3
 
