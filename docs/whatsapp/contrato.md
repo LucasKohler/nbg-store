@@ -73,6 +73,7 @@ Só saem com `ENTREGA=meta` ou `teste`. Nunca viram cartão.
 **Carrinho**, categoria marketing. Reler o checkout logo antes e enviar só se:
 
 - `storefront` igual a `store` ou `mobile`, `completed_at` vazio e criado há menos de 24 h;
+- a `quantity` de cada produto do checkout relido é inteiro maior que zero (número ou texto), sem algum produto inválido; a soma das peças escolhe o modelo: 1 peça usa `carrinho_abandonado_1_peca`, 2 ou mais usam `carrinho_abandonado_combo`;
 - tem telefone, e o cliente com o mesmo e-mail tem `accepts_marketing` verdadeiro. Sem cadastro ou sem o dado, não envia;
 - não há pedido posterior com o mesmo e-mail ou telefone;
 - o cliente não pediu para sair e não recebeu marketing nas últimas 48 h;
@@ -129,8 +130,13 @@ Todos em `pt_BR`. Os quatro primeiros são de **utilidade**. Modelo não pode co
 **`avaliacao_pedido`** · enviar como utilidade
 > Oi, {{1}}! Seu pedido {{2}} da NBG Store chegou há alguns dias. O que achou do tecido, da estampa e do tamanho? Responda aqui com a sua avaliação. Se tiver uma foto usando, melhor ainda!
 
-**`carrinho_lembrete`** · marketing · botões *Voltar ao carrinho* e *Não quero mais ofertas*
-> Oi, {{1}}! Seu carrinho na NBG Store continua te esperando, com {{2}}. Ficou com dúvida no tamanho ou no frete? É só responder aqui.
+O modelo do carrinho é escolhido pela soma de `quantity` dos produtos do checkout relido: 1 peça usa `carrinho_abandonado_1_peca`; 2 ou mais usam `carrinho_abandonado_combo`.
+
+**`carrinho_abandonado_1_peca`** · marketing · botões *Voltar ao carrinho* e *Não quero mais ofertas*
+> (texto aprovado na Meta, preenchido pelo orquestrador)
+
+**`carrinho_abandonado_combo`** · marketing · botões *Voltar ao carrinho* e *Não quero mais ofertas*
+> (texto aprovado na Meta, preenchido pelo orquestrador)
 
 O botão *Voltar ao carrinho* usa `abandoned_checkout_url`. O começo do endereço é fixo no modelo: `https://www.nbgstore.com.br/` (conferido no painel em 24/12/2026).
 
@@ -296,6 +302,14 @@ Nome, telefone e tokens nunca vão para o log.
 25. WHEN o mesmo cliente abandona dois carrinhos em 48 h THEN recebe um só lembrete.
 26. WHEN o cliente está marcado com `/problema` THEN o pedido de avaliação não sai.
 27. WHEN o pedido chegou há 5 dias em dois pacotes THEN sai um único pedido de avaliação.
+28. WHEN o checkout tem 1 produto com `quantity` 1 THEN sai `carrinho_abandonado_1_peca`.
+29. WHEN o checkout tem 1 produto com `quantity` 2 THEN sai `carrinho_abandonado_combo`.
+30. WHEN o checkout tem 2 produtos com `quantity` 1 cada THEN sai `carrinho_abandonado_combo`.
+31. WHEN `quantity` vem como texto "1" THEN sai `carrinho_abandonado_1_peca`; "3" sai `carrinho_abandonado_combo`.
+32. WHEN um produto está sem `quantity` ou com 0, negativa, decimal ou não numérica THEN nada é enviado e a linha fica descartada com custo 0.
+33. WHEN o carrinho tinha 1 peça na gravação e 2 na releitura THEN sai `carrinho_abandonado_combo`.
+34. WHEN o ciclo roda de novo depois do envio THEN não há segundo envio para o mesmo checkout.
+35. WHEN sai por qualquer um dos dois modelos THEN o corpo tem 2 parâmetros e os dois botões de hoje.
 
 ## Fatias
 

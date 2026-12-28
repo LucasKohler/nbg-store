@@ -110,6 +110,31 @@ function formatarProdutos(produtos: Checkout["products"]): string {
   return `${nomes[0]} e mais ${nomes.length - 1}`;
 }
 
+function lerQuantidade(valor: unknown): number | null {
+  if (typeof valor === "number") {
+    return Number.isInteger(valor) && valor > 0 ? valor : null;
+  }
+  if (typeof valor === "string") {
+    const texto = valor.trim();
+    if (!/^\d+$/.test(texto)) return null;
+    const numero = Number(texto);
+    return Number.isSafeInteger(numero) && numero > 0 ? numero : null;
+  }
+  return null;
+}
+
+function contarPecas(produtos: Checkout["products"]): number | null {
+  if (!Array.isArray(produtos) || produtos.length === 0) return null;
+  let total = 0;
+  for (const produto of produtos) {
+    const quantidade = lerQuantidade(produto?.quantity);
+    if (quantidade === null) return null;
+    total += quantidade;
+    if (!Number.isSafeInteger(total)) return null;
+  }
+  return total;
+}
+
 function checkoutValidoParaLinha(
   checkout: Checkout,
   inicio: Date,
@@ -636,6 +661,11 @@ async function entregarCarrinho(
     await descartar(ctx, pendente.id, agora);
     return "processado";
   }
+  const pecas = contarPecas(checkout.products);
+  if (pecas === null) {
+    await descartar(ctx, pendente.id, agora);
+    return "processado";
+  }
   if (await tetoAntecipado(ctx, ctx.config.tarifaMarketing, agora)) {
     await descartar(ctx, pendente.id, agora);
     await avisarTeto(ctx, agora);
@@ -690,6 +720,7 @@ async function entregarCarrinho(
     nome: primeiroNome(checkout.contact_name),
     produtos,
     linkCheckout: caminhoCheckout,
+    pecas,
   };
   const processou = await travarEEnviarMarketing(
     ctx,

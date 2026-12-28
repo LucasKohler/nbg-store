@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { rodarCiclo } from "../src/ciclo.ts";
 import { mandarResumo } from "../src/resumo.ts";
 import { tratar } from "../src/index.ts";
+import { montarModelo } from "../src/meta.ts";
 import type { Pedido } from "../src/tipos.ts";
 import {
   criarAmbiente,
@@ -206,6 +207,29 @@ function parametrosBody(corpo: any): string[] {
   return (body?.parameters ?? []).map((p: any) => String(p.text ?? ""));
 }
 
+async function cicloCarrinho(
+  checkout: ReturnType<typeof criarCheckout>,
+  checkoutPorId?: Record<string, ReturnType<typeof criarCheckout> | null>,
+) {
+  const amb = criarAmbiente({ env: ENV_MARKETING });
+  await preparar(amb);
+  servirNuvemshopMarketing(amb.rede, {
+    checkouts: [checkout],
+    checkoutPorId,
+    clientes: [
+      criarCliente({
+        email: checkout.contact_email ?? "maria@exemplo.com",
+        accepts_marketing: true,
+      }),
+    ],
+    pedidos: [],
+  });
+  const graph = servirGraph(amb);
+  servirTelegram(amb.rede);
+  await rodarCiclo(amb.ctx);
+  return { amb, graph };
+}
+
 function corpoConfirmacaoSaida(corpo: any): string {
   return String(corpo?.text?.body ?? "");
 }
@@ -329,9 +353,9 @@ test("carrinho: lê checkouts, relê checkout, cliente e pedidos, envia marketin
     contact_email: "Maria@Exemplo.com",
     abandoned_checkout_url: "https://nbgstore.com.br/checkouts/abc?x=1",
     products: [
-      { name: "Oversized X" },
-      { name: "Moletom Y" },
-      { name: "Boné Z" },
+      { name: "Oversized X", quantity: 1 },
+      { name: "Moletom Y", quantity: 1 },
+      { name: "Boné Z", quantity: 1 },
     ],
   });
   const cliente = criarCliente({ email: "maria@exemplo.com", accepts_marketing: true });
@@ -399,7 +423,7 @@ test("carrinho: lê checkouts, relê checkout, cliente e pedidos, envia marketin
   assert.equal(envio.corpo.recipient_type, "individual");
   assert.equal(envio.corpo.to, "5521999998888");
   assert.equal(envio.corpo.type, "template");
-  assert.equal(envio.corpo.template.name, "carrinho_lembrete");
+  assert.equal(envio.corpo.template.name, "carrinho_abandonado_combo");
   assert.deepEqual(envio.corpo.template.language, { code: "pt_BR" });
   assert.deepEqual(parametrosBody(envio.corpo), [
     "Maria",
@@ -895,7 +919,7 @@ test("carrinho com um produto usa só o nome e o caminho da URL de abandono", as
     checkouts: [
       criarCheckout({
         id: 520,
-        products: [{ name: "Oversized X" }],
+        products: [{ name: "Oversized X", quantity: 1 }],
         abandoned_checkout_url: "https://nbgstore.com.br/checkout/520",
       }),
     ],
@@ -908,6 +932,10 @@ test("carrinho com um produto usa só o nome e o caminho da URL de abandono", as
   await rodarCiclo(amb.ctx);
 
   assert.equal(graph.marketing.length, 1);
+  assert.equal(
+    graph.marketing[0].corpo.template.name,
+    "carrinho_abandonado_1_peca",
+  );
   assert.deepEqual(parametrosBody(graph.marketing[0].corpo), [
     "Maria",
     "Oversized X",
@@ -917,6 +945,256 @@ test("carrinho com um produto usa só o nome e o caminho da URL de abandono", as
   );
   const botaoUrl = botoes.find((c: any) => String(c.index) === "0");
   assert.equal(botaoUrl.parameters?.[0]?.text, "checkout/520");
+});
+
+test("carrinho: montarModelo devolve null sem peças válidas", () => {
+  const amb = criarAmbiente({ env: ENV_MARKETING });
+  const base = {
+    chave: "checkout:1",
+    tipo: "carrinho" as const,
+    pedido: "1",
+    telefone: null,
+    texto: "",
+    origemId: "1",
+  };
+  for (const pecas of [undefined, 0, -1, 1.5, Number.NaN]) {
+    assert.equal(montarModelo({ ...base, pecas }, amb.config), null);
+  }
+  assert.equal(
+    montarModelo({ ...base, pecas: 1 }, amb.config)?.name,
+    "carrinho_abandonado_1_peca",
+  );
+  assert.equal(
+    montarModelo({ ...base, pecas: 2 }, amb.config)?.name,
+    "carrinho_abandonado_combo",
+  );
+});
+
+test("carrinho: 1 peça usa carrinho_abandonado_1_peca", async () => {
+  const { graph } = await cicloCarrinho(
+    criarCheckout({
+      id: 521,
+      products: [{ name: "Oversized X", quantity: 1 }],
+    }),
+  );
+
+  assert.equal(graph.marketing.length, 1);
+  assert.equal(
+    graph.marketing[0].corpo.template.name,
+    "carrinho_abandonado_1_peca",
+  );
+});
+
+test("carrinho: 2 peças do mesmo produto usa carrinho_abandonado_combo", async () => {
+  const { graph } = await cicloCarrinho(
+    criarCheckout({
+      id: 522,
+      products: [{ name: "Oversized X", quantity: 2 }],
+    }),
+  );
+
+  assert.equal(graph.marketing.length, 1);
+  assert.equal(
+    graph.marketing[0].corpo.template.name,
+    "carrinho_abandonado_combo",
+  );
+});
+
+test("carrinho: 2 produtos com 1 peça cada usa carrinho_abandonado_combo", async () => {
+  const { graph } = await cicloCarrinho(
+    criarCheckout({
+      id: 523,
+      products: [
+        { name: "Oversized X", quantity: 1 },
+        { name: "Moletom Y", quantity: 1 },
+      ],
+    }),
+  );
+
+  assert.equal(graph.marketing.length, 1);
+  assert.equal(
+    graph.marketing[0].corpo.template.name,
+    "carrinho_abandonado_combo",
+  );
+  assert.deepEqual(parametrosBody(graph.marketing[0].corpo), [
+    "Maria",
+    "Oversized X e mais 1",
+  ]);
+});
+
+test("carrinho: quantity em texto vale como número inteiro", async () => {
+  const umaPeca = await cicloCarrinho(
+    criarCheckout({
+      id: 524,
+      products: [{ name: "Oversized X", quantity: "1" }],
+    }),
+  );
+  assert.equal(umaPeca.graph.marketing.length, 1);
+  assert.equal(
+    umaPeca.graph.marketing[0].corpo.template.name,
+    "carrinho_abandonado_1_peca",
+  );
+
+  const tresPecas = await cicloCarrinho(
+    criarCheckout({
+      id: 525,
+      products: [{ name: "Oversized X", quantity: "3" }],
+    }),
+  );
+  assert.equal(tresPecas.graph.marketing.length, 1);
+  assert.equal(
+    tresPecas.graph.marketing[0].corpo.template.name,
+    "carrinho_abandonado_combo",
+  );
+});
+
+test("carrinho: quantity ausente ou inválida descarta a linha sem enviar", async () => {
+  const amb = criarAmbiente({ env: ENV_MARKETING });
+  await preparar(amb);
+  const listas = [
+    [{ name: "Sem quantity" }],
+    [{ name: "Zero", quantity: 0 }],
+    [{ name: "Negativa", quantity: -1 }],
+    [{ name: "Decimal", quantity: 1.5 }],
+    [{ name: "Texto decimal", quantity: "2.5" }],
+    [{ name: "Não numérica", quantity: "abc" }],
+    [{ name: "Mista", quantity: 1 }, { name: "Faltando" }],
+  ];
+  const checkouts = listas.map((products, i) =>
+    criarCheckout({
+      id: 526 + i,
+      contact_email: `invalido${i}@exemplo.com`,
+      contact_phone: `21 9600000${String(i).padStart(2, "0")}`,
+      products,
+    }),
+  );
+  servirNuvemshopMarketing(amb.rede, {
+    checkouts,
+    clientes: checkouts.map((checkout) =>
+      criarCliente({
+        email: checkout.contact_email,
+        accepts_marketing: true,
+      }),
+    ),
+    pedidos: [],
+  });
+  const graph = servirGraph(amb);
+  servirTelegram(amb.rede);
+
+  await rodarCiclo(amb.ctx);
+
+  assert.equal(graph.marketing.length, 0);
+  for (const checkout of checkouts) {
+    const linha = amb.banco.um<any>(
+      "SELECT situacao, custo FROM avisos WHERE chave = ?",
+      `checkout:${checkout.id}`,
+    );
+    assert.equal(linha?.situacao, "descartado");
+    assert.equal(Number(linha?.custo), 0);
+  }
+});
+
+test("carrinho: modelo usa a quantidade da releitura, não da gravação", async () => {
+  const checkout = criarCheckout({
+    id: 534,
+    products: [{ name: "Oversized X", quantity: 1 }],
+  });
+  const { graph } = await cicloCarrinho(checkout, {
+    "534": {
+      ...checkout,
+      products: [{ name: "Oversized X", quantity: 2 }],
+    },
+  });
+
+  assert.equal(graph.marketing.length, 1);
+  assert.equal(
+    graph.marketing[0].corpo.template.name,
+    "carrinho_abandonado_combo",
+  );
+});
+
+test("carrinho: ciclo seguinte depois do envio não reenvia o mesmo checkout", async () => {
+  const { amb, graph } = await cicloCarrinho(
+    criarCheckout({
+      id: 535,
+      products: [{ name: "Oversized X", quantity: 1 }],
+    }),
+  );
+
+  assert.equal(graph.marketing.length, 1);
+  assert.equal(
+    amb.banco.um<any>("SELECT situacao FROM avisos WHERE chave = 'checkout:535'")
+      ?.situacao,
+    "enviado",
+  );
+
+  amb.avancar(16 * 60_000);
+  await rodarCiclo(amb.ctx);
+
+  assert.equal(graph.marketing.length, 1);
+  assert.equal(
+    amb.banco.um<{ total: number }>(
+      "SELECT COUNT(*) AS total FROM avisos WHERE chave = 'checkout:535'",
+    )?.total,
+    1,
+  );
+});
+
+test("carrinho: nos dois modelos, corpo tem dois parâmetros e os dois botões de hoje", async () => {
+  const casos = [
+    {
+      id: 580,
+      quantity: 1,
+      modelo: "carrinho_abandonado_1_peca",
+      parametros: ["Maria", "Oversized X"],
+    },
+    {
+      id: 581,
+      quantity: 2,
+      modelo: "carrinho_abandonado_combo",
+      parametros: ["Maria", "Oversized X"],
+    },
+  ];
+  for (const caso of casos) {
+    const amb = criarAmbiente({ env: ENV_MARKETING });
+    await preparar(amb);
+    servirNuvemshopMarketing(amb.rede, {
+      checkouts: [
+        criarCheckout({
+          id: caso.id,
+          products: [{ name: "Oversized X", quantity: caso.quantity }],
+          abandoned_checkout_url: `https://nbgstore.com.br/checkouts/${caso.id}`,
+        }),
+      ],
+      clientes: [criarCliente({ accepts_marketing: true })],
+      pedidos: [],
+    });
+    const graph = servirGraph(amb);
+    servirTelegram(amb.rede);
+
+    await rodarCiclo(amb.ctx);
+
+    assert.equal(graph.marketing.length, 1);
+    const envio = graph.marketing[0];
+    assert.equal(envio.corpo.template.name, caso.modelo);
+    assert.equal(componenteBody(envio.corpo)?.parameters?.length, 2);
+    assert.deepEqual(parametrosBody(envio.corpo), caso.parametros);
+    const botoes = (envio.corpo.template.components ?? []).filter(
+      (c: any) => c.type === "button",
+    );
+    assert.equal(botoes.length, 2);
+    const botaoUrl = botoes.find((c: any) => String(c.index) === "0");
+    assert.ok(botaoUrl, "deve ter botão url no índice 0");
+    assert.equal(botaoUrl.sub_type, "url");
+    assert.equal(botaoUrl.parameters?.[0]?.text, `checkouts/${caso.id}`);
+    const botaoSair = botoes.find((c: any) => String(c.index) === "1");
+    assert.ok(botaoSair, "deve ter botão quick_reply no índice 1");
+    assert.equal(botaoSair.sub_type, "quick_reply");
+    const parametroSair =
+      botaoSair.parameters?.find((p: any) => p.payload !== undefined) ??
+      botaoSair.parameters?.[0];
+    assert.equal(parametroSair?.payload ?? parametroSair?.text, "SAIR");
+  }
 });
 
 test("carrinho com URL de abandono vazia ou sem https é descartado", async () => {
@@ -2905,7 +3183,10 @@ test("defeito b: ciclo cheio com carrinho, avaliação e entregas fica em até 4
     25,
   );
   assert.equal(graph.marketing.length, 1);
-  assert.equal(graph.marketing[0].corpo.template.name, "carrinho_lembrete");
+  assert.equal(
+    graph.marketing[0].corpo.template.name,
+    "carrinho_abandonado_1_peca",
+  );
   assert.equal(
     graph.mensagens.filter((m) => m.corpo?.template?.name === "avaliacao_pedido").length,
     1,

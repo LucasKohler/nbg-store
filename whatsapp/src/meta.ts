@@ -64,9 +64,16 @@ export function montarModelo(aviso: Aviso, config: Config): Modelo | null {
         name: "avaliacao_pedido",
         parametros: [nome, aviso.pedido],
       };
-    case "carrinho":
+    case "carrinho": {
+      const pecas = aviso.pecas;
+      if (typeof pecas !== "number" || !Number.isInteger(pecas) || pecas <= 0) {
+        return null;
+      }
       return {
-        name: "carrinho_lembrete",
+        name:
+          pecas === 1
+            ? "carrinho_abandonado_1_peca"
+            : "carrinho_abandonado_combo",
         parametros: [nome, aviso.produtos ?? ""],
         botoes: [
           {
@@ -81,6 +88,7 @@ export function montarModelo(aviso: Aviso, config: Config): Modelo | null {
           },
         ],
       };
+    }
     default:
       return null;
   }

@@ -21,6 +21,7 @@ export interface Aviso {
   instrucoes?: string;
   produtos?: string;
   linkCheckout?: string;
+  pecas?: number;
 }
 
 export interface Checkout {
@@ -74,6 +75,7 @@ export interface Envio {
 
 export interface ProdutoPedido {
   name?: string | null;
+  quantity?: number | string | null;
   [chave: string]: unknown;
 }
 

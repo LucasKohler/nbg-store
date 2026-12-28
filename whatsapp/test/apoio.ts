@@ -567,7 +567,7 @@ export interface CheckoutFalso {
   abandoned_checkout_url?: string | null;
   created_at?: string | null;
   completed_at?: string | null;
-  products?: { name?: string | null }[] | null;
+  products?: { name?: string | null; quantity?: number | string | null }[] | null;
   [chave: string]: unknown;
 }
 
@@ -581,7 +581,7 @@ export function criarCheckout(parcial: Partial<CheckoutFalso> = {}): CheckoutFal
     abandoned_checkout_url: "https://nbgstore.com.br/checkouts/5001",
     created_at: "2026-12-20T11:00:00+0000",
     completed_at: null,
-    products: [{ name: "Oversized Scorpion P" }],
+    products: [{ name: "Oversized Scorpion P", quantity: 1 }],
     ...parcial,
   };
 }
