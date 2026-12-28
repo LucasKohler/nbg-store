@@ -27,10 +27,29 @@ export async function montar(area, k) {
   const { criar, por, parametros, ir, cabecalho, filtroDePeriodo, cartao, vazio, buscarJson } = k
   const comparado = criar('span')
   const grade = criar('div', { class: 'grade' }, cartao('Visitas do site', { classe: 'c12' }, vazio('Buscando no Google Analytics. Um ano inteiro pode levar uns 20 segundos.')))
-  por(area, cabecalho('Analytics', filtroDePeriodo(parametros, ir, { canal: false, anterior: comparado })), grade)
+  const doGoogle = criar('div', { class: 'grade' })
+  por(area, cabecalho('Analytics', filtroDePeriodo(parametros, ir, { canal: false, anterior: comparado })), grade, doGoogle)
   // O Google demora: a tela abre antes, com o filtro já valendo
   const consulta = new URLSearchParams([...parametros].filter(([chave]) => chave === 'de' || chave === 'ate'))
   buscar(buscarJson, String(consulta)).then((v) => mostrar(v, grade, comparado, k))
+  buscarJson(`/api/buscas?${consulta}`).catch(() => ({ estado: 'falhou' })).then((b) => por(doGoogle, mostrarBuscas(b, k)))
+}
+
+/** Vem de outro serviço do Google: se ele falhar, o resto da tela continua. */
+function mostrarBuscas(b, { criar, cartao, vazio, tabela, margem, numero, plural, data }) {
+  const quadro = (...partes) => cartao('Buscas no Google que mostram o site', { classe: 'c12', lado: 'só a busca normal, sem anúncio' }, ...partes)
+  if (b.estado === 'sem_acesso') return quadro(vazio('Falta conectar o Google Search Console.'))
+  if (b.estado !== 'ok') return quadro(vazio('O Google Search Console não respondeu agora. Recarregue daqui a pouco.'))
+  if (!b.total) return quadro(vazio('O Google ainda não tem dado deste período. Ele leva de 2 a 3 dias para fechar um dia.'))
+  const posicao = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+  const lista = (legenda, titulo, linhas, nome) => tabela(legenda, [[titulo], ['Cliques', true], ['Apareceu', true], ['Cliques por aparição', true], ['Posição média', true]],
+    linhas.map((l) => [criar('span', { class: 'quebra' }, nome(l.nome)), numero(l.cliques), numero(l.vezes), margem(l.vezes ? l.cliques / l.vezes : null), posicao(l.posicao)]))
+  const endereco = (texto) => { try { const { pathname } = new URL(texto); return PAGINAS[pathname] ?? decodeURI(pathname) } catch { return texto } }
+  return quadro(
+    criar('div', { class: 'linha-valor' }, criar('p', { class: 'kpi' }, numero(b.total.cliques)), criar('p', {}, `${b.total.cliques === 1 ? 'clique' : 'cliques'}, em ${plural(b.total.vezes, 'aparição', 'aparições')}, na posição média ${posicao(b.total.posicao)}`)),
+    b.buscas.length > 0 && lista('Buscas no Google', 'Busca', b.buscas, (n) => n),
+    b.paginas.length > 0 && criar('details', {}, criar('summary', {}, 'Ver por página'), lista('Páginas que aparecem no Google', 'Página', b.paginas, endereco)),
+    criar('p', { class: 'apagado' }, `${b.ate ? `Dados até ${data(b.ate)}. ` : ''}O Google leva de 2 a 3 dias para fechar um dia e esconde as buscas muito raras, então as linhas somam menos que o total.`))
 }
 
 function mostrar(v, grade, comparado, { criar, por, comparacao, cartao, vazio, variacao, barras, colunas, tabela, faltaConectar, dinheiro, margem, numero, plural, diaCurto, ESTADOS }) {

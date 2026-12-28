@@ -5,6 +5,7 @@ import { executarFila } from "./fila.ts";
 import { ErroCampo, json } from "./http.ts";
 import { atenderMcp } from "./mcp.ts";
 import { ajustes } from "./rotas/ajustes.ts";
+import { buscas } from "./rotas/buscas.ts";
 import { carrinhos } from "./rotas/carrinhos.ts";
 import { clientes } from "./rotas/clientes.ts";
 import { consulta } from "./rotas/consulta.ts";
@@ -18,7 +19,7 @@ import { redes } from "./rotas/redes.ts";
 import { visitas } from "./rotas/visitas.ts";
 import { TAREFAS } from "./tarefas.ts";
 
-const ROTAS: Rota[] = [consulta, clientes, ajustes, gastos, fechamento, frete, conteudo, importar, visitas, estatisticas, carrinhos, redes];
+const ROTAS: Rota[] = [consulta, clientes, ajustes, gastos, fechamento, frete, conteudo, importar, visitas, estatisticas, carrinhos, redes, buscas];
 interface Arquivos { fetch(req: Request): Promise<Response> }
 
 const PROTECAO = {

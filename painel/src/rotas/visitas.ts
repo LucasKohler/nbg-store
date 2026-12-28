@@ -26,7 +26,7 @@ const base64Url = (dados: string | ArrayBuffer) => {
 };
 
 /** Troca a chave da conta de serviço por um acesso de uma hora, só de leitura. */
-async function entrar(ctx: Contexto): Promise<string> {
+export async function entrar(ctx: Contexto, servico: string, escopo: string): Promise<string> {
   const agora = Math.floor(ctx.agora().getTime() / 1000);
   let pedido: string;
   try {
@@ -35,19 +35,19 @@ async function entrar(ctx: Contexto): Promise<string> {
     const chave = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
     const partes = [
       { alg: "RS256", typ: "JWT" },
-      { iss: conta.client_email, scope: "https://www.googleapis.com/auth/analytics.readonly", aud: ENTRADA, iat: agora, exp: agora + 3600 },
+      { iss: conta.client_email, scope: `https://www.googleapis.com/auth/${escopo}`, aud: ENTRADA, iat: agora, exp: agora + 3600 },
     ].map((p) => base64Url(JSON.stringify(p))).join(".");
     pedido = `${partes}.${base64Url(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", chave, new TextEncoder().encode(partes)))}`;
   } catch {
     // A mensagem original poderia trazer um pedaço da chave
-    throw new ErroServico("analytics", "chave");
+    throw new ErroServico(servico, "chave");
   }
-  const resposta = await chamar(ctx, "analytics", ENTRADA, {
+  const resposta = await chamar(ctx, servico, ENTRADA, {
     method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: pedido }),
   });
-  if (!resposta.ok) throw new ErroServico("analytics", `entrada ${resposta.status}`);
-  const { access_token } = await lerJson("analytics", resposta) ?? {};
-  if (!access_token) throw new ErroServico("analytics", "formato");
+  if (!resposta.ok) throw new ErroServico(servico, `entrada ${resposta.status}`);
+  const { access_token } = await lerJson(servico, resposta) ?? {};
+  if (!access_token) throw new ErroServico(servico, "formato");
   return access_token;
 }
 
@@ -130,7 +130,7 @@ async function resultado(ctx: Contexto, url: URL) {
   const evento = (...values: string[]) => ({ dimensionFilter: { filter: { fieldName: "eventName", inListFilter: { values } } } });
   const GERAL = ["sessions", "totalUsers", "ecommercePurchases", "screenPageViews", "userEngagementDuration"];
   const VISITA = ["sessions", "ecommercePurchases"];
-  const token = await entrar(ctx);
+  const token = await entrar(ctx, "analytics", "analytics.readonly");
   const [agora, pedidos, [geral, antes, dias, eventos, compras, canais, origens, campanhas, paginas, entradas, buscas, aparelhos, estados, cidades, horas, retorno]] = await Promise.all([
     agoraNoSite(ctx, token),
     // Folga nas pontas: a compra perto da meia-noite pode ter o pedido no dia vizinho

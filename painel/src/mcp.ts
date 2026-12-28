@@ -2,6 +2,7 @@
 import type { Contexto, Rota } from "./tipos.ts";
 import { buscarCliente, pedidoDoCliente } from "./atendimento.ts";
 import { ErroCampo, json } from "./http.ts";
+import { buscas } from "./rotas/buscas.ts";
 import { carrinhos } from "./rotas/carrinhos.ts";
 import { clientes } from "./rotas/clientes.ts";
 import { consulta } from "./rotas/consulta.ts";
@@ -69,6 +70,7 @@ const FERRAMENTAS: Ferramenta[] = [
   { nome: "post", descricao: "Um post, com todas as leituras, a média da rede e as peças ligadas.", parametros: { id: "O id que vem em `conteudo`" }, obrigatorio: "id", executar: tela(conteudo, "/api/conteudo/post") },
   { nome: "redes", descricao: "As contas nas redes: seguidores, alcance, cliques e público do Instagram, e inscritos do YouTube. Traz também a mediana de views por horário, dia da semana e formato, de todos os posts lidos, e não só do período. Mediana null tem menos de 20 posts.", parametros: PERIODO, executar: tela(redes, "/api/redes") },
   { nome: "gastos", descricao: "Gastos fixos e anúncios lançados em um mês.", parametros: { mes: "AAAA-MM" }, executar: tela(gastos, "/api/gastos") },
+  { nome: "buscas_google", descricao: "O que as pessoas buscaram no Google antes de ver o site: cliques, vezes em que apareceu e posição média, por busca e por página. O Google leva de 2 a 3 dias para fechar um dia, e esconde buscas raras.", parametros: PERIODO, executar: tela(buscas, "/api/buscas") },
   { nome: "analytics", descricao: "Visitas ao site pelo Google Analytics: origens, campanhas, páginas, buscas, aparelhos, lugares, horários e etapas até a compra. Guardado por 10 minutos.", parametros: PERIODO, executar: analytics },
 ];
 
