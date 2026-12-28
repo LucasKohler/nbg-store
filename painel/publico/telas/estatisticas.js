@@ -14,7 +14,7 @@ export async function montar(area, k) {
   const quantas = (n) => (n === 5 ? '5 ou mais peças' : plural(n, 'peça', 'peças'))
 
   const dosPedidos = e.pedidos ? [
-    kpi('Valor médio do pedido', dinheiro(e.valor.medio), plural(e.pedidos, 'pedido', 'pedidos')),
+    kpi('Valor médio do pedido', dinheiro(e.valor.medio), plural(e.valor.casos, 'pedido', 'pedidos'), e.valor.casos < e.pedidos && `, e ${numero(e.pedidos - e.valor.casos)} sem valor conhecido`),
     kpi('Pedido do meio', e.valor.mediano === null ? POUCOS : dinheiro(e.valor.mediano), e.valor.mediano === null ? plural(e.valor.casos, 'pedido', 'pedidos') : 'metade dos pedidos vale isso ou menos'),
     kpi('Peças por pedido', decimal(e.pecasPorPedido)),
     cartao('Pedidos por quantidade de peças', { classe: 'c12', lado: 'para ver se o desconto por quantidade compensa' }, tabela('Resultado por quantidade de peças no pedido', [['No pedido'], ['Pedidos', true], ['Vendas', true], ['Valor médio', true], ['Lucro', true], ['Margem', true]],
@@ -35,7 +35,7 @@ export async function montar(area, k) {
   const doEnvio = cartao('Do pagamento ao envio', {},
     criar('p', { class: 'kpi' }, envio.mediana === null ? POUCOS : emDias(envio.mediana)),
     apagado(envio.mediana === null ? `${plural(envio.casos, 'pedido enviado', 'pedidos enviados')} com a data certa. A conta precisa de 20.` : `metade dos ${numero(envio.casos)} pedidos saiu em até esse tempo`),
-    envio.casos > 0 && barras([['Até 3 dias', faixas.ate3], ['De 4 a 7 dias', faixas.ate7], ['De 8 a 15 dias', faixas.ate15], ['Mais de 15 dias', faixas.mais15]].map(([nome, n]) => [nome, plural(n, 'pedido', 'pedidos'), n])),
+    envio.casos > 0 && barras([['Até 3 dias', faixas.ate3], ['Mais de 3, até 7 dias', faixas.ate7], ['Mais de 7, até 15 dias', faixas.ate15], ['Mais de 15 dias', faixas.mais15]].map(([nome, n]) => [nome, plural(n, 'pedido', 'pedidos'), n])),
     envio.foraDaConta > 0 && apagado(`A Nuvemshop não informa o dia do envio. Por isso ${plural(envio.foraDaConta, 'pedido', 'pedidos')} do site, de antes de ${data(envio.siteDesde)}, ${envio.foraDaConta === 1 ? 'fica' : 'ficam'} de fora.`))
   const aEnviar = cartao('Esperando envio agora', {}, criar('p', { class: 'kpi' }, numero(envio.esperando.pedidos)),
     envio.esperando.pedidos > 0 && [apagado(`O mais antigo foi pago há ${plural(envio.esperando.maisAntigoEmDias, 'dia', 'dias')}.`), criar('p', {}, criar('a', { href: para('pedidos', { situacao: 'pago', de: envio.esperando.desde, ate: hojeAqui() }) }, 'Ver esses pedidos'))])
