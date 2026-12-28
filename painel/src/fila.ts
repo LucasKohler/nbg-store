@@ -8,8 +8,11 @@ export const NOMES: Record<string, string> = {
   "nuvemshop-produtos": "Produtos do site",
   "nuvemshop-clientes": "Histórico de clientes",
   "nuvemshop-telefones": "Telefones para o atendimento",
+  "nuvemshop-carrinhos": "Carrinhos abandonados",
   youtube: "YouTube",
+  "youtube-conta": "Seguidores do YouTube",
   instagram: "Instagram",
+  "instagram-conta": "Seguidores e público do Instagram",
   recalculo: "Recálculo do lucro",
 };
 // Menor que o intervalo do cron, para uma execução interrompida voltar já no ciclo seguinte

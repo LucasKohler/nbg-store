@@ -11,6 +11,8 @@ export interface Leitura {
   publicadoEm: string | null;
   titulo: string | null;
   link: string;
+  /** 'reel', 'carrossel', 'foto', 'video', 'ate_3min' ou 'mais_3min' */
+  formato?: string | null;
   /** Métrica que a rede não informou fica de fora ou nula, nunca zero. */
   metricas: Partial<Record<Metrica, number | null>>;
   /** Faltou uma parte por erro: o que veio é gravado, e o post é lido de novo no próximo ciclo. */
@@ -34,11 +36,11 @@ export async function gravarLeituras(ctx: Contexto, leituras: Leitura[], autor: 
   const dados = JSON.stringify(leituras);
   await ctx.banco.batch([
     ctx.banco.prepare(`
-      insert into posts (id, rede, publicado_em, titulo, link, lido_em)
-      select ${["id", "rede", "publicadoEm", "titulo", "link"].map(campo).join(", ")}, case when ${campo("incompleta")} then null else ? end from json_each(?) where true
+      insert into posts (id, rede, publicado_em, titulo, link, formato, lido_em)
+      select ${["id", "rede", "publicadoEm", "titulo", "link", "formato"].map(campo).join(", ")}, case when ${campo("incompleta")} then null else ? end from json_each(?) where true
       on conflict (id) do update set
         publicado_em = coalesce(excluded.publicado_em, posts.publicado_em), titulo = coalesce(excluded.titulo, posts.titulo),
-        link = excluded.link, lido_em = excluded.lido_em`).bind(agora.toISOString(), dados),
+        link = excluded.link, formato = coalesce(excluded.formato, posts.formato), lido_em = excluded.lido_em`).bind(agora.toISOString(), dados),
     ctx.banco.prepare(`
       insert into medidas (post_id, dia, ${METRICAS.join(", ")}, digitado_por)
       select ${campo("id")}, ?, ${METRICAS.map((m) => campo(`metricas.${m}`)).join(", ")}, ? from json_each(?) where true
@@ -62,4 +64,17 @@ export async function filtrarParaLer<T extends { id: string; publicadoEm: string
     // Seis dias: a leitura roda a cada 23 horas e não pode passar de sete
     return agora.getTime() - Date.parse(lido) >= 6 * DIA;
   });
+}
+
+export interface MedidaDaConta { dia: string; metrica: string; /** Uma parte do número, como a idade */ recorte?: string; valor: number | null }
+
+/** O que a rede não informou fica de fora, e nunca vira zero. */
+export async function gravarContas(ctx: Contexto, rede: string, medidas: MedidaDaConta[]): Promise<void> {
+  const dados = JSON.stringify(medidas.filter((m) => m.valor !== null).map((m) => ({ recorte: "", ...m })));
+  // A divisão nova do dia troca a anterior inteira: um grupo que saiu dela não pode ficar
+  await ctx.banco.batch([ctx.banco.prepare(`
+    delete from medidas_conta where rede = ? and recorte <> '' and (dia, metrica) in (select ${campo("dia")}, ${campo("metrica")} from json_each(?) where ${campo("recorte")} <> '')`).bind(rede, dados),
+  ctx.banco.prepare(`
+    insert into medidas_conta (rede, dia, metrica, recorte, valor) select ?, ${["dia", "metrica", "recorte", "valor"].map(campo).join(", ")} from json_each(?) where true
+    on conflict (rede, metrica, recorte, dia) do update set valor = excluded.valor`).bind(rede, dados)]);
 }

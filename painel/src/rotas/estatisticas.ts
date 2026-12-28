@@ -1,13 +1,11 @@
 import type { Contexto, Rota } from "../tipos.ts";
-import { soma } from "../calculo.ts";
+import { mediana, soma, taxa } from "../calculo.ts";
 import { DIA, diaDe, inicioDoDia, somarDias } from "../datas.ts";
 import { json, lerCanal, periodo } from "../http.ts";
 import type { Item, Pedido } from "../somas.ts";
 import { VENDIDOS, ler, lerVendas, somarPecas, somarPedidos, vendido } from "../somas.ts";
 import { preparandoClientes } from "./clientes.ts";
 
-/** Com menos casos que isto, uma taxa ou mediana muda demais com um pedido só. */
-const MINIMO = 20;
 const MINIMO_DO_PAR = 3;
 const DIAS_DA_VOLTA = 90;
 const MAXIMO_DE_PECAS = 10;
@@ -17,13 +15,6 @@ const MAXIMO_DE_PECAS = 10;
  */
 const ENVIO_DO_SITE_DESDE = "2026-12-26";
 
-const taxa = (parte: number, casos: number) => ({ casos, parte, taxa: casos < MINIMO ? null : parte / casos });
-function mediana(valores: number[]) {
-  const casos = valores.length;
-  if (casos < MINIMO) return { casos, mediana: null };
-  const ordem = [...valores].sort((a, b) => a - b);
-  return { casos, mediana: (ordem[Math.floor((casos - 1) / 2)] + ordem[Math.floor(casos / 2)]) / 2 };
-}
 const emDias = (de: string, ate: string) => (Date.parse(ate) - Date.parse(de)) / DIA;
 const unidades = (itens: Item[]) => soma(itens.map((i) => i.quantidade));
 

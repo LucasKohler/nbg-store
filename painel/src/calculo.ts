@@ -63,3 +63,13 @@ export function ratear(total: Centavos, pesos: number[]): Centavos[] {
   }
   return partes.map((parte) => parte * sinal || 0);
 }
+
+/** Com menos casos que isto, uma taxa ou mediana muda demais com um caso só. */
+const MINIMO = 20;
+export const taxa = (parte: number, casos: number) => ({ casos, parte, taxa: casos < MINIMO ? null : parte / casos });
+export function mediana(valores: number[]) {
+  const casos = valores.length;
+  if (casos < MINIMO) return { casos, mediana: null };
+  const ordem = [...valores].sort((a, b) => a - b);
+  return { casos, mediana: (ordem[Math.floor((casos - 1) / 2)] + ordem[Math.floor(casos / 2)]) / 2 };
+}
