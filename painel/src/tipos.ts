@@ -26,6 +26,9 @@ export interface Config {
   youtubeChave: string;
   youtubeCanal: string;
   instagramToken: string;
+  metaAnunciosToken: string;
+  /** O número da conta de anúncios, sem o "act_" */
+  metaAnunciosConta: string;
   /** JSON da conta de serviço do Google, como o Google entrega */
   analyticsConta: string;
   analyticsPropriedade: string;

@@ -66,6 +66,7 @@ Rode os comandos dentro de `painel/`.
 | `NUVEMSHOP_TOKEN` | Aplicativo sob medida da loja, só com leitura de pedidos e de produtos |
 | `YOUTUBE_CHAVE` | Google Cloud, chave restrita à YouTube Data API v3 |
 | `INSTAGRAM_TOKEN` | App da Meta com o "Unified login" e a permissão `instagram_manage_insights`, em Generate access tokens. Autorize só a conta da loja. Não vence |
+| `META_ANUNCIOS_TOKEN` | O mesmo app da Meta, com um usuário do sistema que só vê o desempenho da conta de anúncios de `META_ANUNCIOS_CONTA`, e só a permissão `ads_read`. Sem ele, o gasto da Meta continua digitado |
 | `ANALYTICS_CONTA` | Google Cloud, com a Google Analytics Data API ativa: o arquivo JSON inteiro da chave de uma conta de serviço sem papel no projeto. No Analytics, dê a ela só a função Leitor na propriedade de `ANALYTICS_PROPRIEDADE` |
 | `CIFRA_CHAVE` | 32 bytes aleatórios, por exemplo `openssl rand -base64 32`. Gera o código dos clientes |
 | `TELEGRAM_BOT_TOKEN` | Bot que manda os avisos |
@@ -82,7 +83,7 @@ Rode os comandos dentro de `painel/`.
 - O imposto incide sobre o valor das peças, sem o frete. Confirmar com o contador.
 - A Nuvemshop não diz se um estorno parcial foi da peça ou do frete. O painel trata como da peça.
 - Se a loja não informar o frete pago pelo cliente, ou o valor de um estorno, o pedido fica incompleto e fora das vendas, porque não dá para separar o que foi das peças.
-- Gastos fixos e anúncios são digitados em **Financeiro > Gastos e anúncios**. O painel não lê o gerenciador de anúncios.
+- Gastos fixos e anúncios são digitados em **Financeiro > Gastos e anúncios**. Só o gasto da conta de `META_ANUNCIOS_CONTA` é lido sozinho; no mês em que ela gastou, o digitado como Meta não soma. O que foi gasto por outra conta entra como "Outra".
 - Cada gasto entra na proporção dos dias do período, e não na data em que foi pago.
 
 ## Importar o que não tem leitura automática
