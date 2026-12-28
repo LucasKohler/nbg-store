@@ -62,6 +62,9 @@ test("um par de peças aparece com 3 pedidos, e dois tamanhos da mesma peça nã
   vezes(3, (i) => pedido(t, { pecas: i ? [["a", 1], ["b", 2]] : [["b", 1], ["a", 1], ["a", 1]] }));
   vezes(2, () => pedido(t, { pecas: [["a", 1], ["c", 1]] }));
   assert.deepEqual((await ver(t)).juntas, [{ pecas: [{ id: "a", nome: "Peça a" }, { id: "b", nome: "Peça b" }], pedidos: 3 }]);
+  // Todo par que atinge o mínimo aparece, por mais que sejam
+  vezes(3, () => pedido(t, { pecas: ["p", "q", "r", "s", "u", "v"].map((p) => [p, 1]) }));
+  assert.equal((await ver(t)).juntas.length, 16);
 });
 
 test("com menos de 20 casos vem a quantidade sem a taxa nem a mediana, e com 20 elas aparecem", async () => {
@@ -75,6 +78,13 @@ test("com menos de 20 casos vem a quantidade sem a taxa nem a mediana, e com 20 
   e = await ver(t);
   assert.deepEqual([e.pedidos, e.valor.mediano], [20, 5950]);
   assert.deepEqual(e.problemas, { naoPagos: { casos: 22, parte: 1, taxa: 1 / 22 }, cancelados: { casos: 21, parte: 1, taxa: 1 / 21 }, devolvidos: { casos: 21, parte: 2, taxa: 2 / 21 } });
+});
+
+test("cancelado e devolvido contam pelo dia do pagamento, como as vendas, e não pago pelo dia do pedido", async () => {
+  const t = preparar();
+  pedido(t, { situacao: "devolvido", criado: "2026-11-30T12:00:00.000Z", pago: "2026-12-01T12:00:00.000Z" });
+  const { problemas, pedidos } = await ver(t);
+  assert.deepEqual([pedidos, problemas.devolvidos.parte, problemas.devolvidos.casos, problemas.naoPagos.casos], [1, 1, 1, 0]);
 });
 
 test("pedidos por quantidade de peças juntam 5 ou mais, e o que não tem lucro calculado fica dito", async () => {
@@ -108,7 +118,7 @@ test("o prazo de envio do site só conta o que o painel viu sair, e a Shopee con
   vezes(10, () => pedido(t, { canal: "shopee", pago: "2026-12-10T12:00:00.000Z", enviado: "2026-12-16T12:00:00.000Z", situacao: "enviado" }));
   pedido(t, { pago: "2027-01-22T12:00:00.000Z" });
   const { envio } = await ver(t, "de=2026-12-01&ate=2027-01-31");
-  assert.deepEqual(envio, { casos: 20, mediana: 4, siteDesde: "2026-12-26", foraDaConta: 1, faixas: { ate3: 10, ate7: 10, ate15: 0, mais15: 0 }, esperando: { pedidos: 1, maisAntigoEmDias: 10 } });
+  assert.deepEqual(envio, { casos: 20, mediana: 4, siteDesde: "2026-12-26", foraDaConta: 1, faixas: { ate3: 10, ate7: 10, ate15: 0, mais15: 0 }, esperando: { pedidos: 1, desde: "2027-01-22", maisAntigoEmDias: 10 } });
 });
 
 test("o canal filtra tudo, e filtro inválido é recusado", async () => {
@@ -138,6 +148,8 @@ for (const largura of [360, 1280]) test(`a tela diz "poucos dados" com a quantid
   assert.match(await cartao("Voltaram em 90 dias"), /poucos dados 0 de 0 clientes/);
   assert.match(await cartao("Quem dá o lucro"), /80% do lucro/);
   assert.match(await cartao("Compradas juntas"), /Nenhum par/);
+  const link = p.getByRole("link", { name: "Ver esses pedidos" });
+  assert.match(await link.getAttribute("href"), /^#pedidos\?.*de=2026-1[12]-\d\d.*situacao=pago/);
   assert.equal(await p.locator("nav [aria-current]", { hasText: "Estatísticas" }).count(), 2);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desliza de lado");
 });

@@ -10,7 +10,7 @@ import { preparandoClientes } from "./clientes.ts";
 const MINIMO = 20;
 const MINIMO_DO_PAR = 3;
 const DIAS_DA_VOLTA = 90;
-const MAXIMO = 10;
+const MAXIMO_DE_PECAS = 10;
 /**
  * A loja não informa o dia do envio: nos pedidos lidos já enviados, `enviado_em` é a entrega ou a última mudança.
  * Só vale para o pedido que o painel viu sair, e ele lê a loja sem parar desde este dia.
@@ -55,7 +55,7 @@ function compradasJuntas(itens: Map<string, Item[]>) {
       pares.set(chave, par);
     }));
   }
-  return [...pares.values()].filter((p) => p.pedidos >= MINIMO_DO_PAR).sort((a, b) => b.pedidos - a.pedidos).slice(0, MAXIMO);
+  return [...pares.values()].filter((p) => p.pedidos >= MINIMO_DO_PAR).sort((a, b) => b.pedidos - a.pedidos);
 }
 
 /** Quanto cada peça pesa no lucro. A base são as que deram lucro: com prejuízo no meio, as partes passariam de 100%. */
@@ -67,7 +67,7 @@ function pesoNoLucro(pedidos: Pedido[], itens: Map<string, Item[]>) {
   let somado = 0;
   const lista = comLucro.map((p) => ({ id: p.id, nome: p.nome, unidades: p.unidades, lucro: p.lucro, parte: p.lucro / total, acumulado: (somado += p.lucro) / total }));
   return {
-    total, comLucro: comLucro.length, fazem80: total ? lista.findIndex((p) => p.acumulado >= 0.8) + 1 : null, lista: lista.slice(0, MAXIMO),
+    total, comLucro: comLucro.length, fazem80: total ? lista.findIndex((p) => p.acumulado >= 0.8) + 1 : null, lista: lista.slice(0, MAXIMO_DE_PECAS),
     prejuizo: { pecas: comPrejuizo.length, valor: soma(comPrejuizo.map((p) => p.lucro)) },
     unidadesForaDaConta: soma(pecas.map((p) => p.incompletas)),
   };
@@ -111,19 +111,21 @@ async function resultado(ctx: Contexto, url: URL) {
   const { de, ate } = periodo(ctx, url);
   const canal = lerCanal(url);
   const [inicio, fim] = [inicioDoDia(de), inicioDoDia(somarDias(ate, 1))];
-  const [{ pedidos, itens }, criados, esperando, preparando] = await Promise.all([
+  const [{ pedidos, itens }, criados, pagos, esperando, preparando] = await Promise.all([
     lerVendas(ctx, inicio, fim, canal),
-    ler<{ situacao: string; pago_em: string | null }>(ctx, "select situacao, pago_em from pedidos o where o.criado_em >= ?1 and o.criado_em < ?2 and (?3 = '' or o.canal = ?3)", inicio, fim, canal),
+    ler<{ pago_em: string | null }>(ctx, "select pago_em from pedidos o where o.criado_em >= ?1 and o.criado_em < ?2 and (?3 = '' or o.canal = ?3)", inicio, fim, canal),
+    // Pelo dia do pagamento, como as vendas, e com os cancelados
+    ler<{ situacao: string }>(ctx, "select situacao from pedidos o where o.pago_em >= ?1 and o.pago_em < ?2 and (?3 = '' or o.canal = ?3)", inicio, fim, canal),
     ler<{ pago_em: string }>(ctx, "select pago_em from pedidos o where o.situacao = 'pago' and o.pago_em is not null and (?1 = '' or o.canal = ?1) order by pago_em", canal),
     preparandoClientes(ctx),
   ]);
-  const pagos = criados.filter((p) => p.pago_em);
+  const maisAntigo = esperando[0]?.pago_em;
   return {
     periodo: { de, ate }, pedidos: pedidos.length, ...tamanhoDoPedido(pedidos, itens),
     juntas: compradasJuntas(itens), pecas: pesoNoLucro(pedidos, itens),
-    envio: { ...prazoDeEnvio(pedidos), esperando: { pedidos: esperando.length, maisAntigoEmDias: esperando.length ? Math.floor(emDias(esperando[0].pago_em, ctx.agora().toISOString())) : null } },
+    envio: { ...prazoDeEnvio(pedidos), esperando: { pedidos: esperando.length, desde: maisAntigo ? diaDe(maisAntigo) : null, maisAntigoEmDias: maisAntigo ? Math.floor(emDias(maisAntigo, ctx.agora().toISOString())) : null } },
     problemas: {
-      naoPagos: taxa(criados.length - pagos.length, criados.length),
+      naoPagos: taxa(criados.filter((p) => !p.pago_em).length, criados.length),
       cancelados: taxa(pagos.filter((p) => p.situacao === "cancelado").length, pagos.length),
       devolvidos: taxa(pagos.filter((p) => p.situacao === "devolvido").length, pagos.length),
     },
