@@ -71,7 +71,10 @@ export interface MedidaDaConta { dia: string; metrica: string; /** Uma parte do 
 /** O que a rede não informou fica de fora, e nunca vira zero. */
 export async function gravarContas(ctx: Contexto, rede: string, medidas: MedidaDaConta[]): Promise<void> {
   const dados = JSON.stringify(medidas.filter((m) => m.valor !== null).map((m) => ({ recorte: "", ...m })));
-  await ctx.banco.prepare(`
+  // A divisão nova do dia troca a anterior inteira: um grupo que saiu dela não pode ficar
+  await ctx.banco.batch([ctx.banco.prepare(`
+    delete from medidas_conta where rede = ? and recorte <> '' and (dia, metrica) in (select ${campo("dia")}, ${campo("metrica")} from json_each(?) where ${campo("recorte")} <> '')`).bind(rede, dados),
+  ctx.banco.prepare(`
     insert into medidas_conta (rede, dia, metrica, recorte, valor) select ?, ${["dia", "metrica", "recorte", "valor"].map(campo).join(", ")} from json_each(?) where true
-    on conflict (rede, metrica, recorte, dia) do update set valor = excluded.valor`).bind(rede, dados).run();
+    on conflict (rede, metrica, recorte, dia) do update set valor = excluded.valor`).bind(rede, dados)]);
 }

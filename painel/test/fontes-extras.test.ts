@@ -8,6 +8,7 @@ import { carrinhos } from "../src/fontes/carrinhos.ts";
 import { contaInstagram, contaYoutube } from "../src/fontes/contas.ts";
 import { instagram } from "../src/fontes/instagram.ts";
 import { youtube } from "../src/fontes/youtube.ts";
+import { gravarContas } from "../src/medidas.ts";
 import type { Chamada, Teste } from "./apoio.ts";
 import { ateOFim, preparar } from "./apoio.ts";
 
@@ -83,12 +84,20 @@ test("a conta do Instagram lê 28 dias na primeira vez, e depois só os dias nov
   assert.deepEqual([dias.length, dias[0].dia, dias.at(-1).dia], [27, "2026-11-22", "2026-12-18"]);
   const { contas } = await ver(t, "redes");
   assert.deepEqual([contas[0].seguidores, contas[0].ganho, contas[0].somas.alcance, contas[0].somas.seguiram.valor, contas[0].somas.deixaram.valor], [1200, null, { valor: 180, dias: 18 }, 90, 36]);
-  assert.deepEqual([contas[0].publico.genero, contas[0].publico.pais], [[{ nome: "M", valor: 700 }, { nome: "F", valor: 300 }], [{ nome: "BR", valor: 1100 }]]);
+  assert.deepEqual([contas[0].publico.genero, contas[0].publico.pais], [{ em: "2026-12-20", partes: [{ nome: "M", valor: 700 }, { nome: "F", valor: 300 }] }, { em: "2026-12-20", partes: [{ nome: "BR", valor: 1100 }] }]);
   t.avancar(24 * 60);
   t.chamadas.length = 0;
   assert.equal(await ateOFim(t, contaInstagram, cursor), "2026-12-20");
   assert.equal(t.fora().filter((c) => c.url.searchParams.get("metric") === "follows_and_unfollows").length, 1);
   assert.ok(t.fora().every((c) => c.metodo === "GET"));
+});
+
+test("a divisão do público lida de novo no mesmo dia troca a anterior, sem mexer nos totais", async () => {
+  const t = preparar();
+  const [dia, metrica] = ["2026-12-20", "cidade"];
+  await gravarContas(t.ctx, "instagram", [{ dia, metrica: "seguidores", valor: 9 }, { dia, metrica, recorte: "Curitiba", valor: 5 }, { dia, metrica, recorte: "Londrina", valor: 4 }]);
+  await gravarContas(t.ctx, "instagram", [{ dia, metrica, recorte: "Curitiba", valor: 6 }]);
+  assert.deepEqual(t.banco.todos("select recorte, valor from medidas_conta order by recorte"), [{ recorte: "", valor: 9 }, { recorte: "Curitiba", valor: 6 }]);
 });
 
 test("métrica recusada fica sem dado, e as outras e os posts entram normalmente", async () => {
@@ -97,7 +106,7 @@ test("métrica recusada fica sem dado, e as outras e os posts entram normalmente
   await ateOFim(t, contaInstagram);
   await ateOFim(t, instagram);
   const [conta] = (await ver(t, "redes")).contas;
-  assert.deepEqual([conta.somas.toques_no_perfil, conta.somas.alcance.valor, conta.publico.idade], [null, 180, []]);
+  assert.deepEqual([conta.somas.toques_no_perfil, conta.somas.alcance.valor, conta.publico.idade], [null, 180, { em: null, partes: [] }]);
   assert.deepEqual(t.banco.todos("select id, formato from posts"), [{ id: "instagram:1", formato: "reel" }]);
 });
 
@@ -176,7 +185,7 @@ for (const largura of [360, 1280]) test(`carrinhos, contas e melhor horário apa
   assert.match(await texto("Carrinhos abandonados"), /2 somando R\$ 179,80 .*0 outros viraram pedido.*<img src=x/);
   await cabe();
   await p.goto(`${previa.endereco}/#estatisticas?de=2026-10-01&ate=2026-10-31`);
-  await p.getByText("este período é de antes do histórico").waitFor();
+  await p.getByText("Nenhum carrinho guardado neste período").waitFor();
   // Uma métrica com menos dias, seguidores que a rede parou de informar e um empate
   teste.banco.db.exec("delete from medidas_conta where metrica = 'cliques_no_site' and dia > '2026-12-02'; update medidas_conta set dia = '2026-12-15' where metrica = 'seguidores'");
   posts(teste, 20, "2026-12-04T13:00:00+0000", 900, "carrossel");

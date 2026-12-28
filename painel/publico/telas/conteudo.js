@@ -33,16 +33,16 @@ export async function montar(area, k) {
     return criar('section', { class: 'cartao c4' }, criar('h3', { class: `ponto-cor ${r}` }, `Conta do ${REDES[r]}`),
       criar('div', {}, criar('p', { class: 'apagado' }, r === 'youtube' ? 'Inscritos' : 'Seguidores'), criar('p', { class: 'kpi' }, numero(c.seguidores)),
         c.seguidoresEm && c.seguidoresEm < (periodo.ate < hoje ? periodo.ate : hoje) && criar('p', { class: 'apagado' }, `Última leitura em ${data(c.seguidoresEm)}.`),
-        criar('p', { class: 'apagado' }, c.ganho === null ? `Crescimento: ainda sem duas leituras neste período.${c.desde ? ` Medindo desde ${data(c.desde)}.` : ''}` : `${ganho(c.ganho)} no período${c.desde > periodo.de ? `, medindo desde ${data(c.desde)}` : ''}`)),
+        criar('p', { class: 'apagado' }, c.seguidores === null ? 'A rede não informou este número até aqui.' : c.ganho === null ? `Crescimento: ainda sem duas leituras neste período.${c.desde ? ` Medindo desde ${data(c.desde)}.` : ''}` : `${ganho(c.ganho)} no período${c.desde > periodo.de ? `, medindo desde ${data(c.desde)}` : ''}`)),
       somas.length > 0 && criar('ul', { class: 'lista' }, somas.map(([nome, m]) => criar('li', {}, criar('span', {}, nome, c.somas[m].dias < dias && criar('span', { class: 'apagado' }, ` (só ${plural(c.somas[m].dias, 'dia', 'dias')})`)), criar('strong', {}, numero(c.somas[m].valor))))),
       somas.length > 0 && criar('p', { class: 'apagado' }, `Soma de ${plural(dias, 'dia lido', 'dias lidos')}. Quem viu em dias diferentes conta mais de uma vez no alcance.`))
   }
-  const publico = redes.map((r) => contas.find((c) => c.rede === r)).filter((c) => Object.values(c.publico).some((l) => l.length))
+  const publico = redes.map((r) => contas.find((c) => c.rede === r)).filter((c) => Object.values(c.publico).some((l) => l.partes.length))
   const paises = new Intl.DisplayNames('pt-BR', { type: 'region' })
   const pais = (codigo) => { try { return paises.of(codigo) } catch { return codigo } }
-  const parteDoPublico = (titulo, lista, nome, comParte) => {
+  const parteDoPublico = (titulo, { em, partes: lista }, nome, comParte) => {
     const total = lista.reduce((s, p) => s + p.valor, 0)
-    return lista.length > 0 && cartao(titulo, { lado: 'seguidores do Instagram' }, barras(lista.slice(0, 7).map((p) => [nome(p.nome), `${numero(p.valor)}${comParte ? ` · ${margem(p.valor / total)}` : ''}`, p.valor])))
+    return lista.length > 0 && cartao(titulo, { lado: `seguidores do Instagram em ${data(em)}` }, barras(lista.slice(0, 7).map((p) => [nome(p.nome), `${numero(p.valor)}${comParte ? ` · ${margem(p.valor / total)}` : ''}`, p.valor])))
   }
   /** O grupo com a maior mediana, só entre os que têm posts suficientes. */
   const melhor = (grupos, nome) => {
@@ -64,7 +64,7 @@ export async function montar(area, k) {
     atalhos('Quais posts', [['Publicados no período', endereco('posts', ''), !todos], ['Todos os posts', endereco('posts', 'todos'), todos]]),
     criar('div', { class: 'grade' }, redes.map(cartaoDaRede)),
     criar('div', { class: 'grade' }, criar('div', { class: 'cartao-topo c12' }, criar('h2', {}, 'Suas contas')), redes.map(daConta),
-      publico.flatMap((c) => [parteDoPublico('Idade do público', [...c.publico.idade].sort((a, b) => a.nome.localeCompare(b.nome)), (n) => `${n} anos`, true), parteDoPublico('Gênero do público', c.publico.genero, (n) => GENEROS[n] ?? n, true), parteDoPublico('Cidades do público', c.publico.cidade, (n) => n), parteDoPublico('Países do público', c.publico.pais, pais)]),
+      publico.flatMap((c) => [parteDoPublico('Idade do público', { ...c.publico.idade, partes: [...c.publico.idade.partes].sort((a, b) => a.nome.localeCompare(b.nome)) }, (n) => `${n} anos`, true), parteDoPublico('Gênero do público', c.publico.genero, (n) => GENEROS[n] ?? n, true), parteDoPublico('Cidades do público', c.publico.cidade, (n) => n), parteDoPublico('Países do público', c.publico.pais, pais)]),
       cartao('Quando e o que postar', { classe: 'c12', lado: 'todos os posts lidos, e não só os do período' }, comPosts.length ? [
         tabela('Melhor horário, dia e formato por rede', [['Rede'], ['Melhor horário'], ['Melhor dia'], ['Melhor formato']], comPosts.map((m) => [criar('span', { class: `ponto-cor ${m.rede}` }, REDES[m.rede]), ...grupos(m).map(([, lista, nome]) => melhor(lista, nome))])),
         criar('p', { class: 'apagado' }, 'Compara a mediana de views: metade dos posts do grupo teve isso ou mais. Só entram grupos com 20 posts ou mais, publicados há pelo menos 7 dias. É uma pista, e não uma prova: o assunto do post pesa mais.'),

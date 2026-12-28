@@ -28,7 +28,10 @@ function conta(rede: string, medidas: Medida[], publico: (Medida & { recorte: st
       const dias = dela.filter((m) => m.metrica === metrica && m.dia >= de);
       return [metrica, dias.length ? { valor: soma(dias.map((m) => m.valor)), dias: dias.length } : null];
     })),
-    publico: Object.fromEntries(PUBLICO.map((metrica) => [metrica, publico.filter((m) => m.rede === rede && m.metrica === metrica).map(({ recorte, valor }) => ({ nome: recorte, valor }))])),
+    publico: Object.fromEntries(PUBLICO.map((metrica) => {
+      const partes = publico.filter((m) => m.rede === rede && m.metrica === metrica);
+      return [metrica, { em: partes[0]?.dia ?? null, partes: partes.map(({ recorte, valor }) => ({ nome: recorte, valor })) }];
+    })),
   };
 }
 
