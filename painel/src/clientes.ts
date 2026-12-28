@@ -54,3 +54,30 @@ export function gravarCompras(ctx: Contexto, compras: Compra[]): Sentenca[] {
       on conflict (pedido_id) do update set cliente = excluded.cliente, pago_em = excluded.pago_em`).bind(lista),
   ];
 }
+
+/** DDD e número, sem o 55 e com o nono dígito, que o WhatsApp às vezes omite. Null se não for um telefone com DDD. */
+export function normalizarTelefone(texto: unknown): string | null {
+  let digitos = String(texto ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  if (digitos.length > 11 && digitos.startsWith("55")) digitos = digitos.slice(2);
+  if (/^\d{2}[6-9]\d{7}$/.test(digitos)) digitos = `${digitos.slice(0, 2)}9${digitos.slice(2)}`;
+  return /^\d{10,11}$/.test(digitos) ? digitos : null;
+}
+
+/** Null sem a senha interna: o telefone nunca é guardado às claras. */
+export const codigoDoTelefone = async (ctx: Contexto) => (ctx.config.cifraChave ? codificador(ctx.config.cifraChave, "telefone") : null);
+
+/** Guarda só o código do telefone de cada pedido. Pedido que ficou sem telefone sai. */
+export async function gravarTelefones(ctx: Contexto, brutos: any[]): Promise<void> {
+  const codificar = await codigoDoTelefone(ctx);
+  if (!codificar || !brutos.length) return;
+  const lista = JSON.stringify(await Promise.all(brutos.map(async (bruto) => {
+    const telefone = normalizarTelefone(bruto.contact_phone);
+    return { pedido: String(bruto.id), telefone: telefone && await codificar(telefone) };
+  })));
+  await ctx.banco.batch([
+    ctx.banco.prepare("delete from contatos where pedido_id in (select json_extract(value, '$.pedido') from json_each(?))").bind(lista),
+    ctx.banco.prepare(`
+      insert into contatos (pedido_id, telefone) select json_extract(value, '$.pedido'), json_extract(value, '$.telefone') from json_each(?)
+      where json_extract(value, '$.telefone') is not null`).bind(lista),
+  ]);
+}

@@ -18,6 +18,8 @@ export interface Banco {
 export interface Config {
   accessTime: string;
   accessAud: string;
+  /** O aplicativo Access dos agentes. Vazio desliga o MCP */
+  accessAudMcp: string;
   nuvemshopToken: string;
   nuvemshopLojaId: string;
   inicio: string;

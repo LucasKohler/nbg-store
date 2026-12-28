@@ -33,11 +33,11 @@ async function chaveDe(ctx: Contexto, id: string): Promise<CryptoKey | undefined
   return porId.get(id);
 }
 
-/** E-mail de quem entrou pelo Cloudflare Access, ou null se a identidade não vale. */
-export async function identificar(req: Request, ctx: Contexto): Promise<string | null> {
-  const { accessTime, accessAud } = ctx.config;
+/** E-mail de quem entrou no aplicativo `publico` do Cloudflare Access, ou null se a identidade não vale para ele. */
+export async function identificar(req: Request, ctx: Contexto, publico: string): Promise<string | null> {
+  const { accessTime } = ctx.config;
   const token = req.headers.get("cf-access-jwt-assertion");
-  if (!accessTime || !accessAud || !token) return null;
+  if (!accessTime || !publico || !token) return null;
   try {
     const partes = token.split(".");
     if (partes.length !== 3) return null;
@@ -51,7 +51,7 @@ export async function identificar(req: Request, ctx: Contexto): Promise<string |
     const dados = lerParte(partes[1]);
     const agora = ctx.agora().getTime() / 1000;
     if (dados.iss !== `https://${accessTime}`) return null;
-    if (![dados.aud].flat().includes(accessAud)) return null;
+    if (![dados.aud].flat().includes(publico)) return null;
     if (typeof dados.exp !== "number" || dados.exp <= agora) return null;
     if (typeof dados.nbf === "number" && dados.nbf > agora + 60) return null;
     return typeof dados.email === "string" && dados.email ? dados.email : null;

@@ -3,6 +3,7 @@ import { identificar } from "./acesso.ts";
 import { configDeAmbiente } from "./config.ts";
 import { executarFila } from "./fila.ts";
 import { ErroCampo, json } from "./http.ts";
+import { atenderMcp } from "./mcp.ts";
 import { ajustes } from "./rotas/ajustes.ts";
 import { clientes } from "./rotas/clientes.ts";
 import { consulta } from "./rotas/consulta.ts";
@@ -25,9 +26,13 @@ const PROTECAO = {
 };
 
 async function responder(req: Request, ctx: Contexto, arquivos: Arquivos): Promise<Response> {
-  const email = await identificar(req, ctx);
-  if (!email) return new Response("Acesso negado.", { status: 403 });
   const url = new URL(req.url);
+  // Dois logins separados: o do agente não abre as telas nem grava, e o das telas não abre o MCP
+  const { accessAud, accessAudMcp } = ctx.config;
+  const doMcp = /^\/mcp(\/|$)/.test(url.pathname);
+  const email = await identificar(req, ctx, doMcp ? accessAudMcp : accessAud);
+  if (!email || (doMcp && accessAudMcp === accessAud)) return new Response("Acesso negado.", { status: 403 });
+  if (doMcp) return atenderMcp(req, ctx, email);
   if (req.method !== "GET" && req.method !== "HEAD" && req.headers.get("origin") !== url.origin) {
     return new Response("Origem recusada.", { status: 403 });
   }

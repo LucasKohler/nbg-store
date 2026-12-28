@@ -118,7 +118,7 @@ export function preparar(config: Partial<Config> = {}, agora = "2026-12-20T15:00
   };
   teste.ctx = {
     config: { ...configDeAmbiente({
-      ACCESS_TIME: TIME, ACCESS_AUD: "publico-1", TELEGRAM_BOT_TOKEN: "segredo-telegram", TELEGRAM_CHAT_ID: "1",
+      ACCESS_TIME: TIME, ACCESS_AUD: "publico-1", ACCESS_AUD_MCP: "publico-mcp", TELEGRAM_BOT_TOKEN: "segredo-telegram", TELEGRAM_CHAT_ID: "1",
       NUVEMSHOP_TOKEN: "segredo-loja", NUVEMSHOP_LOJA_ID: "7", YOUTUBE_CHAVE: "segredo-youtube", YOUTUBE_CANAL: "UC1",
       INSTAGRAM_TOKEN: "segredo-instagram", CIFRA_CHAVE: "segredo-cifra",
     }), ...config },

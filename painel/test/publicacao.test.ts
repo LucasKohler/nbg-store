@@ -9,4 +9,5 @@ test("publicar não desliga o login: ACCESS_TIME preenchido e ACCESS_AUD fora de
   assert.match(vars.ACCESS_TIME ?? "", /^[a-z0-9-]+\.cloudflareaccess\.com$/);
   // Declarado em vars, mesmo vazio, apagaria o valor gravado com `wrangler secret put`.
   assert.equal("ACCESS_AUD" in vars, false);
+  assert.equal("ACCESS_AUD_MCP" in vars, false);
 });
