@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NBG Store — Catálogo Oversized Mobile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800..900&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #140A17;
+      --purple: #2A0F2C;
+      --paper: #F7F4EE;
+      --white: #FFFFFF;
+      --orange: #FF6600;
+      --cyan: #00B1CE;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    body {
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+      background: var(--paper);
+      color: var(--ink);
+      overflow-x: clip;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    button, input, select, a {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    a {
+      text-decoration: none;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    .pixel-step {
+      clip-path: polygon(
+        12px 0, calc(100% - 12px) 0,
+        calc(100% - 12px) 6px, calc(100% - 6px) 6px,
+        calc(100% - 6px) 12px, 100% 12px,
+        100% calc(100% - 12px), calc(100% - 6px) calc(100% - 12px),
+        calc(100% - 6px) calc(100% - 6px), calc(100% - 12px) calc(100% - 6px),
+        calc(100% - 12px) 100%, 12px 100%,
+        12px calc(100% - 6px), 6px calc(100% - 6px),
+        6px calc(100% - 12px), 0 calc(100% - 12px),
+        0 12px, 6px 12px,
+        6px 6px, 12px 6px
+      );
+    }
+
+    .pixel-step-4 {
+      clip-path: polygon(
+        4px 0, calc(100% - 4px) 0,
+        calc(100% - 4px) 4px, 100% 4px,
+        100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px),
+        calc(100% - 4px) 100%, 4px 100%,
+        4px calc(100% - 4px), 0 calc(100% - 4px),
+        0 4px, 4px 4px
+      );
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-buy {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--orange);
+      color: var(--ink);
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* =====================================================================
+       1. TOPO MOBILE
+       ===================================================================== */
+    .top-bar {
+      background: var(--ink);
+      color: var(--paper);
+      min-height: 36px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .site-header {
+      background: var(--white);
+      height: 64px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      position: relative;
+      z-index: 40;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .brand-link img {
+      height: 36px;
+      width: auto;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-only-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      background: transparent;
+      border: none;
+      color: var(--ink);
+      cursor: pointer;
+      position: relative;
+    }
+
+    .cart-count {
+      position: absolute;
+      top: 2px;
+      right: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      background: var(--orange);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .mobile-nav-drawer {
+      display: none;
+      background: var(--ink);
+      color: var(--white);
+      padding: 12px 16px 20px;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mobile-nav-drawer.open {
+      display: flex;
+    }
+
+    .mobile-nav-drawer a {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 700;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* =====================================================================
+       2. TÍTULO GIGANTE + FAIXA HORIZONTAL DE FATIAS DIAGONAIS
+       ===================================================================== */
+    .catalog-hero {
+      background: var(--ink);
+      color: var(--white);
+      padding-top: 20px;
+      overflow: hidden;
+    }
+
+    .catalog-title-wrap {
+      padding: 0 12px 18px;
+      overflow: hidden;
+    }
+
+    .catalog-giant-title {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 0.85;
+      color: var(--white);
+      white-space: nowrap;
+      font-size: 64px;
+      font-variation-settings: "wdth" 82, "wght" 900;
+      text-align: center;
+    }
+
+    .universe-filter-bar {
+      display: flex;
+      width: 100%;
+      height: 136px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      background: var(--ink);
+    }
+
+    .universe-filter-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .universe-slice {
+      flex: 0 0 auto;
+      min-width: 152px;
+      position: relative;
+      height: 100%;
+      border: none;
+      cursor: pointer;
+      overflow: hidden;
+      transform: skewX(-10deg);
+      margin: 0;
+      padding: 0;
+      text-align: left;
+    }
+
+    .universe-slice[data-universe="Todos"] {
+      min-width: 120px;
+      margin-left: -14px;
+      padding-left: 14px;
+    }
+
+    .universe-slice[data-universe="Cultura pop e heróis"] {
+      min-width: 176px;
+    }
+
+    .universe-slice:last-child {
+      margin-right: -14px;
+      padding-right: 14px;
+    }
+
+    .universe-slice + .universe-slice {
+      border-left: 3px solid var(--ink);
+    }
+
+    .universe-slice.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 8px;
+      background: var(--cyan);
+      z-index: 5;
+    }
+
+    .universe-slice-inner {
+      position: absolute;
+      inset: 0 -18px 42px;
+      transform: skewX(10deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .universe-slice-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 40%;
+      transform: scale(1.26);
+    }
+
+    .universe-slice-label {
+      position: absolute;
+      left: 14px;
+      right: 12px;
+      bottom: 10px;
+      transform: skewX(10deg);
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 14px;
+      line-height: 0.96;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 82, "wght" 900;
+      z-index: 3;
+      white-space: nowrap;
+    }
+
+    .universe-slice[data-universe="Todos"] .universe-slice-label {
+      left: 28px;
+    }
+
+    /* =====================================================================
+       3. BARRA FIXA (FILTRAR E ORDENAR)
+       ===================================================================== */
+    .sticky-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 35;
+      background: var(--paper);
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .toolbar-row {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toolbar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 16px;
+      background: var(--white);
+      color: var(--ink);
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .toolbar-btn[aria-expanded="true"] {
+      background: var(--cyan);
+    }
+
+    .sort-select {
+      min-height: 44px;
+      padding: 0 10px;
+      background: var(--white);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .toolbar-meta {
+      padding: 0 12px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .filter-drawer {
+      display: none;
+      padding: 14px 12px 18px;
+      background: var(--paper);
+      border-top: 1px solid rgba(20, 10, 23, 0.16);
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .filter-drawer.open {
+      display: flex;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .filter-group-title {
+      width: 100%;
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .filter-chip {
+      min-height: 44px;
+      padding: 0 14px;
+      background: var(--white);
+      color: var(--ink);
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .filter-chip.active {
+      background: var(--cyan);
+    }
+
+    /* =====================================================================
+       4. GRADE MOSAICO SEM BORDAS (2 COLUNAS MOBILE)
+       ===================================================================== */
+    .mosaic-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-auto-flow: dense;
+      gap: 0;
+      width: 100%;
+      background: var(--paper);
+    }
+
+    .product-card {
+      display: flex;
+      flex-direction: column;
+      background: var(--white);
+      border: none;
+      overflow: hidden;
+    }
+
+    .product-card.featured {
+      grid-column: span 2;
+    }
+
+    .product-media {
+      position: relative;
+      height: 220px;
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .product-card.featured .product-media {
+      height: 300px;
+    }
+
+    .featured-giant-name {
+      position: absolute;
+      top: 12px;
+      left: 8px;
+      right: 8px;
+      text-align: center;
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 68px;
+      line-height: 0.85;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 82, "wght" 900;
+      color: var(--ink);
+      z-index: 1;
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .product-media img {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 22%;
+    }
+
+    .product-card.featured .product-media img.is-cutout {
+      width: auto;
+      height: 118%;
+      max-width: none;
+      object-fit: contain;
+      object-position: top center;
+    }
+
+    .product-info {
+      flex: 1;
+      padding: 14px 12px 18px;
+      background: var(--white);
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 4px;
+      align-items: start;
+    }
+
+    .product-name {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 20px;
+      line-height: 0.94;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 84, "wght" 900;
+      color: var(--ink);
+    }
+
+    .product-card.featured .product-name {
+      font-size: 28px;
+    }
+
+    .product-series {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(20, 10, 23, 0.72);
+      margin-bottom: 6px;
+    }
+
+    .product-price-block {
+      align-self: end;
+      margin-bottom: 10px;
+    }
+
+    .product-price {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 20px;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .product-installment {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(20, 10, 23, 0.74);
+      margin-top: 2px;
+    }
+
+    .product-buy-area {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .size-drawer {
+      display: none;
+      width: 100%;
+    }
+
+    .size-drawer.open {
+      display: block;
+    }
+
+    .size-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .size-btn {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 6px;
+      background: var(--paper);
+      color: var(--ink);
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .size-btn.selected {
+      background: var(--cyan);
+    }
+
+    .product-feedback {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      min-height: 20px;
+    }
+
+    /* =====================================================================
+       5. CARTÃO DE COMBO 1X1 (#FF6600) NA GRADE
+       ===================================================================== */
+    .combo-card {
+      background: var(--orange);
+      color: var(--ink);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .combo-card-top {
+      width: 100%;
+    }
+
+    .combo-card-num {
+      display: block;
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 92px;
+      line-height: 0.78;
+      color: var(--ink);
+      font-variation-settings: "wdth" 105, "wght" 900;
+      margin-bottom: 10px;
+    }
+
+    .combo-card-hits {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 30px;
+      line-height: 0.88;
+      text-transform: uppercase;
+      color: var(--ink);
+      font-variation-settings: "wdth" 92, "wght" 900;
+    }
+
+    .combo-card-off {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 22px;
+      line-height: 0.96;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-top: 4px;
+    }
+
+    .combo-meter {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    .combo-meter-block {
+      height: 16px;
+      background: rgba(20, 10, 23, 0.22);
+    }
+
+    .combo-meter-block.filled {
+      background: var(--ink);
+    }
+
+    .combo-card-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
+      background: var(--ink);
+      color: var(--paper);
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .empty-catalog {
+      grid-column: 1 / -1;
+      padding: 48px 16px;
+      text-align: center;
+      background: var(--paper);
+    }
+
+    .empty-catalog p {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    /* =====================================================================
+       6. ONDA 90PX + GARANTIAS + RODAPÉ
+       ===================================================================== */
+    .wave-divider-90 {
+      display: block;
+      width: 100%;
+      height: 90px;
+    }
+
+    .section-guarantees {
+      background: var(--white);
+      padding: 20px 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .guarantee-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .guarantee-item svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .site-footer {
+      background: var(--ink);
+      color: var(--paper);
+      padding: 32px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .footer-brand img {
+      height: 38px;
+      width: auto;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+    }
+
+    .footer-links a {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--paper);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .footer-cnpj {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(247, 244, 238, 0.78);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOPO -->
+  <div class="top-bar">Frete grátis acima de R$ 350</div>
+
+  <header class="site-header">
+    <button type="button" id="menuToggleBtn" class="icon-only-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobileNav">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+        <path d="M3 6h18M3 12h18M3 18h18"></path>
+      </svg>
+    </button>
+
+    <a href="v4-home-desktop.html" class="brand-link" aria-label="NBG Store — Página inicial">
+      <img src="../images/nbg/logo.png" alt="NBG Store">
+    </a>
+
+    <div class="header-actions">
+      <a href="v4-carrinho-mobile.html" class="icon-only-btn" aria-label="Abrir carrinho">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M6 7h12l-1 13H7L6 7z"></path>
+          <path d="M9 7V5a3 3 0 0 1 6 0v2"></path>
+        </svg>
+        <span id="cartCount" class="cart-count tabular">0</span>
+      </a>
+    </div>
+  </header>
+
+  <nav id="mobileNav" class="mobile-nav-drawer" aria-label="Navegação principal">
+    <a href="v4-home-desktop.html#lancamentos">Lançamentos</a>
+    <a href="v4-catalogo-mobile.html">Vestuário</a>
+    <a href="v4-home-desktop.html#universos">Universos</a>
+    <a href="v4-home-desktop.html#kit">Mousepads</a>
+    <a href="v4-home-desktop.html#combo">Combos</a>
+  </nav>
+
+  <main>
+    <!-- TÍTULO GIGANTE + FILTRO POR UNIVERSO EM FATIAS DIAGONAIS -->
+    <section class="catalog-hero" aria-labelledby="catalogHeading">
+      <div id="catalogTitleWrap" class="catalog-title-wrap">
+        <h1 id="catalogHeading" class="catalog-giant-title">OVERSIZED</h1>
+      </div>
+
+      <div id="universeFilterBar" class="universe-filter-bar" role="tablist" aria-label="Filtrar por universo">
+        <button type="button" class="universe-slice active" data-universe="Todos" style="background:#140A17;color:#FFFFFF;" role="tab" aria-selected="true">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/foto-frente.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#FFFFFF;">Todos</span>
+        </button>
+
+        <button type="button" class="universe-slice" data-universe="Animes clássicos" style="background:#2A0F2C;color:#FFFFFF;" role="tab" aria-selected="false">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/foto-yusuke.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#FFFFFF;">Animes clássicos</span>
+        </button>
+
+        <button type="button" class="universe-slice" data-universe="Animes atuais" style="background:#08775A;color:#FFFFFF;" role="tab" aria-selected="false">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/recorte-tanjiro.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#FFFFFF;">Animes atuais</span>
+        </button>
+
+        <button type="button" class="universe-slice" data-universe="Cultura pop e heróis" style="background:#FFD21F;color:#140A17;" role="tab" aria-selected="false">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/recorte-wolverine.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#140A17;">Cultura pop e heróis</span>
+        </button>
+
+        <button type="button" class="universe-slice" data-universe="Jogos de luta" style="background:#7A35D8;color:#FFFFFF;" role="tab" aria-selected="false">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/recorte-iori.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#FFFFFF;">Jogos de luta</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- BARRA FIXA COM FILTRAR E ORDENAR -->
+    <div class="sticky-toolbar" role="region" aria-label="Filtros e ordenação">
+      <div class="toolbar-row">
+        <button type="button" id="toggleFilterBtn" class="toolbar-btn pixel-step" aria-expanded="false" aria-controls="filterDrawer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+            <path d="M3 6h18M6 12h12M10 18h4"></path>
+          </svg>
+          Filtrar
+        </button>
+
+        <select id="sortSelect" class="sort-select" aria-label="Ordenar produtos">
+          <option value="featured">Ordenar: Destaques</option>
+          <option value="price-asc">Menor preço</option>
+          <option value="price-desc">Maior preço</option>
+          <option value="az">Nome A–Z</option>
+        </select>
+      </div>
+
+      <div class="toolbar-meta">
+        <span id="productCountText" class="tabular">12 peças</span>
+      </div>
+
+      <div id="filterDrawer" class="filter-drawer">
+        <div class="filter-group" role="group" aria-label="Filtrar por preço">
+          <span class="filter-group-title">Preço</span>
+          <button type="button" class="filter-chip pixel-step active" data-price-filter="all">Todos</button>
+          <button type="button" class="filter-chip pixel-step" data-price-filter="99.90">R$ 99,90</button>
+          <button type="button" class="filter-chip pixel-step" data-price-filter="125.00">R$ 125,00 (Avengers)</button>
+        </div>
+
+        <div class="filter-group" role="group" aria-label="Filtrar por universo">
+          <span class="filter-group-title">Universo</span>
+          <button type="button" class="filter-chip pixel-step active" data-universe-chip="Todos">Todos</button>
+          <button type="button" class="filter-chip pixel-step" data-universe-chip="Animes clássicos">Animes clássicos</button>
+          <button type="button" class="filter-chip pixel-step" data-universe-chip="Animes atuais">Animes atuais</button>
+          <button type="button" class="filter-chip pixel-step" data-universe-chip="Cultura pop e heróis">Cultura pop e heróis</button>
+          <button type="button" class="filter-chip pixel-step" data-universe-chip="Jogos de luta">Jogos de luta</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GRADE MOSAICO SEM BORDAS (2 COLUNAS) -->
+    <section aria-label="Produtos oversized">
+      <div id="mosaicGrid" class="mosaic-grid">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- ONDA DE 90PX ANTES DAS GARANTIAS -->
+    <svg class="wave-divider-90" viewBox="0 0 390 90" preserveAspectRatio="none" aria-hidden="true">
+      <rect width="390" height="90" fill="#00B1CE"></rect>
+      <path d="M0,48 C110,22 230,74 390,36 L390,90 L0,90 Z" fill="#FF6600"></path>
+    </svg>
+
+    <!-- GARANTIAS -->
+    <section class="section-guarantees" aria-label="Garantias da loja">
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"></path>
+          <path d="M20 4v5h-5"></path>
+          <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"></path>
+        </svg>
+        <span>Primeira troca grátis</span>
+      </div>
+
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14"></rect>
+          <path d="M2 10h20"></path>
+        </svg>
+        <span>3x sem juros no cartão</span>
+      </div>
+
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 7h12v10H3z"></path>
+          <path d="M15 10h4l2 3v4h-6z"></path>
+          <circle cx="7" cy="19" r="2"></circle>
+          <circle cx="18" cy="19" r="2"></circle>
+        </svg>
+        <span>Envio rastreado para todo o Brasil</span>
+      </div>
+
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-5.1A8.5 8.5 0 1 1 21 11.5z"></path>
+        </svg>
+        <span>Atendimento no WhatsApp</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- RODAPÉ -->
+  <footer class="site-footer">
+    <a href="v4-home-desktop.html" class="footer-brand" aria-label="NBG Store">
+      <img src="../images/nbg/logo.png" alt="NBG Store">
+    </a>
+
+    <nav class="footer-links" aria-label="Links do rodapé">
+      <a href="v4-home-desktop.html#lancamentos">Lançamentos</a>
+      <a href="v4-catalogo-mobile.html">Vestuário</a>
+      <a href="v4-home-desktop.html#universos">Universos</a>
+      <a href="v4-home-desktop.html#kit">Mousepads</a>
+      <a href="v4-home-desktop.html#combo">Combos</a>
+    </nav>
+
+    <div class="footer-cnpj">NBGStore, CNPJ 48.369.900/0001-37</div>
+  </footer>
+
+  <script>
+    (function () {
+      const PRODUCTS = [
+        { id: 'scorpion', name: 'Scorpion', series: 'Mortal Kombat', universe: 'Jogos de luta', price: 99.90, installment: '3x de R$ 33,30', color: '#F5B800', img: '../images/nbg/recorte-scorpion.webp', cutout: true, featured: true },
+        { id: 'subzero', name: 'Sub-Zero', series: 'Mortal Kombat', universe: 'Jogos de luta', price: 99.90, installment: '3x de R$ 33,30', color: '#1766C2', img: '../images/nbg/recorte-subzero.webp', cutout: true, featured: false },
+        { id: 'terry', name: 'Terry', series: 'The King of Fighters', universe: 'Jogos de luta', price: 99.90, installment: '3x de R$ 33,30', color: '#E0281E', img: '../images/nbg/recorte-terry.webp', cutout: true, featured: false },
+        { id: 'iori', name: 'Iori', series: 'The King of Fighters', universe: 'Jogos de luta', price: 99.90, installment: '3x de R$ 33,30', color: '#7A35D8', img: '../images/nbg/recorte-iori.webp', cutout: true, featured: false },
+        { id: 'tanjiro', name: 'Tanjiro', series: 'Demon Slayer', universe: 'Animes atuais', price: 99.90, installment: '3x de R$ 33,30', color: '#08775A', img: '../images/nbg/recorte-tanjiro.webp', cutout: true, featured: false },
+        { id: 'akaza', name: 'Akaza', series: 'Demon Slayer', universe: 'Animes atuais', price: 99.90, installment: '3x de R$ 33,30', color: '#F0528F', img: '../images/nbg/recorte-akaza.webp', cutout: true, featured: false },
+        { id: 'wolverine', name: 'Wolverine', series: 'X-Men', universe: 'Cultura pop e heróis', price: 99.90, installment: '3x de R$ 33,30', color: '#FFD21F', img: '../images/nbg/recorte-wolverine.webp', cutout: true, featured: false },
+        { id: 'yusuke', name: 'Yusuke', series: 'Yu Yu Hakusho', universe: 'Animes clássicos', price: 99.90, installment: '3x de R$ 33,30', color: '#2A0F2C', img: '../images/nbg/foto-yusuke.webp', cutout: false, featured: false },
+        { id: 'shurato', name: 'Shurato', series: 'Shurato', universe: 'Animes clássicos', price: 99.90, installment: '3x de R$ 33,30', color: '#140A17', img: '../images/nbg/foto-shurato.webp', cutout: false, featured: false },
+        { id: 'gargulas', name: 'Gárgulas', series: 'Gárgulas', universe: 'Cultura pop e heróis', price: 99.90, installment: '3x de R$ 33,30', color: '#2A0F2C', img: '../images/nbg/foto-gargulas.webp', cutout: false, featured: false },
+        { id: 'ciclope', name: 'Ciclope', series: 'X-Men · Avengers', universe: 'Cultura pop e heróis', price: 125.00, installment: '3x de R$ 41,67', color: '#1766C2', img: '../images/nbg/foto-ciclope.webp', cutout: false, featured: false },
+        { id: 'wxa', name: 'Wolverine X Homem Aranha', series: 'Coleção Avengers', universe: 'Cultura pop e heróis', price: 125.00, installment: '3x de R$ 41,67', color: '#E0281E', img: '../images/nbg/foto-wxa.webp', cutout: false, featured: false }
+      ];
+
+      const SIZES = ['P', 'M', 'G', 'GG', 'G1', 'G2', 'G3'];
+      const state = { universe: 'Todos', priceFilter: 'all', sort: 'featured', cartCount: 0 };
+      const formatBRL = (val) => 'R$ ' + val.toFixed(2).replace('.', ',');
+
+      const catalogTitleWrap = document.getElementById('catalogTitleWrap');
+      const catalogHeading = document.getElementById('catalogHeading');
+      const mosaicGrid = document.getElementById('mosaicGrid');
+      const productCountText = document.getElementById('productCountText');
+      const cartCountEl = document.getElementById('cartCount');
+      const toggleFilterBtn = document.getElementById('toggleFilterBtn');
+      const filterDrawer = document.getElementById('filterDrawer');
+      const sortSelect = document.getElementById('sortSelect');
+      const menuToggleBtn = document.getElementById('menuToggleBtn');
+      const mobileNav = document.getElementById('mobileNav');
+
+      function fitGiantTitle() {
+        const targetWidth = catalogTitleWrap.clientWidth - 24;
+        let size = 76;
+        catalogHeading.style.fontSize = `${size}px`;
+        const measured = catalogHeading.scrollWidth;
+        if (measured > 0 && targetWidth > 0) {
+          size = Math.floor(size * (targetWidth / measured));
+          size = Math.min(Math.max(size, 42), 88);
+          catalogHeading.style.fontSize = `${size}px`;
+        }
+      }
+
+      function renderCard(p, allowFeatured) {
+        const isFeatured = allowFeatured && p.featured;
+        return `
+          <article class="product-card ${isFeatured ? 'featured' : ''}" data-id="${p.id}">
+            <div class="product-media" style="background:${p.color};">
+              ${isFeatured ? '<div class="featured-giant-name" aria-hidden="true">SCORPION</div>' : ''}
+              <img class="${p.cutout ? 'is-cutout' : ''}" src="${p.img}" alt="Camiseta Oversized ${p.name}">
+            </div>
+            <div class="product-info">
+              <h2 class="product-name">${p.name}</h2>
+              <p class="product-series">${p.series}</p>
+              <div class="product-price-block">
+                <div class="product-price tabular">${formatBRL(p.price)}</div>
+                <div class="product-installment tabular">${p.installment}</div>
+              </div>
+              <div class="product-buy-area">
+                <div class="size-drawer" aria-label="Tamanhos para ${p.name}">
+                  <div class="size-row">
+                    ${SIZES.map((s) => `<button type="button" class="size-btn pixel-step" data-size="${s}">${s}</button>`).join('')}
+                  </div>
+                </div>
+                <button type="button" class="btn-buy pixel-step js-buy-btn">Escolher tamanho</button>
+                <div class="product-feedback" aria-live="polite"></div>
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      function renderComboCard() {
+        return `
+          <aside class="combo-card" aria-label="Combo 3 HITS 15% OFF">
+            <div class="combo-card-top">
+              <span class="combo-card-num tabular">3</span>
+              <div class="combo-card-hits">HITS</div>
+              <div class="combo-card-off">15% OFF</div>
+              <div class="combo-meter" aria-hidden="true">
+                <div class="combo-meter-block pixel-step-4 filled"></div>
+                <div class="combo-meter-block pixel-step-4 filled"></div>
+                <div class="combo-meter-block pixel-step-4 filled"></div>
+                <div class="combo-meter-block pixel-step-4"></div>
+              </div>
+            </div>
+            <a href="v4-carrinho-mobile.html" class="combo-card-btn pixel-step">Montar combo</a>
+          </aside>
+        `;
+      }
+
+      function getFilteredProducts() {
+        let list = PRODUCTS.filter((p) => {
+          if (state.universe !== 'Todos' && p.universe !== state.universe) return false;
+          if (state.priceFilter !== 'all' && p.price.toFixed(2) !== state.priceFilter) return false;
+          return true;
+        });
+
+        if (state.sort === 'price-asc') {
+          list = [...list].sort((a, b) => a.price - b.price);
+        } else if (state.sort === 'price-desc') {
+          list = [...list].sort((a, b) => b.price - a.price);
+        } else if (state.sort === 'az') {
+          list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+        }
+        return list;
+      }
+
+      function renderGrid() {
+        const list = getFilteredProducts();
+        productCountText.textContent = `${list.length} ${list.length === 1 ? 'peça' : 'peças'}`;
+
+        if (!list.length) {
+          mosaicGrid.innerHTML = `
+            <div class="empty-catalog">
+              <p>Nenhuma peça encontrada com esse filtro.</p>
+              <button type="button" id="resetFiltersBtn" class="btn-buy pixel-step">Mostrar todas</button>
+            </div>
+          `;
+          document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
+          return;
+        }
+
+        const isDefaultTodos = state.universe === 'Todos' && state.priceFilter === 'all' && state.sort === 'featured';
+
+        if (isDefaultTodos) {
+          const topItems = list.slice(0, 6);
+          const bottomItems = list.slice(6);
+          mosaicGrid.innerHTML = [
+            ...topItems.map((p) => renderCard(p, true)),
+            renderComboCard(),
+            ...bottomItems.map((p) => renderCard(p, true))
+          ].join('');
+        } else {
+          mosaicGrid.innerHTML = list.map((p) => renderCard(p, false)).join('');
+        }
+
+        bindCardEvents();
+      }
+
+      function bindCardEvents() {
+        mosaicGrid.querySelectorAll('.product-card').forEach((card) => {
+          let open = false;
+          let selectedSize = null;
+          const drawer = card.querySelector('.size-drawer');
+          const sizeBtns = card.querySelectorAll('.size-btn');
+          const buyBtn = card.querySelector('.js-buy-btn');
+          const feedback = card.querySelector('.product-feedback');
+          const name = card.querySelector('.product-name').textContent;
+
+          sizeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              sizeBtns.forEach((b) => b.classList.remove('selected'));
+              btn.classList.add('selected');
+              selectedSize = btn.dataset.size;
+              buyBtn.textContent = 'Adicionar';
+              feedback.textContent = '';
+            });
+          });
+
+          buyBtn.addEventListener('click', () => {
+            if (!open) {
+              open = true;
+              drawer.classList.add('open');
+              return;
+            }
+            if (!selectedSize) {
+              feedback.textContent = 'Escolha um tamanho.';
+              sizeBtns[0].focus();
+              return;
+            }
+            state.cartCount += 1;
+            cartCountEl.textContent = String(state.cartCount);
+            feedback.textContent = `${name} (${selectedSize}) no carrinho.`;
+          });
+        });
+      }
+
+      function setUniverse(universe) {
+        state.universe = universe;
+        document.querySelectorAll('.universe-slice').forEach((slice) => {
+          const isMatch = slice.dataset.universe === universe;
+          slice.classList.toggle('active', isMatch);
+          slice.setAttribute('aria-selected', String(isMatch));
+        });
+        document.querySelectorAll('[data-universe-chip]').forEach((chip) => {
+          chip.classList.toggle('active', chip.dataset.universeChip === universe);
+        });
+        renderGrid();
+      }
+
+      function resetFilters() {
+        state.universe = 'Todos';
+        state.priceFilter = 'all';
+        state.sort = 'featured';
+        sortSelect.value = 'featured';
+        document.querySelectorAll('[data-price-filter]').forEach((c) => c.classList.toggle('active', c.dataset.priceFilter === 'all'));
+        setUniverse('Todos');
+      }
+
+      document.querySelectorAll('.universe-slice').forEach((slice) => {
+        slice.addEventListener('click', () => setUniverse(slice.dataset.universe));
+      });
+
+      document.querySelectorAll('[data-universe-chip]').forEach((chip) => {
+        chip.addEventListener('click', () => setUniverse(chip.dataset.universeChip));
+      });
+
+      document.querySelectorAll('[data-price-filter]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          state.priceFilter = chip.dataset.priceFilter;
+          document.querySelectorAll('[data-price-filter]').forEach((c) => c.classList.toggle('active', c === chip));
+          renderGrid();
+        });
+      });
+
+      toggleFilterBtn.addEventListener('click', () => {
+        const isOpen = filterDrawer.classList.toggle('open');
+        toggleFilterBtn.setAttribute('aria-expanded', String(isOpen));
+      });
+
+      sortSelect.addEventListener('change', () => {
+        state.sort = sortSelect.value;
+        renderGrid();
+      });
+
+      menuToggleBtn.addEventListener('click', () => {
+        const isOpen = mobileNav.classList.toggle('open');
+        menuToggleBtn.setAttribute('aria-expanded', String(isOpen));
+      });
+
+      window.addEventListener('resize', fitGiantTitle);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(fitGiantTitle);
+      }
+
+      fitGiantTitle();
+      renderGrid();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NBG Store — Carrinho</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800..900&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #140A17;
+      --purple: #2A0F2C;
+      --paper: #F7F4EE;
+      --white: #FFFFFF;
+      --orange: #FF6600;
+      --cyan: #00B1CE;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    body {
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+      background: var(--paper);
+      color: var(--ink);
+      overflow-x: clip;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    button, input, a {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    a {
+      text-decoration: none;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    .pixel-step {
+      clip-path: polygon(
+        12px 0, calc(100% - 12px) 0,
+        calc(100% - 12px) 6px, calc(100% - 6px) 6px,
+        calc(100% - 6px) 12px, 100% 12px,
+        100% calc(100% - 12px), calc(100% - 6px) calc(100% - 12px),
+        calc(100% - 6px) calc(100% - 6px), calc(100% - 12px) calc(100% - 6px),
+        calc(100% - 12px) 100%, 12px 100%,
+        12px calc(100% - 6px), 6px calc(100% - 6px),
+        6px calc(100% - 12px), 0 calc(100% - 12px),
+        0 12px, 6px 12px,
+        6px 6px, 12px 6px
+      );
+    }
+
+    .pixel-step-4 {
+      clip-path: polygon(
+        4px 0, calc(100% - 4px) 0,
+        calc(100% - 4px) 4px, 100% 4px,
+        100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px),
+        calc(100% - 4px) 100%, 4px 100%,
+        4px calc(100% - 4px), 0 calc(100% - 4px),
+        0 4px, 4px 4px
+      );
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-buy {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      width: 100%;
+      padding: 12px 20px;
+      background: var(--orange);
+      color: var(--ink);
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* =====================================================================
+       1. TOPO
+       ===================================================================== */
+    .top-bar {
+      background: var(--ink);
+      color: var(--paper);
+      min-height: 36px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .site-header {
+      background: var(--white);
+      height: 64px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .brand-link img {
+      height: 36px;
+      width: auto;
+    }
+
+    .icon-only-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      background: transparent;
+      border: none;
+      color: var(--ink);
+      cursor: pointer;
+      position: relative;
+    }
+
+    .cart-count {
+      position: absolute;
+      top: 2px;
+      right: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      background: var(--orange);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .mobile-nav-drawer {
+      display: none;
+      background: var(--ink);
+      color: var(--white);
+      padding: 12px 16px 20px;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mobile-nav-drawer.open {
+      display: flex;
+    }
+
+    .mobile-nav-drawer a {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 700;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* =====================================================================
+       2. PLACAR DO COMBO NO TOPO
+       ===================================================================== */
+    .scoreboard-section {
+      background: var(--ink);
+      color: var(--white);
+      padding: 24px 16px;
+    }
+
+    .scoreboard-top {
+      display: flex;
+      align-items: flex-end;
+      gap: 14px;
+    }
+
+    .score-big-num {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 112px;
+      line-height: 0.76;
+      color: var(--orange);
+      font-variation-settings: "wdth" 105, "wght" 900;
+    }
+
+    .score-side {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 4px;
+    }
+
+    .score-hits-word {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 32px;
+      line-height: 0.86;
+      text-transform: uppercase;
+      color: var(--white);
+    }
+
+    .score-discount {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 24px;
+      line-height: 0.9;
+      text-transform: uppercase;
+      color: var(--orange);
+    }
+
+    .combo-meter {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .combo-meter-block {
+      height: 18px;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .combo-meter-block.filled {
+      background: var(--orange);
+    }
+
+    .score-upsell {
+      margin-top: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    .shipping-bar-wrap {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .shipping-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--paper);
+      margin-bottom: 8px;
+    }
+
+    .shipping-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.18);
+      overflow: hidden;
+    }
+
+    .shipping-fill {
+      height: 100%;
+      background: var(--cyan);
+      transition: width 0.2s ease;
+    }
+
+    /* =====================================================================
+       3. ITENS DO CARRINHO
+       ===================================================================== */
+    .cart-items-section {
+      background: var(--white);
+    }
+
+    .cart-item {
+      display: grid;
+      grid-template-columns: 108px 1fr;
+      gap: 14px;
+      padding: 16px;
+      border-bottom: 2px solid var(--ink);
+      background: var(--white);
+    }
+
+    .cart-thumb {
+      width: 108px;
+      height: 132px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cart-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 42%;
+      transform: scale(1.32);
+    }
+
+    .cart-item-body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cart-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .cart-item-name {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 22px;
+      line-height: 0.94;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .cart-item-series {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(20, 10, 23, 0.72);
+      margin-top: 3px;
+    }
+
+    .cart-item-size {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-top: 2px;
+    }
+
+    .cart-item-price {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 20px;
+      line-height: 1;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .cart-item-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .qty-stepper {
+      display: inline-flex;
+      align-items: center;
+      background: var(--paper);
+    }
+
+    .qty-btn {
+      width: 44px;
+      height: 44px;
+      background: var(--paper);
+      border: none;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qty-btn:hover {
+      background: var(--cyan);
+    }
+
+    .qty-val {
+      min-width: 34px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .remove-btn {
+      min-height: 44px;
+      padding: 0 14px;
+      background: var(--paper);
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .remove-btn:hover {
+      background: var(--cyan);
+    }
+
+    /* =====================================================================
+       4. ESTADO VAZIO
+       ===================================================================== */
+    .empty-state {
+      display: none;
+      padding: 48px 16px;
+      background: var(--paper);
+      text-align: center;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .empty-state.visible {
+      display: flex;
+    }
+
+    .empty-title {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 36px;
+      line-height: 0.9;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .empty-copy {
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(20, 10, 23, 0.78);
+      max-width: 300px;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      width: 100%;
+      padding: 10px 16px;
+      background: var(--white);
+      color: var(--ink);
+      border: none;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       5. CEP, CUPOM E RESUMO
+       ===================================================================== */
+    .summary-section {
+      padding: 20px 16px 28px;
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .field-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .text-input {
+      height: 44px;
+      padding: 0 12px;
+      background: var(--white);
+      border: 2px solid var(--ink);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .apply-btn {
+      min-height: 44px;
+      padding: 0 20px;
+      background: var(--ink);
+      color: var(--white);
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .field-feedback {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      min-height: 20px;
+    }
+
+    .totals-box {
+      background: var(--white);
+      padding: 16px;
+      border: 2px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .total-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .total-line.discount {
+      color: #08775A;
+      font-weight: 800;
+    }
+
+    .total-line.grand {
+      padding-top: 10px;
+      border-top: 2px solid var(--ink);
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .total-installments {
+      font-size: 14px;
+      font-weight: 700;
+      color: rgba(20, 10, 23, 0.78);
+      text-align: right;
+    }
+
+    /* =====================================================================
+       6. ONDA + RODAPÉ + BARRA FIXA FINALIZAR COMPRA
+       ===================================================================== */
+    .wave-divider-90 {
+      width: 100%;
+      height: 90px;
+      display: block;
+    }
+
+    .site-footer {
+      background: var(--ink);
+      color: var(--paper);
+      padding: 28px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .footer-brand img {
+      height: 36px;
+      width: auto;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+    }
+
+    .footer-links a {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--paper);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .footer-cnpj {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(247, 244, 238, 0.78);
+    }
+
+    .sticky-checkout-bar {
+      position: sticky;
+      bottom: 0;
+      z-index: 30;
+      background: var(--white);
+      border-top: 2px solid var(--ink);
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sticky-checkout-bar.hidden {
+      display: none;
+    }
+
+    .sticky-checkout-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .sticky-total-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: rgba(20, 10, 23, 0.76);
+    }
+
+    .sticky-total-val {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 24px;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .checkout-feedback {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      text-align: center;
+    }
+
+    .checkout-feedback:empty {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOPO -->
+  <div class="top-bar">Frete grátis acima de R$ 350</div>
+
+  <header class="site-header">
+    <button type="button" id="menuToggleBtn" class="icon-only-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobileNav">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+        <path d="M3 6h18M3 12h18M3 18h18"></path>
+      </svg>
+    </button>
+
+    <a href="v4-home-desktop.html" class="brand-link" aria-label="NBG Store — Página inicial">
+      <img src="../images/nbg/logo.png" alt="NBG Store">
+    </a>
+
+    <a href="v4-catalogo-mobile.html" class="icon-only-btn" aria-label="Voltar ao catálogo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+        <path d="M6 7h12l-1 13H7L6 7z"></path>
+        <path d="M9 7V5a3 3 0 0 1 6 0v2"></path>
+      </svg>
+      <span id="headerCartCount" class="cart-count tabular">3</span>
+    </a>
+  </header>
+
+  <nav id="mobileNav" class="mobile-nav-drawer" aria-label="Navegação principal">
+    <a href="v4-home-desktop.html#lancamentos">Lançamentos</a>
+    <a href="v4-catalogo-mobile.html">Vestuário</a>
+    <a href="v4-home-desktop.html#universos">Universos</a>
+    <a href="v4-home-desktop.html#kit">Mousepads</a>
+    <a href="v4-home-desktop.html#combo">Combos</a>
+  </nav>
+
+  <main>
+    <!-- PLACAR NO TOPO -->
+    <section class="scoreboard-section" aria-label="Placar do combo">
+      <div class="scoreboard-top">
+        <span id="scoreNum" class="score-big-num tabular">3</span>
+        <div class="score-side">
+          <span id="scoreWord" class="score-hits-word">HITS</span>
+          <span id="scoreDiscount" class="score-discount tabular">15% OFF</span>
+        </div>
+      </div>
+
+      <div id="comboMeter" class="combo-meter" aria-hidden="true">
+        <div class="combo-meter-block pixel-step-4 filled"></div>
+        <div class="combo-meter-block pixel-step-4 filled"></div>
+        <div class="combo-meter-block pixel-step-4 filled"></div>
+        <div class="combo-meter-block pixel-step-4"></div>
+      </div>
+
+      <p id="scoreUpsell" class="score-upsell">Mais uma peça: 4 hits, 20% OFF</p>
+
+      <div class="shipping-bar-wrap">
+        <div id="shippingText" class="shipping-text tabular">Faltam R$ 95,26 para o frete grátis</div>
+        <div class="shipping-track" aria-hidden="true">
+          <div id="shippingFill" class="shipping-fill" style="width: 72.8%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ITENS DO CARRINHO -->
+    <section id="cartItemsSection" class="cart-items-section" aria-label="Peças no carrinho">
+      <!-- Populated by JS -->
+    </section>
+
+    <!-- ESTADO VAZIO -->
+    <section id="emptyState" class="empty-state" aria-label="Carrinho vazio">
+      <h1 class="empty-title">Seu carrinho está vazio</h1>
+      <p class="empty-copy">Adicione peças oversized para ativar os descontos de 2, 3 ou 4+ hits.</p>
+      <a href="v4-catalogo-mobile.html" class="btn-buy pixel-step">Explorar catálogo</a>
+      <button type="button" id="restoreComboBtn" class="btn-secondary pixel-step">Restaurar combo de 3 peças</button>
+    </section>
+
+    <!-- CEP, CUPOM E RESUMO -->
+    <section id="summarySection" class="summary-section" aria-label="Resumo e descontos">
+      <div class="field-block">
+        <label for="cepInput" class="field-label">CEP para entrega</label>
+        <div class="input-row">
+          <input id="cepInput" class="text-input" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000">
+          <button type="button" id="cepBtn" class="apply-btn pixel-step">Calcular</button>
+        </div>
+        <div id="cepFeedback" class="field-feedback" aria-live="polite"></div>
+      </div>
+
+      <div class="field-block">
+        <label for="couponInput" class="field-label">Cupom de desconto</label>
+        <div class="input-row">
+          <input id="couponInput" class="text-input" type="text" placeholder="Digite seu cupom">
+          <button type="button" id="couponBtn" class="apply-btn pixel-step">Aplicar</button>
+        </div>
+        <div id="couponFeedback" class="field-feedback" aria-live="polite"></div>
+      </div>
+
+      <div class="totals-box">
+        <div class="total-line">
+          <span>Subtotal</span>
+          <span id="subtotalVal" class="tabular">R$ 299,70</span>
+        </div>
+        <div class="total-line discount">
+          <span id="discountLabel">Desconto do combo (15%)</span>
+          <span id="discountVal" class="tabular">- R$ 44,96</span>
+        </div>
+        <div class="total-line grand">
+          <span>Total</span>
+          <span id="totalVal" class="tabular">R$ 254,74</span>
+        </div>
+        <div id="installmentsVal" class="total-installments tabular">3x de R$ 84,91 sem juros</div>
+      </div>
+    </section>
+
+    <!-- ONDA 90PX -->
+    <svg class="wave-divider-90" viewBox="0 0 390 90" preserveAspectRatio="none" aria-hidden="true">
+      <rect width="390" height="90" fill="#00B1CE"></rect>
+      <path d="M0,48 C110,22 230,74 390,36 L390,90 L0,90 Z" fill="#FF6600"></path>
+    </svg>
+  </main>
+
+  <!-- RODAPÉ -->
+  <footer class="site-footer">
+    <a href="v4-home-desktop.html" class="footer-brand" aria-label="NBG Store">
+      <img src="../images/nbg/logo.png" alt="NBG Store">
+    </a>
+
+    <nav class="footer-links" aria-label="Links do rodapé">
+      <a href="v4-home-desktop.html#lancamentos">Lançamentos</a>
+      <a href="v4-catalogo-mobile.html">Vestuário</a>
+      <a href="v4-home-desktop.html#universos">Universos</a>
+      <a href="v4-home-desktop.html#kit">Mousepads</a>
+      <a href="v4-home-desktop.html#combo">Combos</a>
+    </nav>
+
+    <div class="footer-cnpj">NBGStore, CNPJ 48.369.900/0001-37</div>
+  </footer>
+
+  <!-- BOTÃO FINALIZAR COMPRA SEMPRE VISÍVEL EMBAIXO -->
+  <div id="stickyCheckoutBar" class="sticky-checkout-bar">
+    <div class="sticky-checkout-top">
+      <span id="stickyInstallments" class="sticky-total-label tabular">3x de R$ 84,91 sem juros</span>
+      <span id="stickyTotal" class="sticky-total-val tabular">R$ 254,74</span>
+    </div>
+    <button type="button" id="checkoutBtn" class="btn-buy pixel-step">Finalizar compra</button>
+    <div id="checkoutFeedback" class="checkout-feedback" aria-live="polite"></div>
+  </div>
+
+  <script>
+    (function () {
+      const INITIAL_ITEMS = [
+        {
+          id: 'scorpion',
+          name: 'Scorpion',
+          series: 'Mortal Kombat',
+          size: 'G',
+          price: 99.90,
+          qty: 1,
+          color: '#F5B800',
+          img: '../images/nbg/recorte-scorpion.webp'
+        },
+        {
+          id: 'tanjiro',
+          name: 'Tanjiro',
+          series: 'Demon Slayer',
+          size: 'M',
+          price: 99.90,
+          qty: 1,
+          color: '#08775A',
+          img: '../images/nbg/recorte-tanjiro.webp'
+        },
+        {
+          id: 'iori',
+          name: 'Iori',
+          series: 'The King of Fighters',
+          size: 'GG',
+          price: 99.90,
+          qty: 1,
+          color: '#7A35D8',
+          img: '../images/nbg/recorte-iori.webp'
+        }
+      ];
+
+      let items = INITIAL_ITEMS.map((it) => ({ ...it }));
+      const FREE_SHIPPING_MIN = 350.00;
+
+      const formatBRL = (val) => 'R$ ' + val.toFixed(2).replace('.', ',');
+
+      const headerCartCount = document.getElementById('headerCartCount');
+      const scoreNum = document.getElementById('scoreNum');
+      const scoreWord = document.getElementById('scoreWord');
+      const scoreDiscount = document.getElementById('scoreDiscount');
+      const comboMeter = document.getElementById('comboMeter');
+      const scoreUpsell = document.getElementById('scoreUpsell');
+      const shippingText = document.getElementById('shippingText');
+      const shippingFill = document.getElementById('shippingFill');
+      const cartItemsSection = document.getElementById('cartItemsSection');
+      const emptyState = document.getElementById('emptyState');
+      const summarySection = document.getElementById('summarySection');
+      const stickyCheckoutBar = document.getElementById('stickyCheckoutBar');
+
+      const subtotalVal = document.getElementById('subtotalVal');
+      const discountLabel = document.getElementById('discountLabel');
+      const discountVal = document.getElementById('discountVal');
+      const totalVal = document.getElementById('totalVal');
+      const installmentsVal = document.getElementById('installmentsVal');
+      const stickyTotal = document.getElementById('stickyTotal');
+      const stickyInstallments = document.getElementById('stickyInstallments');
+
+      const menuToggleBtn = document.getElementById('menuToggleBtn');
+      const mobileNav = document.getElementById('mobileNav');
+
+      function getTier(totalQty) {
+        if (totalQty <= 0) return { rate: 0, label: 'sem desconto', upsell: 'Adicione peças para montar seu combo' };
+        if (totalQty === 1) return { rate: 0, label: 'sem desconto', upsell: 'Mais uma peça: 2 hits, 10% OFF' };
+        if (totalQty === 2) return { rate: 0.10, label: '10% OFF', upsell: 'Mais uma peça: 3 hits, 15% OFF' };
+        if (totalQty === 3) return { rate: 0.15, label: '15% OFF', upsell: 'Mais uma peça: 4 hits, 20% OFF' };
+        return { rate: 0.20, label: '20% OFF', upsell: 'Desconto máximo de 20% OFF ativo' };
+      }
+
+      function render() {
+        const totalQty = items.reduce((acc, it) => acc + it.qty, 0);
+        const subtotal = items.reduce((acc, it) => acc + it.price * it.qty, 0);
+        const tier = getTier(totalQty);
+        const discount = Math.round(subtotal * tier.rate * 100) / 100;
+        const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
+        const installment = Math.round((total / 3) * 100) / 100;
+
+        headerCartCount.textContent = String(totalQty);
+        scoreNum.textContent = String(totalQty);
+        scoreWord.textContent = totalQty === 1 ? 'HIT' : 'HITS';
+        scoreDiscount.textContent = tier.label;
+        scoreUpsell.textContent = tier.upsell;
+
+        comboMeter.querySelectorAll('.combo-meter-block').forEach((block, i) => {
+          block.classList.toggle('filled', i < Math.min(totalQty, 4));
+        });
+
+        const remaining = Math.max(0, Math.round((FREE_SHIPPING_MIN - total) * 100) / 100);
+        if (total === 0) {
+          shippingText.textContent = 'Frete grátis acima de R$ 350,00';
+          shippingFill.style.width = '0%';
+        } else if (remaining > 0) {
+          shippingText.textContent = `Faltam ${formatBRL(remaining)} para o frete grátis`;
+          shippingFill.style.width = `${Math.min(100, (total / FREE_SHIPPING_MIN) * 100).toFixed(1)}%`;
+        } else {
+          shippingText.textContent = 'Você ganhou frete grátis!';
+          shippingFill.style.width = '100%';
+        }
+
+        if (items.length === 0) {
+          cartItemsSection.innerHTML = '';
+          emptyState.classList.add('visible');
+          summarySection.style.display = 'none';
+          stickyCheckoutBar.classList.add('hidden');
+          return;
+        }
+
+        emptyState.classList.remove('visible');
+        summarySection.style.display = 'flex';
+        stickyCheckoutBar.classList.remove('hidden');
+
+        cartItemsSection.innerHTML = items.map((it) => `
+          <article class="cart-item" data-id="${it.id}">
+            <div class="cart-thumb" style="background:${it.color};">
+              <img src="${it.img}" alt="Camiseta Oversized ${it.name}">
+            </div>
+            <div class="cart-item-body">
+              <div class="cart-item-top">
+                <div>
+                  <h2 class="cart-item-name">${it.name}</h2>
+                  <div class="cart-item-series">${it.series}</div>
+                  <div class="cart-item-size">Tam. ${it.size}</div>
+                </div>
+                <div class="cart-item-price tabular">${formatBRL(it.price * it.qty)}</div>
+              </div>
+              <div class="cart-item-controls">
+                <div class="qty-stepper pixel-step" role="group" aria-label="Quantidade de ${it.name}">
+                  <button type="button" class="qty-btn js-dec" aria-label="Diminuir quantidade de ${it.name}">−</button>
+                  <span class="qty-val tabular">${it.qty}</span>
+                  <button type="button" class="qty-btn js-inc" aria-label="Aumentar quantidade de ${it.name}">+</button>
+                </div>
+                <button type="button" class="remove-btn pixel-step js-remove">Remover</button>
+              </div>
+            </div>
+          </article>
+        `).join('');
+
+        subtotalVal.textContent = formatBRL(subtotal);
+        discountLabel.textContent = tier.rate > 0
+          ? `Desconto do combo (${Math.round(tier.rate * 100)}%)`
+          : 'Desconto do combo';
+        discountVal.textContent = discount > 0 ? `- ${formatBRL(discount)}` : 'R$ 0,00';
+        totalVal.textContent = formatBRL(total);
+        installmentsVal.textContent = `3x de ${formatBRL(installment)} sem juros`;
+        stickyTotal.textContent = formatBRL(total);
+        stickyInstallments.textContent = `3x de ${formatBRL(installment)} sem juros`;
+
+        bindItemEvents();
+      }
+
+      function bindItemEvents() {
+        cartItemsSection.querySelectorAll('.cart-item').forEach((el) => {
+          const id = el.dataset.id;
+          el.querySelector('.js-inc').addEventListener('click', () => {
+            const found = items.find((i) => i.id === id);
+            if (found) {
+              found.qty += 1;
+              render();
+            }
+          });
+          el.querySelector('.js-dec').addEventListener('click', () => {
+            const found = items.find((i) => i.id === id);
+            if (found) {
+              if (found.qty > 1) {
+                found.qty -= 1;
+              } else {
+                items = items.filter((i) => i.id !== id);
+              }
+              render();
+            }
+          });
+          el.querySelector('.js-remove').addEventListener('click', () => {
+            items = items.filter((i) => i.id !== id);
+            render();
+          });
+        });
+      }
+
+      document.getElementById('restoreComboBtn').addEventListener('click', () => {
+        items = INITIAL_ITEMS.map((it) => ({ ...it }));
+        render();
+      });
+
+      const cepInput = document.getElementById('cepInput');
+      const cepFeedback = document.getElementById('cepFeedback');
+      cepInput.addEventListener('input', () => {
+        const digits = cepInput.value.replace(/\D/g, '').slice(0, 8);
+        cepInput.value = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+      });
+      document.getElementById('cepBtn').addEventListener('click', () => {
+        const digits = cepInput.value.replace(/\D/g, '');
+        if (digits.length < 8) {
+          cepFeedback.textContent = 'Digite um CEP com 8 números.';
+          return;
+        }
+        cepFeedback.textContent = `CEP ${cepInput.value} registrado para cálculo no fechamento.`;
+      });
+
+      const couponInput = document.getElementById('couponInput');
+      const couponFeedback = document.getElementById('couponFeedback');
+      document.getElementById('couponBtn').addEventListener('click', () => {
+        const code = couponInput.value.trim().toUpperCase();
+        if (!code) {
+          couponFeedback.textContent = 'Digite um código de cupom.';
+          return;
+        }
+        couponFeedback.textContent = `Cupom ${code} não acumulativo com o desconto progressivo do combo.`;
+      });
+
+      document.getElementById('checkoutBtn').addEventListener('click', () => {
+        document.getElementById('checkoutFeedback').textContent = 'Pedido pronto para pagamento.';
+      });
+
+      menuToggleBtn.addEventListener('click', () => {
+        const isOpen = mobileNav.classList.toggle('open');
+        menuToggleBtn.setAttribute('aria-expanded', String(isOpen));
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
