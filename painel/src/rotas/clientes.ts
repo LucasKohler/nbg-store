@@ -18,18 +18,22 @@ function agrupar(pedidos: Linha[], chave: (p: Linha) => string | null) {
   }).sort((a, b) => Number(a.chave === null) - Number(b.chave === null) || (b.vendas ?? 0) - (a.vendas ?? 0) || b.pedidos - a.pedidos);
 }
 
+/** Sem o histórico todo, quem comprou antes apareceria como novo. */
+export async function preparandoClientes(ctx: Contexto): Promise<boolean> {
+  const [leitura] = await ler<{ terminou: number }>(ctx, "select ultima_ok is not null and cursor is null as terminou from tarefas where fonte = ?", historico.fonte);
+  return historico.configurada(ctx) && !leitura?.terminou;
+}
+
 async function resultado(ctx: Contexto, url: URL) {
   const { de, ate } = periodo(ctx, url);
-  const [pedidos, [leitura]] = await Promise.all([
+  const [pedidos, preparando] = await Promise.all([
     ler<Linha>(ctx, `
       select o.*, case when c.cliente is null then 'sem_dado'
         when exists (select 1 from compras a where a.cliente = c.cliente and (a.pago_em, a.pedido_id) < (c.pago_em, c.pedido_id)) then 'voltou'
         else 'novo' end as quem
       from pedidos o left join compras c on c.pedido_id = o.id where ${NO_PERIODO}`, inicioDoDia(de), inicioDoDia(somarDias(ate, 1)), "site"),
-    ler<{ terminou: number }>(ctx, "select ultima_ok is not null and cursor is null as terminou from tarefas where fonte = ?", historico.fonte),
+    preparandoClientes(ctx),
   ]);
-  // Sem o histórico todo, quem comprou antes apareceria como novo
-  const preparando = historico.configurada(ctx) && !leitura?.terminou;
   return {
     preparando,
     clientes: preparando ? [] : agrupar(pedidos, (p) => p.quem).sort((a, b) => ORDEM.indexOf(a.chave!) - ORDEM.indexOf(b.chave!)),

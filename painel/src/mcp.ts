@@ -5,6 +5,7 @@ import { ErroCampo, json } from "./http.ts";
 import { clientes } from "./rotas/clientes.ts";
 import { consulta } from "./rotas/consulta.ts";
 import { conteudo } from "./rotas/conteudo.ts";
+import { estatisticas } from "./rotas/estatisticas.ts";
 import { frete } from "./rotas/frete.ts";
 import { gastos } from "./rotas/gastos.ts";
 import { visitas } from "./rotas/visitas.ts";
@@ -59,6 +60,7 @@ const FERRAMENTAS: Ferramenta[] = [
   { nome: "produtos", descricao: "Peças vendidas no período com unidades, vendas, lucro e margem, tamanhos por tipo e peças paradas.", parametros: { ...PERIODO, ...CANAL, tipo: "tradicional, samurai, oversized ou outro tipo cadastrado", serie: "Nome da série, como aparece em `series`" }, executar: tela(consulta, "/api/produtos") },
   { nome: "peca", descricao: "Uma peça: vendas, preço, custo, lucro por unidade, tamanhos, canais, dias e posts ligados.", parametros: { id: "O id que vem em `produtos`", ...PERIODO, ...CANAL }, obrigatorio: "id", executar: tela(consulta, "/api/peca") },
   { nome: "clientes_cupons_estados", descricao: "Pedidos do site por cliente novo ou que voltou, por cupom e por estado. Só totais.", parametros: PERIODO, executar: tela(clientes, "/api/clientes") },
+  { nome: "estatisticas", descricao: "Estatísticas do período: valor médio e mediano do pedido, peças por pedido, peças compradas juntas, peso das peças no lucro, prazo de envio, cancelamento e devolução. A recompra usa todo o histórico do site, e não o período. Taxa ou mediana null tem menos de 20 casos.", parametros: { ...PERIODO, ...CANAL }, executar: tela(estatisticas, "/api/estatisticas") },
   { nome: "frete", descricao: "Frete do site: custo do envio, quanto o cliente pagou e quanto a loja pagou, por região, estado e mês.", parametros: PERIODO, executar: tela(frete, "/api/frete") },
   { nome: "conteudo", descricao: "Posts do YouTube, do Instagram e do TikTok, com números e crescimento por rede e por dia.", parametros: { ...PERIODO, rede: "youtube, instagram ou tiktok. Vazio: todas", posts: "`todos` inclui os publicados fora do período" }, executar: tela(conteudo, "/api/conteudo") },
   { nome: "post", descricao: "Um post, com todas as leituras, a média da rede e as peças ligadas.", parametros: { id: "O id que vem em `conteudo`" }, obrigatorio: "id", executar: tela(conteudo, "/api/conteudo/post") },
