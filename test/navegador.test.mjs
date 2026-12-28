@@ -344,3 +344,147 @@ test('peça com uma foto só mostra a foto grande', async (t) => {
   await p.goto(`${B}/produtos/oversized-scorpion/`)
   assert.ok(await p.evaluate(() => !document.querySelector('.n-thumbs') && document.querySelector('.n-stage').offsetWidth / document.querySelector('.n-gal').offsetWidth > 0.98))
 })
+
+const AVISO_CUPOM = 'O cupom VOLTA5 vale para 1 peça. Com 2 ou mais, vale o desconto progressivo.'
+const postaSacola = (corpo) => fetch(`${B}/comprar/`, { method: 'POST', headers: { 'x-ajax': '1' }, body: new URLSearchParams(corpo) }).then((r) => r.json())
+const esvaziarSacola = async () => {
+  const html = await (await fetch(`${B}/comprar/`)).text()
+  for (const [, id] of html.matchAll(/<div class="n-citem[^>]*data-item-id="(\d+)"/g)) await postaSacola({ mudar: id, quantidade: 0 })
+}
+const sacolaCom = async (t, itens) => {
+  await esvaziarSacola()
+  t.after(esvaziarSacola)
+  for (const item of itens) await postaSacola(item)
+}
+const cupomFalso = (p, falhar = false) => p.evaluate((falhar) => {
+  window.__remocoes = 0
+  document.addEventListener('click', (e) => {
+    const botao = e.target.closest('.js-remove-coupon')
+    if (!botao) return
+    window.__remocoes++
+    if (falhar) return
+    // Como na Nuvemshop: esconde a linha e deixa o código no texto
+    botao.closest('.js-coupon-applied').style.display = 'none'
+  })
+}, falhar)
+const aplicarCupom = (p, codigo, atraso = 0) => p.evaluate(({ codigo, atraso }) => {
+  const poe = () => {
+    const caixa = document.querySelector('[data-nbg-carrinho] [data-store="coupon-input"]')
+    caixa.querySelector('.js-coupon-applied').style.display = ''
+    caixa.querySelector('.js-coupon-applied-code-text').textContent = codigo
+  }
+  if (atraso) setTimeout(poe, atraso)
+  else poe()
+}, { codigo, atraso })
+
+test('cupom VOLTA5: com 1 peça aplicado, não remove', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })
+  await cupomFalso(p)
+  await aplicarCupom(p, 'VOLTA5')
+  await p.waitForTimeout(150)
+  assert.equal(await p.evaluate(() => window.__remocoes), 0)
+  assert.equal(await p.locator('.n-toast').count(), 0)
+  assert.equal(await p.locator('.js-coupon-applied-code-text').textContent(), 'VOLTA5')
+})
+
+test('cupom VOLTA5: ao ir de 1 para 2 peças, remove uma vez e avisa', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })
+  await cupomFalso(p)
+  await aplicarCupom(p, 'VOLTA5')
+  await p.waitForTimeout(100)
+  assert.equal(await p.evaluate(() => window.__remocoes), 0)
+  await p.locator('.js-cart-quantity-plus').first().click()
+  await espera(p, () => window.__remocoes === 1)
+  await espera(p, (texto) => document.querySelector('.n-toast')?.textContent === texto, AVISO_CUPOM)
+  await p.waitForTimeout(100)
+  assert.equal(await p.evaluate(() => window.__remocoes), 1)
+  assert.equal(await p.locator('.js-coupon-applied').isVisible(), false)
+  await p.locator('.js-cart-quantity-plus').first().click()
+  await espera(p, () => document.querySelector('.js-cart-quantity-input').value === '3')
+  await p.waitForTimeout(150)
+  assert.equal(await p.evaluate(() => window.__remocoes), 1)
+})
+
+test('cupom VOLTA5: página que já abre com 2 peças e o cupom espera o script da loja', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 2 }])
+  const p = await abrir(t, '/', { reducedMotion: 'reduce' })
+  await p.route('**/loja-async.js', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 400))
+    await r.fulfill({ contentType: 'text/javascript', body: `window.__remocoes = 0
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('.js-remove-coupon')
+        if (b) { window.__remocoes++; b.closest('.js-coupon-applied').style.display = 'none' }
+      })` })
+  })
+  await p.route('**/comprar/', async (r) => {
+    const resposta = await r.fetch()
+    const html = (await resposta.text())
+      .replace(/(<div class="js-coupon-applied[^"]*") style="display: none;"/, '$1')
+      .replace(/(<span class="js-coupon-applied-code-text[^"]*">)/, '$1VOLTA5')
+      .replace('</head>', '<script src="/loja-async.js" async></script></head>')
+    await r.fulfill({ response: resposta, body: html })
+  })
+  await p.goto(`${B}/comprar/`)
+  await espera(p, () => window.__remocoes === 1)
+  await espera(p, (texto) => document.querySelector('.n-toast')?.textContent === texto, AVISO_CUPOM)
+})
+
+test('cupom VOLTA5: página com 2 peças e cupom aplicado depois remove', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 2 }])
+  const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })
+  await cupomFalso(p)
+  await p.waitForTimeout(100)
+  assert.equal(await p.evaluate(() => window.__remocoes), 0)
+  await aplicarCupom(p, 'VOLTA5', 150)
+  await espera(p, () => window.__remocoes === 1)
+  await espera(p, (texto) => document.querySelector('.n-toast')?.textContent === texto, AVISO_CUPOM)
+  assert.equal(await p.locator('.js-coupon-applied').isVisible(), false)
+})
+
+test('cupom VOLTA5: com 2 peças e outro cupom, não remove', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 2 }])
+  const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })
+  await cupomFalso(p)
+  await aplicarCupom(p, 'PROMO')
+  await p.waitForTimeout(150)
+  assert.equal(await p.evaluate(() => window.__remocoes), 0)
+  assert.equal(await p.locator('.n-toast').count(), 0)
+  assert.equal(await p.locator('.js-coupon-applied-code-text').textContent(), 'PROMO')
+})
+
+test('cupom VOLTA5: se a remoção falha, não entra em laço', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 2 }])
+  const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })
+  await cupomFalso(p, true)
+  await aplicarCupom(p, 'VOLTA5')
+  await espera(p, () => window.__remocoes === 1)
+  await p.evaluate(() => {
+    document.querySelector('.js-coupon-applied-code-text').textContent = 'VOLTA5'
+    window.LS.data.cart = { subtotal: 25000, discount: 0, total: 25000 }
+    document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} }))
+    document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} }))
+  })
+  await p.waitForTimeout(150)
+  assert.equal(await p.evaluate(() => window.__remocoes), 1)
+  assert.equal(await p.locator('.js-coupon-applied-code-text').textContent(), 'VOLTA5')
+  await p.locator('.js-cart-quantity-plus').first().click()
+  await espera(p, () => window.__remocoes === 2)
+  await p.evaluate(() => document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} })))
+  await p.waitForTimeout(100)
+  assert.equal(await p.evaluate(() => window.__remocoes), 2)
+})
+
+test('cupom VOLTA5: dois produtos com 1 unidade cada removem', async (t) => {
+  await sacolaCom(t, [
+    { add_to_cart: 104, 'variation[0]': 'G', quantity: 1 },
+    { add_to_cart: 101, 'variation[0]': 'M', quantity: 1 }
+  ])
+  const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })
+  await cupomFalso(p)
+  await aplicarCupom(p, 'VOLTA5')
+  await espera(p, () => window.__remocoes === 1)
+  await espera(p, (texto) => document.querySelector('.n-toast')?.textContent === texto, AVISO_CUPOM)
+  assert.equal(await p.evaluate(() => [...document.querySelectorAll('[data-nbg-carrinho] .js-cart-quantity-input')].reduce((n, c) => n + Number(c.value), 0)), 2)
+})

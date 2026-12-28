@@ -691,6 +691,31 @@
     pintarMeta(pago)
   }).observe(cep, { childList: true, characterData: true, subtree: true })
   const tinhaItens = Boolean(um('[data-nbg-carrinho] .n-citem'))
+  // Cupom VOLTA5 vale só para sacola de 1 peça; com 2 ou mais, tira o cupom e avisa
+  const CUPOM_UMA_PECA = 'VOLTA5'
+  const caixaCupom = um('[data-nbg-carrinho] [data-store="coupon-input"]')
+  let cupomTentado = ''
+  const conferirCupom = () => {
+    const cupom = um('[data-nbg-carrinho] [data-store="coupon-input"]')
+    if (!cupom) return
+    const pecas = todos('[data-nbg-carrinho] .js-cart-quantity-input').reduce((n, campo) => n + (Number(campo.value) || 0), 0)
+    // A Nuvemshop só esconde a linha ao remover: o código continua no texto
+    const linha = um('.js-coupon-applied', cupom)
+    const codigo = linha && linha.style.display !== 'none' ? um('.js-coupon-applied-code-text', linha).textContent.trim().toUpperCase() : ''
+    if (pecas < 2 || codigo !== CUPOM_UMA_PECA) { cupomTentado = ''; return }
+    const botao = um('.js-remove-coupon', cupom)
+    if (!botao || botao.disabled) return
+    const chave = `${pecas}:${codigo}`
+    if (chave === cupomTentado) return
+    cupomTentado = chave
+    botao.click()
+    avisar(`O cupom ${CUPOM_UMA_PECA} vale para 1 peça. Com 2 ou mais, vale o desconto progressivo.`)
+  }
+  // O script da Nuvemshop é async: antes do load, o clique em remover se perde
+  if (document.readyState === 'complete') conferirCupom()
+  else window.addEventListener('load', conferirCupom)
+  if (caixaCupom) new MutationObserver(conferirCupom).observe(caixaCupom, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['disabled'] })
+  document.addEventListener('cart.updated', () => setTimeout(conferirCupom, 0))
   document.addEventListener('cart.updated', (e) => setTimeout(() => {
     const c = window.LS?.data?.cart
     if (c && meta) pintarMeta((c.subtotal || 0) - (c.discount || 0))
