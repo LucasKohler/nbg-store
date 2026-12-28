@@ -74,7 +74,7 @@ test("no mês com gasto lido, o digitado como Meta não soma; as outras platafor
   await t.pedir("/api/gastos/fixos", { corpo: { nome: "Plano", valor: 3100, mes: "2026-11" } });
   for (const [plataforma, valor] of [["meta", 20000], ["outra", 5000]] as const) await digitar(t, plataforma, valor);
   await digitar(t, "meta", 8000, "2026-11");
-  t.rede = () => ({ corpo: { data: [gasto("2026-11-05", "0"), gasto("2026-12-10", "10.00", { campaign_name: "Verão" }), gasto("2026-12-11", "7.00")] } });
+  t.rede = () => ({ corpo: { data: [gasto("2026-11-05", "0"), gasto("2026-12-10", "10.00", { campaign_name: "Verão" }), gasto("2026-12-11", "7.00"), gasto("2026-12-12", "0", { campaign_name: "Natal" })] } });
   await ateOFim(t, anunciosMeta);
   const soma = async (consulta?: string) => Object.fromEntries((await noLucro(t, consulta)).anuncios.map((a: any) => [a.plataforma, a.valor]));
   assert.deepEqual(await soma(), { outra: 5000, meta: 1700 });
@@ -82,7 +82,7 @@ test("no mês com gasto lido, o digitado como Meta não soma; as outras platafor
   assert.equal((await soma("de=2026-12-11&ate=2026-12-20")).meta, 700);
   assert.deepEqual(await soma("de=2026-11-01&ate=2026-11-30"), { meta: 8000 });
   const { meta, anuncios } = await ver(t);
-  assert.deepEqual(meta, { conectada: true, campanhas: [{ campanha: "77", nome: "Oversized", valor: 1700 }] });
+  assert.deepEqual(meta, { conectada: true, campanhas: [{ campanha: "77", nome: "Natal", valor: 1700 }] });
   assert.deepEqual(anuncios.map((a: any) => [a.plataforma, a.conta]), [["meta", false], ["outra", true]]);
 });
 

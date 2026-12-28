@@ -16,6 +16,6 @@ Testes sem rede, com relógio fixo e dados inventados: o repositório é públic
 
 ## Onda 4
 
-- [ ] 4.1 [claude] Buscas do Google e gasto da Meta. ALVOS: `painel/src/fontes/`, `painel/src/gastos.ts`, `painel/src/rotas/`, `painel/publico/telas/`, `painel/src/mcp.ts`, `painel/test/fontes-extras.test.ts`. REF: `specs/painel-fontes-extras/spec.md`. DEPENDE DE: 3.1 e do acesso dado pelo Lucas
+- [x] 4.1 [claude] Buscas do Google e gasto da Meta. ALVOS: `painel/src/fontes/`, `painel/src/gastos.ts`, `painel/src/rotas/`, `painel/publico/telas/`, `painel/src/mcp.ts`, `painel/test/fontes-extras.test.ts`. REF: `specs/painel-fontes-extras/spec.md`. DEPENDE DE: 3.1 e do acesso dado pelo Lucas
 
 Aprovado pelo Lucas em 28/12/2026. Próximo passo: publicar a 1.1 com o ok dele.
