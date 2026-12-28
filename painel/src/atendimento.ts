@@ -38,15 +38,16 @@ async function porTelefone(ctx: Contexto, telefone: string): Promise<{ achados: 
   const codigo = await codigoDoTelefone(ctx);
   if (!codigo) throw new ErroCampo("busca", "A busca por telefone não está ligada. Use o número do pedido, o nome ou o e-mail.");
   const ids = await ler<{ pedido_id: string }>(ctx, "select pedido_id from contatos where telefone = ? order by cast(pedido_id as integer) desc limit ?", await codigo(telefone), MAXIMO + 1);
-  const achados = await Promise.all(ids.slice(0, MAXIMO).map((l) => lerUm(ctx, l.pedido_id, CAMPOS_BUSCA)));
-  return { achados: achados.filter(Boolean), temMais: ids.length > MAXIMO };
+  const achados = await Promise.all(ids.slice(0, MAXIMO).map((l) => lerUm(ctx, l.pedido_id, `${CAMPOS_BUSCA},contact_phone`)));
+  // A loja pode ter corrigido o telefone depois da última leitura: vale o de agora
+  return { achados: achados.filter((p) => p && normalizarTelefone(p.contact_phone) === telefone), temMais: ids.length > MAXIMO };
 }
 
 async function porTexto(ctx: Contexto, q: string): Promise<{ achados: any[]; temMais: boolean }> {
   const lista = await consultarLoja(ctx, "orders", { q, status: "any", fields: CAMPOS_BUSCA, per_page: "50" });
   if (!Array.isArray(lista)) throw new ErroServico("nuvemshop", "formato");
-  const exatos = lista.filter((p) => String(p.number) === q);
-  const achados = (exatos.length ? exatos : lista).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  // A busca da loja também traz números parecidos, que são de outros clientes
+  const achados = (/^\d+$/.test(q) ? lista.filter((p) => String(p.number) === q) : lista).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   return { achados: achados.slice(0, MAXIMO), temMais: achados.length > MAXIMO };
 }
 

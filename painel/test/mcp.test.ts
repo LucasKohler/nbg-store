@@ -239,3 +239,29 @@ test("o Analytics é lido uma vez a cada 10 minutos por período", async () => {
   await usar(t, "analytics", PERIODO);
   assert.ok(t.fora().length > antes);
 });
+
+test("a busca não troca de cliente: telefone corrigido na loja, número parecido e e-mail com cara de telefone", async () => {
+  const t = preparar();
+  await comPedidos(t, [daMaria({ number: 10420 })]);
+  const achar = async (busca: string) => (await atender(t, "cliente_buscar", { busca })).resposta.dados.pedidos.length;
+  assert.equal(await achar("41999998888"), 1);
+  assert.equal(await achar("1042"), 0);
+  assert.equal(await achar("41999998888@exemplo.com"), 0);
+  // A loja corrigiu o telefone, e o painel ainda não releu
+  t.rede = loja([daMaria({ contact_phone: "+5511988887777" })]);
+  assert.equal(await achar("41999998888"), 0);
+});
+
+test("com o mesmo público nos dois logins, o MCP não abre", async () => {
+  const t = preparar({ accessAudMcp: "publico-1" });
+  assert.equal((await enviar(t, "/mcp", rpc("ping"), { token: await assinar(t.agora) })).status, 403);
+  assert.equal((await t.pedir("/api/leitura")).status, 200);
+});
+
+test("a lista de pedidos aceita cada situação anunciada", async () => {
+  const t = preparar();
+  await comPedidos(t);
+  for (const [situacao, total] of [["enviado", 1], ["pago", 0], ["cancelado", 0], ["devolvido", 0], ["incompleto", 1], ["sem_frete", 0]] as const) {
+    assert.equal((await usar(t, "pedidos", { ...PERIODO, situacao })).resposta.dados.pedidos.length, total, situacao);
+  }
+});
