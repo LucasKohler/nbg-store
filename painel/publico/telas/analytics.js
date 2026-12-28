@@ -11,10 +11,34 @@ const PAGINAS = { ...SEM_NOME, '/': 'Página inicial' }
 const simples = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const tempo = (segundos) => (segundos < 60 ? `${Math.round(segundos)} s` : `${Math.floor(Math.round(segundos) / 60)} min ${Math.round(segundos) % 60} s`)
 
+// O Google limita as consultas por hora: voltar à tela em até 10 minutos usa a mesma resposta
+const VALE = 10 * 60_000
+const guardadas = new Map()
+function buscar(buscarJson, consulta) {
+  const guardada = guardadas.get(consulta)
+  if (guardada && Date.now() - guardada.em < VALE) return guardada.resposta
+  const resposta = buscarJson(`/api/visitas?${consulta}`).catch(() => ({ estado: 'falhou' })).then((v) => { if (v.estado !== 'ok') guardadas.delete(consulta); return v })
+  guardadas.set(consulta, { em: Date.now(), resposta })
+  return resposta
+}
+
 /** Tudo do Google Analytics, lido na hora. O valor das compras vem dos pedidos do painel. */
-export async function montar(area, { criar, por, buscarJson, parametros, ir, cabecalho, filtroDePeriodo, comparacao, cartao, vazio, variacao, barras, colunas, tabela, faltaConectar, dinheiro, margem, numero, plural, diaCurto, ESTADOS }) {
-  const v = await buscarJson(`/api/visitas?${parametros}`)
-  const tela = (anterior, ...quadros) => por(area, cabecalho('Analytics', filtroDePeriodo(parametros, ir, { canal: false, anterior })), criar('div', { class: 'grade' }, quadros))
+export async function montar(area, k) {
+  const { criar, por, parametros, ir, cabecalho, filtroDePeriodo, cartao, vazio, buscarJson } = k
+  const comparado = criar('span')
+  const grade = criar('div', { class: 'grade' }, cartao('Visitas do site', { classe: 'c12' }, vazio('Buscando no Google Analytics. Um ano inteiro pode levar uns 20 segundos.')))
+  por(area, cabecalho('Analytics', filtroDePeriodo(parametros, ir, { canal: false, anterior: comparado })), grade)
+  // O Google demora: a tela abre antes, com o filtro já valendo
+  const consulta = new URLSearchParams([...parametros].filter(([chave]) => chave === 'de' || chave === 'ate'))
+  buscar(buscarJson, String(consulta)).then((v) => mostrar(v, grade, comparado, k))
+}
+
+function mostrar(v, grade, comparado, { criar, por, comparacao, cartao, vazio, variacao, barras, colunas, tabela, faltaConectar, dinheiro, margem, numero, plural, diaCurto, ESTADOS }) {
+  const tela = (anterior, ...quadros) => {
+    comparado.textContent = anterior ?? ''
+    grade.replaceChildren()
+    por(grade, ...quadros)
+  }
   const so = (texto) => tela(undefined, cartao('Visitas do site', { classe: 'c12' }, vazio(texto)))
   if (v.estado === 'desligado') return tela(undefined, faltaConectar([['Visitas, origem e caminho até a compra', 'Precisa ligar o Google Analytics da loja.']]))
   if (v.estado !== 'ok') return so('O Google Analytics não respondeu agora. As outras telas não dependem dele. Recarregue daqui a pouco.')

@@ -10,6 +10,11 @@ const ENTRADA = "https://oauth2.googleapis.com/token";
 const LINHAS = 15;
 // O Google aceita até cinco relatórios por lote
 const LOTE = 5;
+// E até dez relatórios ao mesmo tempo na propriedade; acima disso responde 429
+const LOTES_JUNTOS = 2;
+// O ano inteiro leva perto de dez segundos
+const ESPERA = 30_000;
+const PAUSA = 2_000;
 // O pedido nasce antes de a página de compra feita abrir; a folga depois cobre relógios diferentes
 const ANTES = 60 * MINUTO;
 const DEPOIS = 5 * MINUTO;
@@ -51,7 +56,7 @@ type Linha = { nomes: string[]; valores: number[] };
 
 async function consultar(ctx: Contexto, token: string, acao: string, corpo: object): Promise<any> {
   const resposta = await chamar(ctx, "analytics", `https://analyticsdata.googleapis.com/v1beta/properties/${ctx.config.analyticsPropriedade}:${acao}`, {
-    method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(corpo),
+    method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(ESPERA),
   });
   if (!resposta.ok) throw new ErroServico("analytics", resposta.status);
   return lerJson("analytics", resposta);
@@ -59,14 +64,21 @@ async function consultar(ctx: Contexto, token: string, acao: string, corpo: obje
 
 async function relatorios(ctx: Contexto, token: string, pedidos: object[]): Promise<Linha[][]> {
   const lotes = Array.from({ length: Math.ceil(pedidos.length / LOTE) }, (_, i) => pedidos.slice(i * LOTE, (i + 1) * LOTE));
-  return (await Promise.all(lotes.map(async (requests) => {
-    const dados = await consultar(ctx, token, "batchRunReports", { requests });
+  const pedir = async (requests: object[]) => {
+    const dados = await consultar(ctx, token, "batchRunReports", { requests }).catch(async (erro) => {
+      if (!(erro instanceof ErroServico) || erro.codigo !== 429) throw erro;
+      await new Promise((ok) => setTimeout(ok, PAUSA));
+      return consultar(ctx, token, "batchRunReports", { requests });
+    });
     if (dados?.reports?.length !== requests.length) throw new ErroServico("analytics", "formato");
     // Sem visita no período, o relatório vem sem `rows`
     return dados.reports.map((r: any) => (r.rows ?? []).map((l: any) => ({
       nomes: (l.dimensionValues ?? []).map((d: any) => d.value ?? ""), valores: l.metricValues.map((m: any) => Number(m.value)),
     })));
-  }))).flat();
+  };
+  const linhas: Linha[][] = [];
+  for (let i = 0; i < lotes.length; i += LOTES_JUNTOS) linhas.push(...(await Promise.all(lotes.slice(i, i + LOTES_JUNTOS).map(pedir))).flat());
+  return linhas;
 }
 
 /** Quem está no site nos últimos 30 minutos. É um extra: sem ele, o resto da tela continua. */
