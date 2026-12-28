@@ -143,6 +143,37 @@ test('lutador: depois de duas respostas 503, escolher outra aba e voltar refaz a
   assert.equal(await p.locator('.n-hero-copy').getAttribute('data-produto'), '101')
 })
 
+test('lutador: depois de duas respostas 503, tocar de novo na mesma aba refaz a busca', async (t) => {
+  const p = await abrir(t, '/?sem-produtos')
+  await p.evaluate(() => { document.querySelector('.n-fighter[data-lutador=Akaza]').dataset.link = '/produtos/oversized-scorpion/' })
+  let pedidos = 0
+  await p.route('**/produtos/oversized-scorpion/', (r) => (pedidos++ < 2 ? r.fulfill({ status: 503, body: '' }) : r.continue()))
+  const aba = p.locator('.n-fighter[data-lutador=Akaza]')
+  const segunda = p.waitForResponse(() => pedidos === 2)
+  await aba.click()
+  await segunda
+  await p.waitForTimeout(100)
+  await aba.click()
+  await espera(p, () => document.querySelectorAll('.n-hero [data-opcao]').length === 7)
+  assert.ok(await p.locator('[data-hero=precos]').isVisible())
+})
+
+test('lutador: a linha do Pix aparece só na peça que tem desconto', async (t) => {
+  const lutadores = dados.destaques.map((_, i) => dados.criar([`Oversized Teste ${i}`, 'Teste', 'foto-frente', '', ''], 40 + i, { pix: i === 1 ? 5 : 0 }))
+  const html = pagina('home', { lutadores })
+  const p = await abrir(t, '/', { reducedMotion: 'reduce' })
+  await p.route(B + '/', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }))
+  await p.goto(B + '/')
+  const linha = p.locator('.n-hero .n-price-pix')
+  assert.equal(await linha.isVisible(), false)
+  await p.locator('.n-fighter').nth(1).click()
+  await espera(p, () => document.querySelector('.n-hero [data-pix]').textContent === 'R$ 118,75')
+  assert.match(await linha.textContent(), /5% OFF no Pix/)
+  assert.equal(await linha.isVisible(), true)
+  await p.locator('.n-fighter').nth(2).click()
+  await espera(p, () => document.querySelector('.n-hero .n-price-pix').hidden)
+})
+
 test('sem tamanho nada entra na sacola; com tamanho entra a peça escolhida', async (t) => {
   const p = await abrir(t, '/')
   const pedidos = []

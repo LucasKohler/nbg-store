@@ -150,6 +150,7 @@
     })
     poe('[data-preco]', valor)
     poe('[data-pix]', Math.round(valor * (100 - pct) / 100))
+    todos('[data-linha-pix]', caixa).forEach((el) => { el.hidden = !pct })
     todos('[data-pix-pct-label]', caixa).forEach((el) => { el.textContent = pct })
     const vezes = Number(caixa.dataset.parcelas || 0)
     todos('[data-vezes]', caixa).forEach((el) => { el.textContent = vezes })
@@ -458,7 +459,11 @@
       copia.dispatchEvent(new CustomEvent('nbg:produto'))
     }
     const trocar = async (n, foco) => {
-      if (n === atual) return
+      if (n === atual) {
+        // Peça que não carregou: tocar de novo na aba acesa refaz a busca
+        if (!abas[n].dataset.produto) completar(n)
+        return
+      }
       const lado = n > atual ? 1 : -1
       const minha = ++vez
       atual = n

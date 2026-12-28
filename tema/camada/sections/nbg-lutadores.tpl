@@ -27,7 +27,7 @@
 {% endif %}
 {% set f = lutas | first %}
 {% set destaque = f.produto %}
-{% set pix %}{% include 'snippets/nbg/regra.tpl' with { regra: 'pix', peca: destaque } %}{% endset %}{% set pix = pix | trim %}{% set vezes %}{% include 'snippets/nbg/regra.tpl' with { regra: 'parcelas' } %}{% endset %}{% set vezes = vezes | trim %}{% set frete %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-curto' } %}{% endset %}{% set frete = frete | trim %}{% if destaque %}{% set vezes %}{% include 'snippets/nbg/regra.tpl' with { regra: 'parcelas', peca: destaque } %}{% endset %}{% set vezes = vezes | trim %}{% endif %}
+{% set pix %}{% include 'snippets/nbg/regra.tpl' with { regra: 'pix', peca: destaque } %}{% endset %}{% set pix = pix | trim %}{% set pix_loja %}{% include 'snippets/nbg/regra.tpl' with { regra: 'pix', peca: null } %}{% endset %}{% set pix_loja = pix_loja | trim %}{% set vezes %}{% include 'snippets/nbg/regra.tpl' with { regra: 'parcelas' } %}{% endset %}{% set vezes = vezes | trim %}{% set frete %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-curto' } %}{% endset %}{% set frete = frete | trim %}{% if destaque %}{% set vezes %}{% include 'snippets/nbg/regra.tpl' with { regra: 'parcelas', peca: destaque } %}{% endset %}{% set vezes = vezes | trim %}{% endif %}
 <div class="nbg n-home-lutadores" data-nbg-lutadores>
   <section class="n-hero" id="n-lutador-{{ section.id }}" role="tabpanel" aria-label="Peça em destaque">
     <div class="n-hero-tags n-so-cel">{% if s.selo1 %}<span class="n-tag n-micro">{{ s.selo1 }}</span>{% endif %}{% if s.selo2 %}<span class="n-tag n-cyan n-micro">{{ s.selo2 }}</span>{% endif %}</div>
@@ -38,7 +38,7 @@
       <div data-hero="precos"{% if not destaque %} hidden{% endif %}>
         <div class="n-price-block" data-hero-valor{% if destaque and not destaque.display_price %} hidden{% endif %}>
           <div class="n-price-main n-tabular" data-preco>{% if destaque %}{% include 'snippets/nbg/dinheiro.tpl' with { valor: destaque.price } %}{% endif %}</div>
-          {% if pix > 0 %}<div class="n-price-pix"><div class="n-v n-tabular"><span data-pix>{% if destaque %}{% include 'snippets/nbg/dinheiro.tpl' with { valor: (destaque.price * (100 - pix) / 100) | round } %}{% endif %}</span> no Pix</div><div class="n-l"><span data-pix-pct-label>{{ pix }}</span>% OFF no Pix</div></div>{% endif %}
+          {% if pix > 0 or pix_loja > 0 %}<div class="n-price-pix" data-linha-pix{% if pix == 0 %} hidden{% endif %}><div class="n-v n-tabular"><span data-pix>{% if destaque %}{% include 'snippets/nbg/dinheiro.tpl' with { valor: (destaque.price * (100 - pix) / 100) | round } %}{% endif %}</span> no Pix</div><div class="n-l"><span data-pix-pct-label>{{ pix }}</span>% OFF no Pix</div></div>{% endif %}
         </div>
         <div class="n-installments n-tabular" data-hero-valor data-linha-parcela{% if vezes < 2 or (destaque and not destaque.display_price) %} hidden{% endif %}>ou <span data-vezes>{{ vezes }}</span>x de <span data-parcela>{% if destaque %}{% if vezes > 0 %}{% include 'snippets/nbg/dinheiro.tpl' with { valor: (destaque.price / vezes) | round } %}{% endif %}{% endif %}</span> sem juros no cartão</div>
         <div class="n-hero-sizes">
