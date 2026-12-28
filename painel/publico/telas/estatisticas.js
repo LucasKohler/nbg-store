@@ -43,12 +43,12 @@ export async function montar(area, k) {
     envio.esperando.pedidos > 0 && [apagado(`O mais antigo foi pago há ${plural(envio.esperando.maisAntigoEmDias, 'dia', 'dias')}.`), criar('p', {}, criar('a', { href: para('pedidos', { situacao: 'pago', de: envio.esperando.desde, ate: hojeAqui() }) }, 'Ver esses pedidos'))])
 
   const pecaDoCarrinho = (p) => (p.id ? peca(p) : criar('span', { class: 'quebra' }, p.nome))
-  const total = c && c.abandonados.carrinhos + c.recuperados.parte
+  const total = c && c.abandonados.carrinhos + c.recuperados.carrinhos
   const dosCarrinhos = !c ? null : cartao('Carrinhos abandonados', { classe: 'c12', lado: 'só no site' }, !c.lido ? vazio('O painel ainda não leu os carrinhos da loja.') : !total ? vazio('Nenhum carrinho guardado neste período.') : [
     criar('div', { class: 'linha-valor' }, criar('p', { class: 'kpi' }, numero(c.abandonados.carrinhos)), criar('p', {}, `somando ${dinheiro(c.abandonados.valor)}`)),
-    apagado(`${plural(c.recuperados.parte, 'outro virou pedido', 'outros viraram pedido')}, com ${dinheiro(c.recuperados.valor)}${c.recuperados.taxa === null ? '' : ` (${margem(c.recuperados.taxa)} dos carrinhos)`}.`),
+    c.recuperados.carrinhos > 0 && apagado(`${plural(c.recuperados.carrinhos, 'outro virou pedido', 'outros viraram pedido')} depois de parado, com ${dinheiro(c.recuperados.valor)}.`),
     c.pecas.length > 0 && tabela('Peças nos carrinhos abandonados', [['Peça'], ['Carrinhos', true], ['Unidades', true]], c.pecas.map((p) => [pecaDoCarrinho(p), numero(p.carrinhos), numero(p.unidades)])),
-  ], c.lido && apagado(`A Nuvemshop só entrega 30 dias de carrinhos, e os mais antigos não chegaram ao painel. ${c.desde ? `O primeiro guardado é de ${data(c.desde)}.` : 'Nenhum foi guardado ainda.'}`))
+  ], c.lido && apagado(`A Nuvemshop só entrega 30 dias de carrinhos, e só os que ainda estão parados. Quem comprou antes de o painel ler não aparece aqui. ${c.desde ? `O primeiro guardado é de ${data(c.desde)}.` : 'Nenhum foi guardado ainda.'}`))
 
   const daRecompra = r.estado !== 'ok' ? cartao('Clientes que voltam', { classe: 'c12' }, vazio(r.estado === 'so_site' ? 'Só o site diz quem é o cliente. Troque o canal para ver.'
     : 'Os números de clientes ainda estão sendo preparados. O painel está lendo os pedidos antigos da loja.')) : [

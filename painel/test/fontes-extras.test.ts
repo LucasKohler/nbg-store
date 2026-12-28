@@ -44,7 +44,7 @@ test("carrinho que virou compra sai dos abandonados, pela data ou pelo pedido, m
   t.rede = () => ({ corpo: [carrinho(1), carrinho(2), carrinho(3, { total: "50.00" }), carrinho(4, { completed_at: { date: "2026-12-11 10:00:00.000000" } })] });
   await ateOFim(t, carrinhos);
   let r = await ver(t, "carrinhos");
-  assert.deepEqual([r.abandonados, r.recuperados], [{ carrinhos: 3, valor: 22980 }, { casos: 4, parte: 1, taxa: null, valor: 8990 }]);
+  assert.deepEqual([r.abandonados, r.recuperados], [{ carrinhos: 3, valor: 22980 }, { carrinhos: 1, valor: 8990 }]);
   assert.deepEqual(r.pecas, [{ id: "11", nome: "Camiseta Goku (P)", carrinhos: 3, unidades: 3 }]);
   t.rede = () => ({ corpo: [carrinho(1, { completed_at: "2026-12-12T12:00:00+0000" })] });
   await ateOFim(t, carrinhos);
@@ -182,7 +182,7 @@ for (const largura of [360, 1280]) test(`carrinhos, contas e melhor horário apa
   const cabe = async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desliza de lado");
   await p.goto(`${previa.endereco}/#estatisticas?${DEZEMBRO}`);
   await p.getByRole("heading", { name: "Carrinhos abandonados" }).waitFor();
-  assert.match(await texto("Carrinhos abandonados"), /2 somando R\$ 179,80 .*0 outros viraram pedido.*<img src=x/);
+  assert.match(await texto("Carrinhos abandonados"), /2 somando R\$ 179,80 .*<img src=x/);
   await cabe();
   await p.goto(`${previa.endereco}/#estatisticas?de=2026-10-01&ate=2026-10-31`);
   await p.getByText("Nenhum carrinho guardado neste período").waitFor();

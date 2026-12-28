@@ -2,6 +2,7 @@
 import type { Contexto, Rota } from "./tipos.ts";
 import { buscarCliente, pedidoDoCliente } from "./atendimento.ts";
 import { ErroCampo, json } from "./http.ts";
+import { buscas } from "./rotas/buscas.ts";
 import { carrinhos } from "./rotas/carrinhos.ts";
 import { clientes } from "./rotas/clientes.ts";
 import { consulta } from "./rotas/consulta.ts";
@@ -63,12 +64,13 @@ const FERRAMENTAS: Ferramenta[] = [
   { nome: "peca", descricao: "Uma peça: vendas, preço, custo, lucro por unidade, tamanhos, canais, dias e posts ligados.", parametros: { id: "O id que vem em `produtos`", ...PERIODO, ...CANAL }, obrigatorio: "id", executar: tela(consulta, "/api/peca") },
   { nome: "clientes_cupons_estados", descricao: "Pedidos do site por cliente novo ou que voltou, por cupom e por estado. Só totais.", parametros: PERIODO, executar: tela(clientes, "/api/clientes") },
   { nome: "estatisticas", descricao: "Estatísticas do período: valor médio e mediano do pedido, peças por pedido, peças compradas juntas, peso das peças no lucro, prazo de envio, cancelamento e devolução. A recompra usa todo o histórico do site, e não o período. Taxa ou mediana null tem menos de 20 casos.", parametros: { ...PERIODO, ...CANAL }, executar: tela(estatisticas, "/api/estatisticas") },
-  { nome: "carrinhos", descricao: "Carrinhos do site criados no período que não viraram compra: quantos, valor, peças e quantos foram recuperados. Só totais, sem contato. A loja só entrega 30 dias: antes de `desde`, o dia do primeiro carrinho guardado, pode faltar dado.", parametros: PERIODO, executar: tela(carrinhos, "/api/carrinhos") },
+  { nome: "carrinhos", descricao: "Carrinhos do site criados no período que não viraram compra: quantos, valor, peças e quantos viraram pedido depois de lidos. A loja não entrega os que viraram pedido antes da leitura: não calcule taxa de conversão com isto. Só totais, sem contato. A loja só entrega 30 dias: antes de `desde`, o dia do primeiro carrinho guardado, pode faltar dado.", parametros: PERIODO, executar: tela(carrinhos, "/api/carrinhos") },
   { nome: "frete", descricao: "Frete do site: custo do envio, quanto o cliente pagou e quanto a loja pagou, por região, estado e mês.", parametros: PERIODO, executar: tela(frete, "/api/frete") },
   { nome: "conteudo", descricao: "Posts do YouTube, do Instagram e do TikTok, com números e crescimento por rede e por dia.", parametros: { ...PERIODO, rede: "youtube, instagram ou tiktok. Vazio: todas", posts: "`todos` inclui os publicados fora do período" }, executar: tela(conteudo, "/api/conteudo") },
   { nome: "post", descricao: "Um post, com todas as leituras, a média da rede e as peças ligadas.", parametros: { id: "O id que vem em `conteudo`" }, obrigatorio: "id", executar: tela(conteudo, "/api/conteudo/post") },
   { nome: "redes", descricao: "As contas nas redes: seguidores, alcance, cliques e público do Instagram, e inscritos do YouTube. Traz também a mediana de views por horário, dia da semana e formato, de todos os posts lidos, e não só do período. Mediana null tem menos de 20 posts.", parametros: PERIODO, executar: tela(redes, "/api/redes") },
   { nome: "gastos", descricao: "Gastos fixos e anúncios lançados em um mês.", parametros: { mes: "AAAA-MM" }, executar: tela(gastos, "/api/gastos") },
+  { nome: "buscas_google", descricao: "O que as pessoas buscaram no Google antes de ver o site: cliques, vezes em que apareceu e posição média, por busca e por página. O Google leva de 2 a 3 dias para fechar um dia, e esconde buscas raras.", parametros: PERIODO, executar: tela(buscas, "/api/buscas") },
   { nome: "analytics", descricao: "Visitas ao site pelo Google Analytics: origens, campanhas, páginas, buscas, aparelhos, lugares, horários e etapas até a compra. Guardado por 10 minutos.", parametros: PERIODO, executar: analytics },
 ];
 
