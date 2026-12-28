@@ -1,5 +1,5 @@
 import type { Contexto, Rota } from "../tipos.ts";
-import { soma, taxa } from "../calculo.ts";
+import { soma } from "../calculo.ts";
 import { diaDe, inicioDoDia, somarDias } from "../datas.ts";
 import { carrinhos as leitura } from "../fontes/carrinhos.ts";
 import { json, periodo } from "../http.ts";
@@ -31,7 +31,8 @@ async function resultado(ctx: Contexto, url: URL) {
   return {
     periodo: { de, ate }, lido: Boolean(tarefa?.ultima_ok), desde: primeiro?.em ? diaDe(primeiro.em) : null,
     abandonados: { carrinhos: parados.length, valor: soma(parados.map((c) => c.valor)) },
-    recuperados: { ...taxa(lista.length - parados.length, lista.length), valor: soma(lista.filter((c) => c.concluido).map((c) => c.valor)) },
+    /** A loja não entrega o carrinho que virou pedido antes de o painel ler: uma porcentagem seria falsa. */
+    recuperados: { carrinhos: lista.length - parados.length, valor: soma(lista.filter((c) => c.concluido).map((c) => c.valor)) },
     pecas: [...pecas.values()].sort((a, b) => b.carrinhos - a.carrinhos || b.unidades - a.unidades).slice(0, MAXIMO_DE_PECAS),
   };
 }
