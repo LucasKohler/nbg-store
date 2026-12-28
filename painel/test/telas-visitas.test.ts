@@ -62,6 +62,16 @@ for (const largura of [360, 1280]) test(`Analytics mostra os números, as origen
   if (process.env.FOTO) await p.screenshot({ path: `${process.env.FOTO}/analytics-${largura}.png`, fullPage: true });
 });
 
+test("voltar à tela usa a resposta já lida", async (t) => {
+  const { p, cartao, pedidas } = await abrir(t, VISITAS);
+  await cartao("Da visita à compra").waitFor();
+  await p.evaluate(() => { location.hash = "#ajustes"; });
+  await p.getByRole("heading", { level: 1, name: "Ajustes" }).waitFor();
+  await p.evaluate(() => { location.hash = "#analytics?de=2026-12-01&ate=2026-12-20"; });
+  await cartao("Da visita à compra").waitFor();
+  assert.equal(pedidas.length, 1);
+});
+
 test("se o Analytics falha, a tela diz isso", async (t) => {
   const { cartao } = await abrir(t, { estado: "falhou", erro: "analytics 403" });
   await cartao("Visitas do site").getByText("não respondeu agora").waitFor();

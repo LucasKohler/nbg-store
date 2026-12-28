@@ -83,6 +83,22 @@ test("sem o número de agora, o resto da tela continua", async () => {
   assert.deepEqual([dados.estado, dados.agora, dados.geral.visitas], ["ok", null, 10]);
 });
 
+test("o Google recebe até dez relatórios por vez, e um pedido de calma é repetido uma vez", async () => {
+  const t = preparar(ligado);
+  let [recusas, abertos, maior] = [1, 0, 0];
+  const normal = rede({ "2026-12-01": [linha([], 10, 9, 0, 1, 1)] });
+  t.rede = (c: Chamada) => (c.url.pathname.endsWith(":batchRunReports") && recusas-- > 0 ? { status: 429 } : normal(c));
+  const { buscar } = t.ctx;
+  t.ctx.buscar = async (url: any, opcoes: any) => {
+    const n = String(url).endsWith(":batchRunReports") ? JSON.parse(opcoes.body).requests.length : 0;
+    maior = Math.max(maior, abertos += n);
+    await new Promise((ok) => setTimeout(ok, 5));
+    try { return await buscar(url, opcoes); } finally { abertos -= n; }
+  };
+  const { dados } = await t.pedir("/api/visitas?de=2026-12-01&ate=2026-12-20");
+  assert.deepEqual([dados.estado, dados.geral.visitas, maior], ["ok", 10, 10]);
+});
+
 test("período sem visita e período no futuro dão zero", async () => {
   const t = preparar(ligado);
   t.rede = rede();

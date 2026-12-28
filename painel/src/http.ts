@@ -8,7 +8,7 @@ export async function chamar(ctx: Contexto, servico: string, url: string | URL, 
   // Chamada solta: como método do contexto, o fetch da Cloudflare recusa o `this`
   const { buscar } = ctx;
   try {
-    return await buscar(String(url), { ...opcoes, signal: AbortSignal.timeout(10_000) });
+    return await buscar(String(url), { signal: AbortSignal.timeout(10_000), ...opcoes });
   } catch (erro) {
     throw new ErroServico(servico, erro instanceof Error && erro.name === "TimeoutError" ? "timeout" : "rede");
   }
