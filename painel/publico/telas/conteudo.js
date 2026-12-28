@@ -6,7 +6,7 @@ const INTERACOES = ['curtidas', 'comentarios', 'compartilhamentos', 'salvos']
 
 export async function montar(area, k) {
   const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, atalhos, cartao, vazio, linhas, barras, tabela, campo, formulario, faltaConectar, lerInteiro, recarregar, numero, ganho, margem, plural, data, diaCurto, sinal, REDES } = k
-  const [{ periodo, posts, serie, redes: lidas, semData }, { contas, melhores }] = await Promise.all([buscarJson(`/api/conteudo?${parametros}`), buscarJson(`/api/redes?${parametros}`)])
+  const [{ periodo, posts, serie, redes: lidas, semData }, { contas, melhores, hoje }] = await Promise.all([buscarJson(`/api/conteudo?${parametros}`), buscarJson(`/api/redes?${parametros}`)])
   const rede = parametros.get('rede') ?? ''
   const todos = parametros.get('posts') === 'todos'
   const redes = Object.keys(REDES).filter((r) => !rede || r === rede)
@@ -29,11 +29,13 @@ export async function montar(area, k) {
     const c = contas.find((x) => x.rede === r)
     if (!c.lida) return criar('section', { class: 'cartao c4' }, criar('h3', { class: `ponto-cor ${r}` }, `Conta do ${REDES[r]}`), vazio(r === 'tiktok' ? 'O TikTok não entrega estes números ao painel.' : 'Ainda sem leitura da conta.'))
     const somas = NUMEROS.filter(([, m]) => c.somas[m])
+    const dias = Math.max(...somas.map(([, m]) => c.somas[m].dias))
     return criar('section', { class: 'cartao c4' }, criar('h3', { class: `ponto-cor ${r}` }, `Conta do ${REDES[r]}`),
       criar('div', {}, criar('p', { class: 'apagado' }, r === 'youtube' ? 'Inscritos' : 'Seguidores'), criar('p', { class: 'kpi' }, numero(c.seguidores)),
+        c.seguidoresEm && c.seguidoresEm < (periodo.ate < hoje ? periodo.ate : hoje) && criar('p', { class: 'apagado' }, `Última leitura em ${data(c.seguidoresEm)}.`),
         criar('p', { class: 'apagado' }, c.ganho === null ? `Crescimento: ainda sem duas leituras neste período.${c.desde ? ` Medindo desde ${data(c.desde)}.` : ''}` : `${ganho(c.ganho)} no período${c.desde > periodo.de ? `, medindo desde ${data(c.desde)}` : ''}`)),
-      somas.length > 0 && criar('ul', { class: 'lista' }, somas.map(([nome, m]) => criar('li', {}, criar('span', {}, nome), criar('strong', {}, numero(c.somas[m].valor))))),
-      somas.length > 0 && criar('p', { class: 'apagado' }, `Soma de ${plural(Math.max(...somas.map(([, m]) => c.somas[m].dias)), 'dia lido', 'dias lidos')}. Quem viu em dias diferentes conta mais de uma vez no alcance.`))
+      somas.length > 0 && criar('ul', { class: 'lista' }, somas.map(([nome, m]) => criar('li', {}, criar('span', {}, nome, c.somas[m].dias < dias && criar('span', { class: 'apagado' }, ` (só ${plural(c.somas[m].dias, 'dia', 'dias')})`)), criar('strong', {}, numero(c.somas[m].valor))))),
+      somas.length > 0 && criar('p', { class: 'apagado' }, `Soma de ${plural(dias, 'dia lido', 'dias lidos')}. Quem viu em dias diferentes conta mais de uma vez no alcance.`))
   }
   const publico = redes.map((r) => contas.find((c) => c.rede === r)).filter((c) => Object.values(c.publico).some((l) => l.length))
   const paises = new Intl.DisplayNames('pt-BR', { type: 'region' })
@@ -46,8 +48,10 @@ export async function montar(area, k) {
   const melhor = (grupos, nome) => {
     const bons = grupos.filter((g) => g.mediana !== null)
     if (bons.length < 2) return 'poucos dados'
-    const g = bons.reduce((a, b) => (b.mediana > a.mediana ? b : a))
-    return `${nome(g.nome)} (${numero(Math.round(g.mediana))} views, ${plural(g.casos, 'post', 'posts')})`
+    const maior = Math.max(...bons.map((g) => g.mediana))
+    const [g, ...iguais] = bons.filter((b) => b.mediana === maior)
+    if (iguais.length) return `empate: ${[g, ...iguais].map((b) => nome(b.nome)).join(', ')} (${numero(Math.round(maior))} views)`
+    return `${nome(g.nome)} (${numero(Math.round(maior))} views, ${plural(g.casos, 'post', 'posts')})`
   }
   const quando = (n) => `${n * 4}h às ${n * 4 + 4}h`
   const comPosts = melhores.filter((m) => redes.includes(m.rede) && m.posts)

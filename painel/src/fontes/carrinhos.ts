@@ -4,10 +4,10 @@ import { DIA } from "../datas.ts";
 import { centavos, consultarLoja, identificador, momento, numero, pedidos } from "./nuvemshop.ts";
 
 const POR_PAGINA = 100;
-// A loja só entrega os últimos 30 dias. Um a menos, para não pedir o dia que ela já está apagando
-const DIAS = 29;
+// Tudo o que a loja ainda entrega
+const DIAS = 30;
 
-/** Relê os 29 dias a cada vez: o carrinho antigo ainda pode virar compra. Nenhum contato é pedido. */
+/** Relê os 30 dias a cada vez: o carrinho antigo ainda pode virar compra. Nenhum contato é pedido. */
 export const carrinhos: Tarefa = {
   fonte: "nuvemshop-carrinhos",
   intervaloMin: 175,

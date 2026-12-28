@@ -19,7 +19,7 @@ function conta(rede: string, medidas: Medida[], publico: (Medida & { recorte: st
   const ultimo = seguidores.at(-1);
   const antes = seguidores.findLast((m) => m.dia < de) ?? seguidores[0];
   return {
-    rede, lida: dela.length > 0, desde: seguidores[0]?.dia ?? null, seguidores: ultimo?.valor ?? null,
+    rede, lida: dela.length > 0, desde: seguidores[0]?.dia ?? null, seguidores: ultimo?.valor ?? null, seguidoresEm: ultimo?.dia ?? null,
     // Compara com a última leitura de antes do período ou, na falta, com a primeira
     ganho: ultimo && ultimo.dia >= de && antes.dia !== ultimo.dia ? ultimo.valor - antes.valor : null,
     serie: seguidores.filter((m) => m.dia >= de).map(({ dia, valor }) => ({ dia, seguidores: valor })),

@@ -38,7 +38,7 @@ test("nome, e-mail, telefone, endereço e link do carrinho não são pedidos nem
   assert.equal(t.fora()[0].url.searchParams.get("fields"), "id,created_at,completed_at,total,products");
 });
 
-test("carrinho que virou compra sai dos abandonados, pela data ou pelo pedido pago", async () => {
+test("carrinho que virou compra sai dos abandonados, pela data ou pelo pedido, mesmo sem pagamento", async () => {
   const t = preparar();
   t.rede = () => ({ corpo: [carrinho(1), carrinho(2), carrinho(3, { total: "50.00" }), carrinho(4, { completed_at: { date: "2026-12-11 10:00:00.000000" } })] });
   await ateOFim(t, carrinhos);
@@ -47,18 +47,18 @@ test("carrinho que virou compra sai dos abandonados, pela data ou pelo pedido pa
   assert.deepEqual(r.pecas, [{ id: "11", nome: "Camiseta Goku (P)", carrinhos: 3, unidades: 3 }]);
   t.rede = () => ({ corpo: [carrinho(1, { completed_at: "2026-12-12T12:00:00+0000" })] });
   await ateOFim(t, carrinhos);
-  t.banco.db.exec("insert into pedidos (id, canal, numero, situacao, criado_em, pago_em, receita, atualizado_em) values ('2', 'site', '2', 'pago', '2026-12-10', '2026-12-10', 1, '2026-12-10')");
+  t.banco.db.exec("insert into pedidos (id, canal, numero, situacao, criado_em, receita, atualizado_em) values ('2', 'site', '2', 'pendente', '2026-12-10', 1, '2026-12-10')");
   r = await ver(t, "carrinhos");
   assert.deepEqual(r.abandonados, { carrinhos: 1, valor: 5000 });
   assert.equal((await ver(t, "carrinhos", "de=2026-11-01&ate=2026-11-30")).abandonados.carrinhos, 0);
 });
 
-test("os carrinhos são lidos em páginas, sem passar dos 30 dias que a loja guarda", async () => {
+test("os carrinhos são lidos em páginas, só os 30 dias que a loja guarda", async () => {
   const t = preparar();
   t.rede = ({ url }) => ({ corpo: url.searchParams.get("page") === "1" ? Array.from({ length: 100 }, (_, i) => carrinho(i + 1)) : [carrinho(101)] });
   assert.equal(await ateOFim(t, carrinhos), null);
   assert.equal(t.banco.um("select count(*) n from carrinhos").n, 101);
-  assert.deepEqual(t.fora().map((c) => c.url.searchParams.get("created_at_min")), Array(2).fill("2026-11-21T15:00:00.000Z"));
+  assert.deepEqual(t.fora().map((c) => c.url.searchParams.get("created_at_min")), Array(2).fill("2026-11-20T15:00:00.000Z"));
 });
 
 /** A conta do Instagram. `recusadas` são as métricas que a rede não aceita. */
@@ -173,13 +173,18 @@ for (const largura of [360, 1280]) test(`carrinhos, contas e melhor horário apa
   const cabe = async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "desliza de lado");
   await p.goto(`${previa.endereco}/#estatisticas?${DEZEMBRO}`);
   await p.getByRole("heading", { name: "Carrinhos abandonados" }).waitFor();
-  assert.match(await texto("Carrinhos abandonados"), /2 somando R\$ 179,80 .*0 outros viraram compra.*<img src=x/);
+  assert.match(await texto("Carrinhos abandonados"), /2 somando R\$ 179,80 .*0 outros viraram pedido.*<img src=x/);
   await cabe();
+  await p.goto(`${previa.endereco}/#estatisticas?de=2026-10-01&ate=2026-10-31`);
+  await p.getByText("este período é de antes do histórico").waitFor();
+  // Uma métrica com menos dias, seguidores que a rede parou de informar e um empate
+  teste.banco.db.exec("delete from medidas_conta where metrica = 'cliques_no_site' and dia > '2026-12-02'; update medidas_conta set dia = '2026-12-15' where metrica = 'seguidores'");
+  posts(teste, 20, "2026-12-04T13:00:00+0000", 900, "carrossel");
   await p.goto(`${previa.endereco}/#conteudo?${DEZEMBRO}`);
   await p.getByRole("heading", { name: "Suas contas" }).waitFor();
-  assert.match(await texto("Conta do Instagram"), /Seguidores 1\.200 .*Alcance 180/);
+  assert.match(await texto("Conta do Instagram"), /Seguidores 1\.200 Última leitura em 15\/12\/2026.*Alcance 180.*Cliques no site \(só 2 dias\) 20/);
   assert.match(await texto("Conta do TikTok"), /não entrega estes números/);
   assert.match(await texto("Gênero do público"), /Homens 700 · 70,0%/);
-  assert.match(await texto("Quando e o que postar"), /8h às 12h \(910 views, 21 posts\).*Quinta.*Foto/);
+  assert.match(await texto("Quando e o que postar"), /8h às 12h \(910 views, 41 posts\).*empate: Quinta, Sexta \(910 views\).*empate: (Foto, Carrossel|Carrossel, Foto)/);
   await cabe();
 });

@@ -10,9 +10,9 @@ const MAXIMO_DE_PECAS = 10;
 async function resultado(ctx: Contexto, url: URL) {
   const { de, ate } = periodo(ctx, url);
   const [lista, [primeiro], [tarefa]] = await Promise.all([
-    // O pedido nasce com o número do carrinho: o pago também conta como concluído
+    // O pedido nasce com o número do carrinho. Conta mesmo sem pagamento, como na data de conclusão da loja
     ler<{ valor: number; itens: string; concluido: number }>(ctx, `
-      select c.valor, c.itens, c.concluido_em is not null or exists (select 1 from pedidos o where o.id = c.id and o.canal = 'site' and o.pago_em is not null) as concluido
+      select c.valor, c.itens, c.concluido_em is not null or exists (select 1 from pedidos o where o.id = c.id and o.canal = 'site') as concluido
       from carrinhos c where c.criado_em >= ? and c.criado_em < ?`, inicioDoDia(de), inicioDoDia(somarDias(ate, 1))),
     ler<{ em: string | null }>(ctx, "select min(criado_em) as em from carrinhos"),
     ler<{ ultima_ok: string | null }>(ctx, "select ultima_ok from tarefas where fonte = ?", leitura.fonte),

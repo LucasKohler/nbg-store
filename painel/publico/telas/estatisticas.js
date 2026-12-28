@@ -44,9 +44,9 @@ export async function montar(area, k) {
 
   const pecaDoCarrinho = (p) => (p.id ? peca(p) : criar('span', { class: 'quebra' }, p.nome))
   const total = c && c.abandonados.carrinhos + c.recuperados.parte
-  const dosCarrinhos = !c ? null : cartao('Carrinhos abandonados', { classe: 'c12', lado: 'só no site' }, !c.lido ? vazio('O painel ainda não leu os carrinhos da loja.') : !total ? vazio('Nenhum carrinho neste período.') : [
+  const dosCarrinhos = !c ? null : cartao('Carrinhos abandonados', { classe: 'c12', lado: 'só no site' }, !c.lido ? vazio('O painel ainda não leu os carrinhos da loja.') : c.desde && c.periodo.ate < c.desde ? vazio('Sem dado: este período é de antes do histórico.') : !total ? vazio('Nenhum carrinho neste período.') : [
     criar('div', { class: 'linha-valor' }, criar('p', { class: 'kpi' }, numero(c.abandonados.carrinhos)), criar('p', {}, `somando ${dinheiro(c.abandonados.valor)}`)),
-    apagado(`${plural(c.recuperados.parte, 'outro virou', 'outros viraram')} compra, com ${dinheiro(c.recuperados.valor)}${c.recuperados.taxa === null ? '' : ` (${margem(c.recuperados.taxa)} dos carrinhos)`}.`),
+    apagado(`${plural(c.recuperados.parte, 'outro virou pedido', 'outros viraram pedido')}, com ${dinheiro(c.recuperados.valor)}${c.recuperados.taxa === null ? '' : ` (${margem(c.recuperados.taxa)} dos carrinhos)`}.`),
     c.pecas.length > 0 && tabela('Peças nos carrinhos abandonados', [['Peça'], ['Carrinhos', true], ['Unidades', true]], c.pecas.map((p) => [pecaDoCarrinho(p), numero(p.carrinhos), numero(p.unidades)])),
   ], c.desde && apagado(`A Nuvemshop só guarda 30 dias de carrinhos. O histórico do painel começa em ${data(c.desde)}.`))
 
