@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NBG Store — Catálogo Oversized</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800..900&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #140A17;
+      --purple: #2A0F2C;
+      --paper: #F7F4EE;
+      --white: #FFFFFF;
+      --orange: #FF6600;
+      --cyan: #00B1CE;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    body {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      background: var(--paper);
+      color: var(--ink);
+      overflow-x: clip;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    button, input, select, a {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    a {
+      text-decoration: none;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    /* Degrau de pixel nos 4 cantos (dois degraus de 6px) */
+    .pixel-step {
+      clip-path: polygon(
+        12px 0, calc(100% - 12px) 0,
+        calc(100% - 12px) 6px, calc(100% - 6px) 6px,
+        calc(100% - 6px) 12px, 100% 12px,
+        100% calc(100% - 12px), calc(100% - 6px) calc(100% - 12px),
+        calc(100% - 6px) calc(100% - 6px), calc(100% - 12px) calc(100% - 6px),
+        calc(100% - 12px) 100%, 12px 100%,
+        12px calc(100% - 6px), 6px calc(100% - 6px),
+        6px calc(100% - 12px), 0 calc(100% - 12px),
+        0 12px, 6px 12px,
+        6px 6px, 12px 6px
+      );
+    }
+
+    /* Degrau de 4px em cada canto para blocos da barra de hits */
+    .pixel-step-4 {
+      clip-path: polygon(
+        4px 0, calc(100% - 4px) 0,
+        calc(100% - 4px) 4px, 100% 4px,
+        100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px),
+        calc(100% - 4px) 100%, 4px 100%,
+        4px calc(100% - 4px), 0 calc(100% - 4px),
+        0 4px, 4px 4px
+      );
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-buy {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 12px 24px;
+      background: var(--orange);
+      color: var(--ink);
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn-buy:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+    }
+
+    .btn-buy:active {
+      transform: translateY(0);
+    }
+
+    /* =====================================================================
+       1. TOPO (CÓPIA EXATA DA HOME V4)
+       ===================================================================== */
+    .top-bar {
+      background: var(--ink);
+      color: var(--paper);
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .site-header {
+      background: var(--white);
+      height: 76px;
+      padding: 0 32px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 28px;
+      position: relative;
+      z-index: 40;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .brand-link img {
+      height: 44px;
+      width: auto;
+    }
+
+    .main-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .main-nav a {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      transition: color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .main-nav a:hover,
+    .main-nav a[aria-current="page"] {
+      color: var(--orange);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+      width: 264px;
+    }
+
+    .search-box input {
+      width: 100%;
+      height: 44px;
+      padding: 0 40px 0 14px;
+      background: var(--paper);
+      border: none;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .search-box input::placeholder {
+      color: rgba(20, 10, 23, 0.62);
+    }
+
+    .search-box svg {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+    }
+
+    .icon-only-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      background: transparent;
+      border: none;
+      color: var(--ink);
+      cursor: pointer;
+      position: relative;
+      transition: color 0.15s ease;
+    }
+
+    .icon-only-btn:hover {
+      color: var(--orange);
+    }
+
+    .cart-count {
+      position: absolute;
+      top: 2px;
+      right: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      background: var(--orange);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    /* =====================================================================
+       2. TÍTULO GIGANTE + FATIAS DIAGONAIS DE UNIVERSO
+       ===================================================================== */
+    .catalog-hero {
+      background: var(--ink);
+      color: var(--white);
+      padding-top: 28px;
+      overflow: hidden;
+    }
+
+    .catalog-title-wrap {
+      padding: 0 24px 24px;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .catalog-giant-title {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 0.85;
+      color: var(--white);
+      white-space: nowrap;
+      font-size: 240px;
+      font-variation-settings: "wdth" 112, "wght" 900;
+      text-align: center;
+    }
+
+    .universe-filter-bar {
+      display: flex;
+      width: 100%;
+      height: 184px;
+      overflow: hidden;
+      background: var(--ink);
+    }
+
+    .universe-slice {
+      flex: 1;
+      position: relative;
+      height: 100%;
+      border: none;
+      cursor: pointer;
+      overflow: hidden;
+      transform: skewX(-12deg);
+      margin: 0;
+      padding: 0;
+      text-align: left;
+      transition: flex 0.24s ease;
+    }
+
+    .universe-slice + .universe-slice {
+      border-left: 4px solid var(--ink);
+    }
+
+    .universe-slice:first-child {
+      margin-left: -48px;
+      padding-left: 48px;
+    }
+
+    .universe-slice:last-child {
+      margin-right: -48px;
+      padding-right: 48px;
+    }
+
+    .universe-slice.active {
+      flex: 1.45;
+      z-index: 4;
+    }
+
+    .universe-slice.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 10px;
+      background: var(--cyan);
+      z-index: 5;
+    }
+
+    .universe-slice-inner {
+      position: absolute;
+      inset: 0 -48px 46px;
+      transform: skewX(12deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .universe-slice-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 40%;
+      transform: scale(1.28);
+      transition: transform 0.24s ease;
+    }
+
+    .universe-slice:hover .universe-slice-inner img,
+    .universe-slice.active .universe-slice-inner img {
+      transform: scale(1.36);
+    }
+
+    .universe-slice-label {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: 14px;
+      transform: skewX(12deg);
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 20px;
+      line-height: 0.95;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 88, "wght" 900;
+      z-index: 3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .universe-slice:first-child .universe-slice-label {
+      left: 68px;
+    }
+
+    /* =====================================================================
+       3. BARRA FIXA (FILTRAR E ORDENAR)
+       ===================================================================== */
+    .sticky-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 35;
+      background: var(--paper);
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .toolbar-row {
+      height: 68px;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .toolbar-status {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .toolbar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 20px;
+      background: var(--white);
+      color: var(--ink);
+      border: none;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .toolbar-btn:hover,
+    .toolbar-btn[aria-expanded="true"] {
+      background: var(--cyan);
+    }
+
+    .sort-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sort-label {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .sort-select {
+      min-height: 44px;
+      padding: 0 14px;
+      background: var(--white);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .filter-drawer {
+      display: none;
+      padding: 20px 32px 24px;
+      background: var(--paper);
+      border-top: 1px solid rgba(20, 10, 23, 0.16);
+      gap: 28px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .filter-drawer.open {
+      display: flex;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .filter-group-title {
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-right: 4px;
+    }
+
+    .filter-chip {
+      min-height: 44px;
+      padding: 0 16px;
+      background: var(--white);
+      color: var(--ink);
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .filter-chip.active {
+      background: var(--cyan);
+      color: var(--ink);
+    }
+
+    /* =====================================================================
+       4. GRADE MOSAICO SEM BORDAS (4 COLUNAS DESKTOP)
+       ===================================================================== */
+    .mosaic-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-auto-flow: dense;
+      gap: 0;
+      width: 100%;
+      background: var(--paper);
+    }
+
+    .product-card {
+      display: flex;
+      flex-direction: column;
+      background: var(--white);
+      border: none;
+      overflow: hidden;
+    }
+
+    .product-card.featured {
+      grid-column: span 2;
+      grid-row: span 2;
+    }
+
+    .product-media {
+      position: relative;
+      height: 400px;
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .product-card.featured .product-media {
+      flex: 1;
+      height: auto;
+      min-height: 920px;
+      align-items: flex-end;
+    }
+
+    .featured-giant-name {
+      position: absolute;
+      top: 28px;
+      left: 16px;
+      right: 16px;
+      text-align: center;
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 138px;
+      line-height: 0.85;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 82, "wght" 900;
+      color: var(--ink);
+      z-index: 1;
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .product-media img {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 22%;
+      transition: transform 0.25s ease;
+    }
+
+    .product-card.featured .product-media img.is-cutout {
+      width: auto;
+      height: 96%;
+      max-width: none;
+      object-fit: contain;
+      object-position: bottom center;
+    }
+
+    .product-card:hover .product-media img {
+      transform: scale(1.03);
+    }
+
+    .product-info {
+      flex: 1;
+      padding: 24px 24px 28px;
+      background: var(--white);
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 6px;
+      align-items: start;
+    }
+
+    .product-name {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 28px;
+      line-height: 0.92;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 88, "wght" 900;
+      color: var(--ink);
+    }
+
+    .product-card.featured .product-info {
+      flex: 0 0 auto;
+    }
+
+    .product-card.featured .product-name {
+      font-size: 36px;
+    }
+
+    .product-series {
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(20, 10, 23, 0.72);
+      margin-bottom: 10px;
+    }
+
+    .product-price-block {
+      align-self: end;
+      margin-bottom: 14px;
+    }
+
+    .product-price {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 26px;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .product-installment {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(20, 10, 23, 0.74);
+      margin-top: 4px;
+    }
+
+    .product-buy-area {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .size-drawer {
+      display: none;
+      width: 100%;
+    }
+
+    .size-drawer.open {
+      display: block;
+    }
+
+    .size-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .size-btn {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 10px;
+      background: var(--paper);
+      color: var(--ink);
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .size-btn:hover {
+      background: rgba(0, 177, 206, 0.28);
+    }
+
+    .size-btn.selected {
+      background: var(--cyan);
+      color: var(--ink);
+    }
+
+    .product-feedback {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      min-height: 20px;
+    }
+
+    /* =====================================================================
+       5. CARTÃO DE COMBO 1X1 (#FF6600) NA GRADE
+       ===================================================================== */
+    .combo-card {
+      background: var(--orange);
+      color: var(--ink);
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+    }
+
+    .combo-card-top {
+      width: 100%;
+    }
+
+    .combo-card-num {
+      display: block;
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 136px;
+      line-height: 0.78;
+      color: var(--ink);
+      font-variation-settings: "wdth" 105, "wght" 900;
+      margin-bottom: 14px;
+    }
+
+    .combo-card-hits {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 44px;
+      line-height: 0.88;
+      text-transform: uppercase;
+      color: var(--ink);
+      font-variation-settings: "wdth" 92, "wght" 900;
+    }
+
+    .combo-card-off {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 32px;
+      line-height: 0.96;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-top: 6px;
+    }
+
+    .combo-meter {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      width: 100%;
+      margin-top: 18px;
+    }
+
+    .combo-meter-block {
+      height: 18px;
+      background: rgba(20, 10, 23, 0.22);
+    }
+
+    .combo-meter-block.filled {
+      background: var(--ink);
+    }
+
+    .combo-card-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 48px;
+      padding: 0 20px;
+      background: var(--ink);
+      color: var(--paper);
+      border: none;
+      font-size: 16px;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .combo-card-btn:hover {
+      background: var(--purple);
+      color: var(--white);
+    }
+
+    .empty-catalog {
+      grid-column: 1 / -1;
+      padding: 72px 32px;
+      text-align: center;
+      background: var(--paper);
+    }
+
+    .empty-catalog p {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+
+    /* =====================================================================
+       6. ONDA 90PX + GARANTIAS + RODAPÉ (CÓPIA DA HOME V4)
+       ===================================================================== */
+    .wave-divider-90 {
+      display: block;
+      width: 100%;
+      height: 90px;
+    }
+
+    .section-guarantees {
+      background: var(--white);
+      padding: 28px 32px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+    }
+
+    .guarantee-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .guarantee-item svg {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .site-footer {
+      background: var(--ink);
+      color: var(--paper);
+      padding: 48px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .footer-brand img {
+      height: 44px;
+      width: auto;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .footer-links a {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--paper);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .footer-links a:hover {
+      color: var(--cyan);
+    }
+
+    .footer-cnpj {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(247, 244, 238, 0.78);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  
+    .product-card.featured .product-media { align-items: flex-start; }
+    .product-card.featured .product-media img.is-cutout { height: 110%; object-position: top center; }
+
+  </style>
+</head>
+<body>
+
+  <!-- TOPO -->
+  <div class="top-bar">Frete grátis acima de R$ 350</div>
+
+  <header class="site-header">
+    <a href="v4-home-desktop.html" class="brand-link" aria-label="NBG Store — Página inicial">
+      <img src="../images/nbg/logo.png" alt="NBG Store">
+    </a>
+
+    <nav class="main-nav" aria-label="Navegação principal">
+      <a href="v4-home-desktop.html#lancamentos">Lançamentos</a>
+      <a href="v4-catalogo-desktop.html" aria-current="page">Vestuário</a>
+      <a href="v4-home-desktop.html#universos">Universos</a>
+      <a href="v4-home-desktop.html#kit">Mousepads</a>
+      <a href="v4-home-desktop.html#combo">Combos</a>
+    </nav>
+
+    <div class="header-actions">
+      <div class="search-box">
+        <input id="searchInput" type="search" placeholder="Busque personagem ou série" aria-label="Busque personagem ou série" autocomplete="off">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20L16.2 16.2"></path>
+        </svg>
+      </div>
+
+      <button type="button" class="icon-only-btn" aria-label="Minha conta">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <circle cx="12" cy="8" r="4"></circle>
+          <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"></path>
+        </svg>
+      </button>
+
+      <a href="v4-carrinho-mobile.html" class="icon-only-btn" aria-label="Abrir carrinho">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M6 7h12l-1 13H7L6 7z"></path>
+          <path d="M9 7V5a3 3 0 0 1 6 0v2"></path>
+        </svg>
+        <span id="cartCount" class="cart-count tabular">0</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- TÍTULO GIGANTE + FILTRO POR UNIVERSO EM FATIAS DIAGONAIS -->
+    <section class="catalog-hero" aria-labelledby="catalogHeading">
+      <div id="catalogTitleWrap" class="catalog-title-wrap">
+        <h1 id="catalogHeading" class="catalog-giant-title">OVERSIZED</h1>
+      </div>
+
+      <div id="universeFilterBar" class="universe-filter-bar" role="tablist" aria-label="Filtrar por universo">
+        <button type="button" class="universe-slice active" data-universe="Todos" style="background:#140A17;color:#FFFFFF;" role="tab" aria-selected="true">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/foto-frente.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#FFFFFF;">Todos</span>
+        </button>
+
+        <button type="button" class="universe-slice" data-universe="Animes clássicos" style="background:#2A0F2C;color:#FFFFFF;" role="tab" aria-selected="false">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/foto-yusuke.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#FFFFFF;">Animes clássicos</span>
+        </button>
+
+        <button type="button" class="universe-slice" data-universe="Animes atuais" style="background:#08775A;color:#FFFFFF;" role="tab" aria-selected="false">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/recorte-tanjiro.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#FFFFFF;">Animes atuais</span>
+        </button>
+
+        <button type="button" class="universe-slice" data-universe="Cultura pop e heróis" style="background:#FFD21F;color:#140A17;" role="tab" aria-selected="false">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/recorte-wolverine.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#140A17;">Cultura pop e heróis</span>
+        </button>
+
+        <button type="button" class="universe-slice" data-universe="Jogos de luta" style="background:#7A35D8;color:#FFFFFF;" role="tab" aria-selected="false">
+          <span class="universe-slice-inner">
+            <img src="../images/nbg/recorte-iori.webp" alt="">
+          </span>
+          <span class="universe-slice-label" style="color:#FFFFFF;">Jogos de luta</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- BARRA FIXA COM FILTRAR E ORDENAR -->
+    <div class="sticky-toolbar" role="region" aria-label="Filtros e ordenação">
+      <div class="toolbar-row">
+        <div class="toolbar-status">
+          <span id="productCountText" class="tabular">12 peças</span>
+        </div>
+
+        <div class="toolbar-controls">
+          <button type="button" id="toggleFilterBtn" class="toolbar-btn pixel-step" aria-expanded="false" aria-controls="filterDrawer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <path d="M3 6h18M6 12h12M10 18h4"></path>
+            </svg>
+            Filtrar
+          </button>
+
+          <div class="sort-wrap">
+            <label for="sortSelect" class="sort-label">Ordenar</label>
+            <select id="sortSelect" class="sort-select">
+              <option value="featured">Destaques</option>
+              <option value="price-asc">Menor preço</option>
+              <option value="price-desc">Maior preço</option>
+              <option value="az">Nome A–Z</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="filterDrawer" class="filter-drawer">
+        <div class="filter-group" role="group" aria-label="Filtrar por preço">
+          <span class="filter-group-title">Preço</span>
+          <button type="button" class="filter-chip pixel-step active" data-price-filter="all">Todos</button>
+          <button type="button" class="filter-chip pixel-step" data-price-filter="99.90">R$ 99,90</button>
+          <button type="button" class="filter-chip pixel-step" data-price-filter="125.00">R$ 125,00 (Avengers)</button>
+        </div>
+
+        <div class="filter-group" role="group" aria-label="Filtrar por universo">
+          <span class="filter-group-title">Universo</span>
+          <button type="button" class="filter-chip pixel-step active" data-universe-chip="Todos">Todos</button>
+          <button type="button" class="filter-chip pixel-step" data-universe-chip="Animes clássicos">Animes clássicos</button>
+          <button type="button" class="filter-chip pixel-step" data-universe-chip="Animes atuais">Animes atuais</button>
+          <button type="button" class="filter-chip pixel-step" data-universe-chip="Cultura pop e heróis">Cultura pop e heróis</button>
+          <button type="button" class="filter-chip pixel-step" data-universe-chip="Jogos de luta">Jogos de luta</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GRADE MOSAICO SEM BORDAS -->
+    <section aria-label="Produtos oversized">
+      <div id="mosaicGrid" class="mosaic-grid">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- ONDA DE 90PX ANTES DAS GARANTIAS -->
+    <svg class="wave-divider-90" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true">
+      <rect width="1440" height="90" fill="#00B1CE"></rect>
+      <path d="M0,48 C360,20 720,76 1080,38 C1245,22 1360,32 1440,44 L1440,90 L0,90 Z" fill="#FF6600"></path>
+    </svg>
+
+    <!-- GARANTIAS -->
+    <section class="section-guarantees" aria-label="Garantias da loja">
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"></path>
+          <path d="M20 4v5h-5"></path>
+          <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"></path>
+        </svg>
+        <span>Primeira troca grátis</span>
+      </div>
+
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14"></rect>
+          <path d="M2 10h20"></path>
+        </svg>
+        <span>3x sem juros no cartão</span>
+      </div>
+
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 7h12v10H3z"></path>
+          <path d="M15 10h4l2 3v4h-6z"></path>
+          <circle cx="7" cy="19" r="2"></circle>
+          <circle cx="18" cy="19" r="2"></circle>
+        </svg>
+        <span>Envio rastreado para todo o Brasil</span>
+      </div>
+
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-5.1A8.5 8.5 0 1 1 21 11.5z"></path>
+        </svg>
+        <span>Atendimento no WhatsApp</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- RODAPÉ -->
+  <footer class="site-footer">
+    <a href="v4-home-desktop.html" class="footer-brand" aria-label="NBG Store">
+      <img src="../images/nbg/logo.png" alt="NBG Store">
+    </a>
+
+    <nav class="footer-links" aria-label="Links do rodapé">
+      <a href="v4-home-desktop.html#lancamentos">Lançamentos</a>
+      <a href="v4-catalogo-desktop.html">Vestuário</a>
+      <a href="v4-home-desktop.html#universos">Universos</a>
+      <a href="v4-home-desktop.html#kit">Mousepads</a>
+      <a href="v4-home-desktop.html#combo">Combos</a>
+    </nav>
+
+    <div class="footer-cnpj">NBGStore, CNPJ 48.369.900/0001-37</div>
+  </footer>
+
+  <script>
+    (function () {
+      const PRODUCTS = [
+        { id: 'scorpion', name: 'Scorpion', series: 'Mortal Kombat', universe: 'Jogos de luta', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#F5B800', img: '../images/nbg/recorte-scorpion.webp', cutout: true, featured: true },
+        { id: 'subzero', name: 'Sub-Zero', series: 'Mortal Kombat', universe: 'Jogos de luta', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#1766C2', img: '../images/nbg/recorte-subzero.webp', cutout: true, featured: false },
+        { id: 'terry', name: 'Terry', series: 'The King of Fighters', universe: 'Jogos de luta', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#E0281E', img: '../images/nbg/recorte-terry.webp', cutout: true, featured: false },
+        { id: 'iori', name: 'Iori', series: 'The King of Fighters', universe: 'Jogos de luta', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#7A35D8', img: '../images/nbg/recorte-iori.webp', cutout: true, featured: false },
+        { id: 'tanjiro', name: 'Tanjiro', series: 'Demon Slayer', universe: 'Animes atuais', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#08775A', img: '../images/nbg/recorte-tanjiro.webp', cutout: true, featured: false },
+        { id: 'akaza', name: 'Akaza', series: 'Demon Slayer', universe: 'Animes atuais', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#F0528F', img: '../images/nbg/recorte-akaza.webp', cutout: true, featured: false },
+        { id: 'wolverine', name: 'Wolverine', series: 'X-Men', universe: 'Cultura pop e heróis', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#FFD21F', img: '../images/nbg/recorte-wolverine.webp', cutout: true, featured: false },
+        { id: 'yusuke', name: 'Yusuke', series: 'Yu Yu Hakusho', universe: 'Animes clássicos', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#2A0F2C', img: '../images/nbg/foto-yusuke.webp', cutout: false, featured: false },
+        { id: 'shurato', name: 'Shurato', series: 'Shurato', universe: 'Animes clássicos', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#140A17', img: '../images/nbg/foto-shurato.webp', cutout: false, featured: false },
+        { id: 'gargulas', name: 'Gárgulas', series: 'Gárgulas', universe: 'Cultura pop e heróis', price: 99.90, installment: '3x de R$ 33,30 sem juros', color: '#2A0F2C', img: '../images/nbg/foto-gargulas.webp', cutout: false, featured: false },
+        { id: 'ciclope', name: 'Ciclope', series: 'X-Men · Coleção Avengers', universe: 'Cultura pop e heróis', price: 125.00, installment: '3x de R$ 41,67 sem juros', color: '#1766C2', img: '../images/nbg/foto-ciclope.webp', cutout: false, featured: false },
+        { id: 'wxa', name: 'Wolverine X Homem Aranha', series: 'Coleção Avengers', universe: 'Cultura pop e heróis', price: 125.00, installment: '3x de R$ 41,67 sem juros', color: '#E0281E', img: '../images/nbg/foto-wxa.webp', cutout: false, featured: false }
+      ];
+
+      const SIZES = ['P', 'M', 'G', 'GG', 'G1', 'G2', 'G3'];
+      const state = { universe: 'Todos', priceFilter: 'all', sort: 'featured', search: '', cartCount: 0 };
+      const formatBRL = (val) => 'R$ ' + val.toFixed(2).replace('.', ',');
+
+      const catalogTitleWrap = document.getElementById('catalogTitleWrap');
+      const catalogHeading = document.getElementById('catalogHeading');
+      const mosaicGrid = document.getElementById('mosaicGrid');
+      const productCountText = document.getElementById('productCountText');
+      const cartCountEl = document.getElementById('cartCount');
+      const toggleFilterBtn = document.getElementById('toggleFilterBtn');
+      const filterDrawer = document.getElementById('filterDrawer');
+      const sortSelect = document.getElementById('sortSelect');
+      const searchInput = document.getElementById('searchInput');
+
+      function fitGiantTitle() {
+        const targetWidth = catalogTitleWrap.clientWidth - 48;
+        let size = 260;
+        catalogHeading.style.fontSize = `${size}px`;
+        const measured = catalogHeading.scrollWidth;
+        if (measured > 0 && targetWidth > 0) {
+          size = Math.floor(size * (targetWidth / measured));
+          size = Math.min(Math.max(size, 96), 360);
+          catalogHeading.style.fontSize = `${size}px`;
+        }
+      }
+
+      function renderCard(p, allowFeatured) {
+        const isFeatured = allowFeatured && p.featured;
+        return `
+          <article class="product-card ${isFeatured ? 'featured' : ''}" data-id="${p.id}">
+            <div class="product-media" style="background:${p.color};">
+              ${isFeatured ? '<div class="featured-giant-name" aria-hidden="true">SCORPION</div>' : ''}
+              <img class="${p.cutout ? 'is-cutout' : ''}" src="${p.img}" alt="Camiseta Oversized ${p.name} — ${p.series}">
+            </div>
+            <div class="product-info">
+              <h2 class="product-name">${p.name}</h2>
+              <p class="product-series">${p.series}</p>
+              <div class="product-price-block">
+                <div class="product-price tabular">${formatBRL(p.price)}</div>
+                <div class="product-installment tabular">${p.installment}</div>
+              </div>
+              <div class="product-buy-area">
+                <div class="size-drawer" aria-label="Tamanhos para ${p.name}">
+                  <div class="size-row">
+                    ${SIZES.map((s) => `<button type="button" class="size-btn pixel-step" data-size="${s}">${s}</button>`).join('')}
+                  </div>
+                </div>
+                <button type="button" class="btn-buy pixel-step js-buy-btn">Escolher tamanho</button>
+                <div class="product-feedback" aria-live="polite"></div>
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      function renderComboCard() {
+        return `
+          <aside class="combo-card" aria-label="Combo 3 HITS 15% OFF">
+            <div class="combo-card-top">
+              <span class="combo-card-num tabular">3</span>
+              <div class="combo-card-hits">HITS</div>
+              <div class="combo-card-off">15% OFF</div>
+              <div class="combo-meter" aria-hidden="true">
+                <div class="combo-meter-block pixel-step-4 filled"></div>
+                <div class="combo-meter-block pixel-step-4 filled"></div>
+                <div class="combo-meter-block pixel-step-4 filled"></div>
+                <div class="combo-meter-block pixel-step-4"></div>
+              </div>
+            </div>
+            <a href="v4-carrinho-mobile.html" class="combo-card-btn pixel-step">Montar combo</a>
+          </aside>
+        `;
+      }
+
+      function getFilteredProducts() {
+        let list = PRODUCTS.filter((p) => {
+          if (state.universe !== 'Todos' && p.universe !== state.universe) return false;
+          if (state.priceFilter !== 'all' && p.price.toFixed(2) !== state.priceFilter) return false;
+          if (state.search) {
+            const q = state.search.toLowerCase();
+            if (!p.name.toLowerCase().includes(q) && !p.series.toLowerCase().includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (state.sort === 'price-asc') {
+          list = [...list].sort((a, b) => a.price - b.price);
+        } else if (state.sort === 'price-desc') {
+          list = [...list].sort((a, b) => b.price - a.price);
+        } else if (state.sort === 'az') {
+          list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+        }
+        return list;
+      }
+
+      function renderGrid() {
+        const list = getFilteredProducts();
+        productCountText.textContent = `${list.length} ${list.length === 1 ? 'peça' : 'peças'}`;
+
+        if (!list.length) {
+          mosaicGrid.innerHTML = `
+            <div class="empty-catalog">
+              <p>Nenhuma peça encontrada com esse filtro.</p>
+              <button type="button" id="resetFiltersBtn" class="btn-buy pixel-step">Mostrar todas as peças</button>
+            </div>
+          `;
+          document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
+          return;
+        }
+
+        const isDefaultTodos = state.universe === 'Todos' && state.priceFilter === 'all' && state.sort === 'featured' && !state.search;
+
+        if (isDefaultTodos) {
+          const topItems = list.slice(0, 7);
+          const bottomItems = list.slice(7);
+          mosaicGrid.innerHTML = [
+            ...topItems.map((p) => renderCard(p, true)),
+            renderComboCard(),
+            ...bottomItems.map((p) => renderCard(p, true))
+          ].join('');
+        } else {
+          mosaicGrid.innerHTML = list.map((p) => renderCard(p, false)).join('');
+        }
+
+        bindCardEvents();
+      }
+
+      function bindCardEvents() {
+        mosaicGrid.querySelectorAll('.product-card').forEach((card) => {
+          let open = false;
+          let selectedSize = null;
+          const drawer = card.querySelector('.size-drawer');
+          const sizeBtns = card.querySelectorAll('.size-btn');
+          const buyBtn = card.querySelector('.js-buy-btn');
+          const feedback = card.querySelector('.product-feedback');
+          const name = card.querySelector('.product-name').textContent;
+
+          sizeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              sizeBtns.forEach((b) => b.classList.remove('selected'));
+              btn.classList.add('selected');
+              selectedSize = btn.dataset.size;
+              buyBtn.textContent = 'Adicionar ao carrinho';
+              feedback.textContent = '';
+            });
+          });
+
+          buyBtn.addEventListener('click', () => {
+            if (!open) {
+              open = true;
+              drawer.classList.add('open');
+              return;
+            }
+            if (!selectedSize) {
+              feedback.textContent = 'Selecione um tamanho acima.';
+              sizeBtns[0].focus();
+              return;
+            }
+            state.cartCount += 1;
+            cartCountEl.textContent = String(state.cartCount);
+            feedback.textContent = `${name} (${selectedSize}) no carrinho.`;
+          });
+        });
+      }
+
+      function setUniverse(universe) {
+        state.universe = universe;
+        document.querySelectorAll('.universe-slice').forEach((slice) => {
+          const isMatch = slice.dataset.universe === universe;
+          slice.classList.toggle('active', isMatch);
+          slice.setAttribute('aria-selected', String(isMatch));
+        });
+        document.querySelectorAll('[data-universe-chip]').forEach((chip) => {
+          chip.classList.toggle('active', chip.dataset.universeChip === universe);
+        });
+        renderGrid();
+      }
+
+      function resetFilters() {
+        state.universe = 'Todos';
+        state.priceFilter = 'all';
+        state.sort = 'featured';
+        state.search = '';
+        searchInput.value = '';
+        sortSelect.value = 'featured';
+        document.querySelectorAll('[data-price-filter]').forEach((c) => c.classList.toggle('active', c.dataset.priceFilter === 'all'));
+        setUniverse('Todos');
+      }
+
+      document.querySelectorAll('.universe-slice').forEach((slice) => {
+        slice.addEventListener('click', () => setUniverse(slice.dataset.universe));
+      });
+
+      document.querySelectorAll('[data-universe-chip]').forEach((chip) => {
+        chip.addEventListener('click', () => setUniverse(chip.dataset.universeChip));
+      });
+
+      document.querySelectorAll('[data-price-filter]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          state.priceFilter = chip.dataset.priceFilter;
+          document.querySelectorAll('[data-price-filter]').forEach((c) => c.classList.toggle('active', c === chip));
+          renderGrid();
+        });
+      });
+
+      toggleFilterBtn.addEventListener('click', () => {
+        const isOpen = filterDrawer.classList.toggle('open');
+        toggleFilterBtn.setAttribute('aria-expanded', String(isOpen));
+      });
+
+      sortSelect.addEventListener('change', () => {
+        state.sort = sortSelect.value;
+        renderGrid();
+      });
+
+      searchInput.addEventListener('input', () => {
+        state.search = searchInput.value.trim();
+        renderGrid();
+      });
+
+      window.addEventListener('resize', fitGiantTitle);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(fitGiantTitle);
+      }
+
+      fitGiantTitle();
+      renderGrid();
+    })();
+  </script>
+</body>
+</html>
