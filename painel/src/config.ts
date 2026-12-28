@@ -12,6 +12,8 @@ export function configDeAmbiente(env: Record<string, unknown>): Config {
     youtubeChave: ler("YOUTUBE_CHAVE"),
     youtubeCanal: ler("YOUTUBE_CANAL"),
     instagramToken: ler("INSTAGRAM_TOKEN"),
+    metaAnunciosToken: ler("META_ANUNCIOS_TOKEN"),
+    metaAnunciosConta: ler("META_ANUNCIOS_CONTA"),
     analyticsConta: ler("ANALYTICS_CONTA"),
     analyticsPropriedade: ler("ANALYTICS_PROPRIEDADE"),
     cifraChave: ler("CIFRA_CHAVE"),
