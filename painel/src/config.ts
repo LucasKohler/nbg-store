@@ -5,6 +5,7 @@ export function configDeAmbiente(env: Record<string, unknown>): Config {
   return {
     accessTime: ler("ACCESS_TIME").replace(/^https?:\/\//, "").replace(/\/+$/, ""),
     accessAud: ler("ACCESS_AUD"),
+    accessAudMcp: ler("ACCESS_AUD_MCP"),
     nuvemshopToken: ler("NUVEMSHOP_TOKEN"),
     nuvemshopLojaId: ler("NUVEMSHOP_LOJA_ID"),
     inicio: ler("INICIO"),

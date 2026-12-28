@@ -7,6 +7,7 @@ export const NOMES: Record<string, string> = {
   "nuvemshop-pedidos": "Pedidos do site",
   "nuvemshop-produtos": "Produtos do site",
   "nuvemshop-clientes": "Histórico de clientes",
+  "nuvemshop-telefones": "Telefones para o atendimento",
   youtube: "YouTube",
   instagram: "Instagram",
   recalculo: "Recálculo do lucro",

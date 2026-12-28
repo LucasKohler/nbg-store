@@ -71,7 +71,7 @@ test("fonte sem segredo aparece como não configurada, sem chamada nem falha", a
   assert.equal(t.fora().length, 0);
   assert.equal(t.banco.um("select coalesce(sum(falhas), 0) as n from tarefas").n, 0);
   const { tarefas } = (await t.pedir("/api/resumo")).dados;
-  assert.deepEqual(tarefas.map((x: any) => x.situacao), Array(4).fill("nao_configurada"));
+  assert.deepEqual(tarefas.map((x: any) => x.situacao), Array(5).fill("nao_configurada"));
 });
 
 test("um aviso por parada, só na terceira falha seguida", async () => {

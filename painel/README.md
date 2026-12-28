@@ -2,7 +2,7 @@
 
 Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Instagram e no TikTok. Um Worker da Cloudflare com banco D1, no plano pago (US$ 5 por mês para a conta inteira), sem dependências. O painel **só lê** a loja e as redes.
 
-- Regras e contratos: `painel-lucro/`, `painel-gastos/`, `painel-clientes/`, `painel-visitas/` e `painel-analytics/`, em `openspec/changes/`
+- Regras e contratos: `painel-lucro/`, `painel-gastos/`, `painel-clientes/`, `painel-visitas/`, `painel-analytics/` e `painel-estatisticas-mcp/`, em `openspec/changes/`
 - Testes: `npm test`, na raiz do repositório
 - Ver com dados inventados: `node painel/previa.ts` e abrir http://localhost:8790 (`--vazio` abre sem dados)
 - Checar os tipos: `npx -p typescript@5 tsc -p painel`
@@ -19,7 +19,7 @@ O **lucro final** é o lucro dos pedidos menos anúncios e gastos fixos, e só a
 
 **Clientes, cupons e estados** aparecem em Vendas, só para o site. Para saber quem voltou a comprar, o painel troca o CPF (ou o e-mail) por um código calculado com `CIFRA_CHAVE` e guarda só o código, na tabela `compras`. Do endereço fica só a sigla do estado. A tarefa `nuvemshop-clientes` lê uma vez todos os pedidos da loja, inclusive os que não estão no painel, uma página por execução.
 
-Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` e apague a linha `nuvemshop-clientes` de `tarefas`, para o histórico ser lido de novo.
+Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` e `contatos` e apague as linhas `nuvemshop-clientes` e `nuvemshop-telefones` de `tarefas`, para tudo ser lido de novo.
 
 **Previsão**, na Visão geral, soma o faturamento e o líquido dos pedidos pagos que ainda não chegaram: os que faltam enviar e os que estão a caminho, de qualquer data. A entrega vem da Nuvemshop e, nos outros canais, da situação `entregue` na tabela importada. Enviado há mais de 30 dias sem essa marca conta como entregue. Na primeira leitura depois de publicar, o painel volta 45 dias na loja para trazer as entregas.
 
@@ -32,6 +32,21 @@ Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` 
 **Tamanhos por tipo** ficam em Produtos. O tamanho sai do texto da variação: o site separa com barra, e a Shopee, com vírgula.
 
 **Posts e peças** são ligados à mão, na página do post. O painel sugere pelo título e compara as vendas dessas peças nos 7 dias antes com os 7 a partir da publicação. As fotos vêm da leitura diária dos produtos; a página só aceita imagens de `mitiendanube.com`.
+
+## Agentes (MCP)
+
+Os agentes leem os números do painel por um servidor MCP, só de leitura, com as mesmas contas das telas:
+
+| Endereço | O que entrega |
+|---|---|
+| `/mcp` | Vendas, pedidos, peças, frete, conteúdo, gastos e Analytics. Nada de cliente |
+| `/mcp/atendimento` | O mesmo, mais `cliente_buscar` e `cliente_pedido`, para resolver problemas nos chats |
+
+O login é outro aplicativo do Cloudflare Access, só para `<painel>/mcp`, com **Managed OAuth** ligado: o agente abre o navegador, a pessoa entra com o e-mail autorizado, e o acesso vale por duas semanas. Esse login não abre as telas nem grava nada. Sem `ACCESS_AUD_MCP`, o MCP recusa todo mundo.
+
+Para conectar o Claude Code: `claude mcp add --transport http nbg-painel <painel>/mcp` e depois `/mcp` para entrar. Ligue o endereço de atendimento só no agente que conversa com clientes.
+
+A consulta de cliente lê a loja na hora e não guarda nada. CPF, cartão e anotações internas não saem. O registro leva a hora, o e-mail de quem entrou e o número dos pedidos. A Nuvemshop não procura por telefone: a tarefa `nuvemshop-telefones` guarda só o código do telefone de cada pedido, calculado com `CIFRA_CHAVE`, na tabela `contatos`. Um pedido novo pode levar uma hora para ser achado pelo telefone. Só há pedidos do site.
 
 ## Publicar uma versão com migração nova
 
@@ -55,7 +70,7 @@ Rode os comandos dentro de `painel/`.
 | `CIFRA_CHAVE` | 32 bytes aleatórios, por exemplo `openssl rand -base64 32`. Gera o código dos clientes |
 | `TELEGRAM_BOT_TOKEN` | Bot que manda os avisos |
 
-5. No Cloudflare Zero Trust, crie um aplicativo Access para o endereço do painel, só com os e-mails autorizados. Ligue também um modo de entrada, como o código por e-mail (One-time PIN). Preencha `ACCESS_TIME` (`nome.cloudflareaccess.com`) no `wrangler.jsonc`, publique e só depois grave `ACCESS_AUD` (o "Application Audience") com `npx wrangler secret put ACCESS_AUD`. Se uma versão antiga, com `ACCESS_AUD` em `vars`, for publicada, ela apaga o valor: publique a atual e grave de novo. Ele não é segredo, mas a checagem do repositório o confunde com uma chave.
+5. No Cloudflare Zero Trust, crie um aplicativo Access para o endereço do painel, só com os e-mails autorizados. Ligue também um modo de entrada, como o código por e-mail (One-time PIN). Preencha `ACCESS_TIME` (`nome.cloudflareaccess.com`) no `wrangler.jsonc`, publique e só depois grave `ACCESS_AUD` (o "Application Audience") com `npx wrangler secret put ACCESS_AUD`. Se uma versão antiga, com `ACCESS_AUD` em `vars`, for publicada, ela apaga o valor: publique a atual e grave de novo. Ele não é segredo, mas a checagem do repositório o confunde com uma chave. Para os agentes, crie um segundo aplicativo, só para `<endereço>/mcp`, com Managed OAuth, e grave o público dele em `ACCESS_AUD_MCP` do mesmo jeito.
 6. Preencha também `YOUTUBE_CANAL` (começa com `UC`), `TELEGRAM_CHAT_ID` e, se quiser, `INICIO` (`AAAA-MM-DD`; sem ele, a primeira leitura busca 90 dias). Publique de novo.
 7. Em Ajustes, cadastre os custos, a embalagem e o imposto com data anterior aos pedidos, e confira as taxas.
 

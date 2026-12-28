@@ -1,7 +1,7 @@
 import type { Centavos, Contexto, Sentenca, Situacao, Tarefa } from "../tipos.ts";
 import { ErroServico } from "../tipos.ts";
 import { ratear, soma } from "../calculo.ts";
-import { cuponsDe, gravarCompras, lerCompras, siglaDoEstado } from "../clientes.ts";
+import { cuponsDe, gravarCompras, gravarTelefones, lerCompras, siglaDoEstado } from "../clientes.ts";
 import { serieDaPeca, tipoDaPeca } from "../classificar.ts";
 import { DIA, MINUTO, diaDe, inicioDoDia } from "../datas.ts";
 import { chamar, lerJson } from "../http.ts";
@@ -52,7 +52,8 @@ function identificador(valor: unknown): string {
   return String(valor);
 }
 
-async function lerPagina(ctx: Contexto, recurso: string, parametros: Record<string, string>): Promise<any[]> {
+/** Uma consulta à loja, com o que ela respondeu. */
+export async function consultarLoja(ctx: Contexto, recurso: string, parametros: Record<string, string>): Promise<any> {
   const url = new URL(`https://api.nuvemshop.com.br/2026-11/${encodeURIComponent(ctx.config.nuvemshopLojaId)}/${recurso}`);
   url.search = new URLSearchParams(parametros).toString();
   const resposta = await chamar(ctx, "nuvemshop", url, {
@@ -67,7 +68,11 @@ async function lerPagina(ctx: Contexto, recurso: string, parametros: Record<stri
     throw new ErroServico("nuvemshop", ["404", ...recusados].join(" "));
   }
   if (!resposta.ok) throw new ErroServico("nuvemshop", resposta.status);
-  const lista = await lerJson("nuvemshop", resposta);
+  return lerJson("nuvemshop", resposta);
+}
+
+async function lerPagina(ctx: Contexto, recurso: string, parametros: Record<string, string>): Promise<any[]> {
+  const lista = await consultarLoja(ctx, recurso, parametros);
   if (!Array.isArray(lista)) throw formato();
   return lista;
 }
@@ -295,6 +300,24 @@ export const historico: Tarefa = {
     if (compras.length) await ctx.banco.batch(compras);
     const terminou = lote.length < HISTORICO_POR_PAGINA;
     return { cursor: terminou ? null : String(pagina + 1), terminou };
+  },
+};
+
+/** Lê os telefones à parte, para a leitura dos pedidos não pedir nenhum contato. Tudo na primeira vez, depois só o que mudou. */
+export const telefones: Tarefa = {
+  fonte: "nuvemshop-telefones",
+  intervaloMin: 55,
+  configurada: historico.configurada,
+  async executar(ctx, cursor) {
+    const { desde, pagina, inicio } = cursor ? JSON.parse(cursor) : { desde: null, pagina: 1, inicio: null };
+    const comecou = inicio ?? ctx.agora().toISOString();
+    const lote = await lerPagina(ctx, "orders", {
+      status: "any", fields: "id,contact_phone", per_page: String(HISTORICO_POR_PAGINA), page: String(pagina), ...(desde && { updated_at_min: desde }),
+    });
+    await gravarTelefones(ctx, lote);
+    const terminou = lote.length < HISTORICO_POR_PAGINA;
+    const proximo = terminou ? { desde: new Date(Date.parse(comecou) - SOBREPOSICAO_MS).toISOString(), pagina: 1, inicio: null } : { desde, pagina: pagina + 1, inicio: comecou };
+    return { cursor: JSON.stringify(proximo), terminou };
   },
 };
 
