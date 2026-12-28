@@ -49,7 +49,7 @@ function mostrarBuscas(b, { criar, cartao, vazio, tabela, margem, numero, plural
     criar('div', { class: 'linha-valor' }, criar('p', { class: 'kpi' }, numero(b.total.cliques)), criar('p', {}, `${b.total.cliques === 1 ? 'clique' : 'cliques'}, em ${plural(b.total.vezes, 'aparição', 'aparições')}, na posição média ${posicao(b.total.posicao)}`)),
     b.buscas.length > 0 && lista('Buscas no Google', 'Busca', b.buscas, (n) => n),
     b.paginas.length > 0 && criar('details', {}, criar('summary', {}, 'Ver por página'), lista('Páginas que aparecem no Google', 'Página', b.paginas, endereco)),
-    criar('p', { class: 'apagado' }, `${b.ate ? `Dados até ${data(b.ate)}. ` : ''}O Google leva de 2 a 3 dias para fechar um dia e esconde as buscas muito raras, então as linhas somam menos que o total.`))
+    criar('p', { class: 'apagado' }, `${b.ate ? `Dados até ${data(b.ate)}. ` : ''}O Google leva de 2 a 3 dias para fechar um dia e esconde as buscas muito raras. A lista mostra até 30, e por isso pode somar menos que o total.`))
 }
 
 function mostrar(v, grade, comparado, { criar, por, comparacao, cartao, vazio, variacao, barras, colunas, tabela, faltaConectar, dinheiro, margem, numero, plural, diaCurto, ESTADOS }) {

@@ -14,7 +14,7 @@ const par = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "
 const der = Buffer.from(await crypto.subtle.exportKey("pkcs8", par.privateKey)).toString("base64");
 const CONTA = JSON.stringify({ client_email: "painel@exemplo.test", private_key: `-----BEGIN ${"PRIVATE"} KEY-----\n${der}\n-----END ${"PRIVATE"} KEY-----\n` });
 const linha = (nome: string | null, clicks: number, impressions: number, position: number) => ({ ...(nome !== null && { keys: [nome] }), clicks, impressions, ctr: 0, position });
-const SITES = [{ siteUrl: "https://loja.test/", permissionLevel: "siteFullUser" }, { siteUrl: "sc-domain:loja.test", permissionLevel: "siteRestrictedUser" }];
+const SITES = [{ siteUrl: "sc-domain:outraloja.test", permissionLevel: "siteOwner" }, { siteUrl: "https://www.nbgstore.com.br/", permissionLevel: "siteFullUser" }, { siteUrl: "sc-domain:nbgstore.com.br", permissionLevel: "siteRestrictedUser" }];
 const rede = (sites: object = { siteEntry: SITES }, vazio = false) => ({ url, corpo }: Chamada) => {
   if (url.hostname === "oauth2.googleapis.com") return { corpo: { access_token: "segredo-acesso" } };
   if (url.pathname === "/webmasters/v3/sites") return { corpo: sites };
@@ -34,7 +34,7 @@ test("as buscas trazem total, buscas, páginas e o último dia fechado, só com 
   const pedido = JSON.parse(Buffer.from(chamadas[0].corpo.assertion.split(".")[1], "base64url").toString());
   assert.equal(pedido.scope, "https://www.googleapis.com/auth/webmasters.readonly");
   const consultas = chamadas.filter((c) => c.url.pathname.endsWith("/query"));
-  assert.ok(consultas.every((c) => c.url.pathname.includes("/sites/sc-domain%3Aloja.test/") && c.corpo.startDate === "2026-12-01" && c.corpo.endDate === "2026-12-20"));
+  assert.ok(consultas.every((c) => c.url.pathname.includes("/sites/sc-domain%3Anbgstore.com.br/") && c.corpo.startDate === "2026-12-01" && c.corpo.endDate === "2026-12-20"));
 });
 
 test("sem acesso diz que falta conectar, e falha de verdade aparece com o código", async (t0) => {
@@ -43,9 +43,10 @@ test("sem acesso diz que falta conectar, e falha de verdade aparece com o códig
   const ligado = { analyticsConta: CONTA };
   assert.deepEqual(await estado({ analyticsConta: "" }, rede()), { estado: "sem_acesso" });
   assert.deepEqual(await estado(ligado, rede({})), { estado: "sem_acesso" });
-  assert.deepEqual(await estado(ligado, rede({ siteEntry: [{ siteUrl: "https://loja.test/", permissionLevel: "siteUnverifiedUser" }] })), { estado: "sem_acesso" });
-  const responder = (status: number) => (c: Chamada) => (c.url.hostname === "oauth2.googleapis.com" ? { corpo: { access_token: "segredo-acesso" } } : { status, corpo: {} });
+  assert.deepEqual(await estado(ligado, rede({ siteEntry: [SITES[0], { siteUrl: "https://www.nbgstore.com.br/", permissionLevel: "siteUnverifiedUser" }] })), { estado: "sem_acesso" });
+  const responder = (status: number, corpo = {}) => (c: Chamada) => (c.url.hostname === "oauth2.googleapis.com" ? { corpo: { access_token: "segredo-acesso" } } : { status, corpo });
   assert.deepEqual(await estado(ligado, responder(403)), { estado: "sem_acesso" });
+  assert.deepEqual(await estado(ligado, responder(403, { error: { errors: [{ reason: "quotaExceeded" }] } })), { estado: "falhou", erro: "buscas limite" });
   assert.deepEqual(await estado(ligado, responder(500)), { estado: "falhou", erro: "buscas 500" });
   assert.doesNotMatch(JSON.stringify(log.mock.calls.map((c) => c.arguments)), /segredo|PRIVATE/);
 });
