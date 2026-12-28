@@ -1,8 +1,12 @@
+const NUMEROS = [['Alcance', 'alcance'], ['Views', 'views'], ['Contas que interagiram', 'contas_engajadas'], ['Interações', 'interacoes'], ['Toques nos botões do perfil', 'toques_no_perfil'], ['Cliques no site', 'cliques_no_site'], ['Começaram a seguir', 'seguiram'], ['Deixaram de seguir', 'deixaram']]
+const FORMATOS = { reel: 'Reel', carrossel: 'Carrossel', foto: 'Foto', video: 'Vídeo', ate_3min: 'Até 3 minutos', mais_3min: 'Mais de 3 minutos' }
+const SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
+const GENEROS = { M: 'Homens', F: 'Mulheres', U: 'Não informado' }
 const INTERACOES = ['curtidas', 'comentarios', 'compartilhamentos', 'salvos']
 
 export async function montar(area, k) {
-  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, atalhos, cartao, vazio, linhas, tabela, campo, formulario, faltaConectar, lerInteiro, recarregar, numero, ganho, margem, plural, data, diaCurto, sinal, REDES } = k
-  const { periodo, posts, serie, redes: lidas, semData } = await buscarJson(`/api/conteudo?${parametros}`)
+  const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, atalhos, cartao, vazio, linhas, barras, tabela, campo, formulario, faltaConectar, lerInteiro, recarregar, numero, ganho, margem, plural, data, diaCurto, sinal, REDES } = k
+  const [{ periodo, posts, serie, redes: lidas, semData }, { contas, melhores }] = await Promise.all([buscarJson(`/api/conteudo?${parametros}`), buscarJson(`/api/redes?${parametros}`)])
   const rede = parametros.get('rede') ?? ''
   const todos = parametros.get('posts') === 'todos'
   const redes = Object.keys(REDES).filter((r) => !rede || r === rede)
@@ -20,6 +24,34 @@ export async function montar(area, k) {
         : `Crescimento no período, com os posts antigos: ${ganho(l.ganho)} views.${l.desde > periodo.de ? ` Medindo desde ${data(l.desde)}.` : ''}`),
     ] : criar('p', { class: 'vazio' }, 'Nenhum post lido ainda. ', criar('a', { href: r === 'tiktok' ? para('importar', { envio: 'videos tiktok' }) : para('ajustes', { aba: 'conexoes' }) }, r === 'tiktok' ? 'Enviar números' : 'Ver conexão')))
   }
+  /** Seguidores e, no Instagram, o que a conta toda fez no período. */
+  const daConta = (r) => {
+    const c = contas.find((x) => x.rede === r)
+    if (!c.lida) return criar('section', { class: 'cartao c4' }, criar('h3', { class: `ponto-cor ${r}` }, `Conta do ${REDES[r]}`), vazio(r === 'tiktok' ? 'O TikTok não entrega estes números ao painel.' : 'Ainda sem leitura da conta.'))
+    const somas = NUMEROS.filter(([, m]) => c.somas[m])
+    return criar('section', { class: 'cartao c4' }, criar('h3', { class: `ponto-cor ${r}` }, `Conta do ${REDES[r]}`),
+      criar('div', {}, criar('p', { class: 'apagado' }, r === 'youtube' ? 'Inscritos' : 'Seguidores'), criar('p', { class: 'kpi' }, numero(c.seguidores)),
+        criar('p', { class: 'apagado' }, c.ganho === null ? `Crescimento: ainda sem duas leituras neste período.${c.desde ? ` Medindo desde ${data(c.desde)}.` : ''}` : `${ganho(c.ganho)} no período${c.desde > periodo.de ? `, medindo desde ${data(c.desde)}` : ''}`)),
+      somas.length > 0 && criar('ul', { class: 'lista' }, somas.map(([nome, m]) => criar('li', {}, criar('span', {}, nome), criar('strong', {}, numero(c.somas[m].valor))))),
+      somas.length > 0 && criar('p', { class: 'apagado' }, `Soma de ${plural(Math.max(...somas.map(([, m]) => c.somas[m].dias)), 'dia lido', 'dias lidos')}. Quem viu em dias diferentes conta mais de uma vez no alcance.`))
+  }
+  const publico = redes.map((r) => contas.find((c) => c.rede === r)).filter((c) => Object.values(c.publico).some((l) => l.length))
+  const paises = new Intl.DisplayNames('pt-BR', { type: 'region' })
+  const pais = (codigo) => { try { return paises.of(codigo) } catch { return codigo } }
+  const parteDoPublico = (titulo, lista, nome, comParte) => {
+    const total = lista.reduce((s, p) => s + p.valor, 0)
+    return lista.length > 0 && cartao(titulo, { lado: 'seguidores do Instagram' }, barras(lista.slice(0, 7).map((p) => [nome(p.nome), `${numero(p.valor)}${comParte ? ` · ${margem(p.valor / total)}` : ''}`, p.valor])))
+  }
+  /** O grupo com a maior mediana, só entre os que têm posts suficientes. */
+  const melhor = (grupos, nome) => {
+    const bons = grupos.filter((g) => g.mediana !== null)
+    if (bons.length < 2) return 'poucos dados'
+    const g = bons.reduce((a, b) => (b.mediana > a.mediana ? b : a))
+    return `${nome(g.nome)} (${numero(Math.round(g.mediana))} views, ${plural(g.casos, 'post', 'posts')})`
+  }
+  const quando = (n) => `${n * 4}h às ${n * 4 + 4}h`
+  const comPosts = melhores.filter((m) => redes.includes(m.rede) && m.posts)
+  const grupos = (m) => [['Horário', m.faixas, quando], ['Dia', m.semana, (n) => SEMANA[n]], ['Formato', m.formatos, (n) => FORMATOS[n]]]
   const comAnuncio = posts.some((p) => p.metricas.views_com_anuncio.total !== null)
   const comGrafico = redes.filter((r) => daRede(r).length > 1)
   por(area,
@@ -27,6 +59,14 @@ export async function montar(area, k) {
     atalhos('Rede', [['Todas', endereco('rede', ''), !rede], ...Object.entries(REDES).map(([r, nome]) => [nome, endereco('rede', r), rede === r])]),
     atalhos('Quais posts', [['Publicados no período', endereco('posts', ''), !todos], ['Todos os posts', endereco('posts', 'todos'), todos]]),
     criar('div', { class: 'grade' }, redes.map(cartaoDaRede)),
+    criar('div', { class: 'grade' }, criar('div', { class: 'cartao-topo c12' }, criar('h2', {}, 'Suas contas')), redes.map(daConta),
+      publico.flatMap((c) => [parteDoPublico('Idade do público', [...c.publico.idade].sort((a, b) => a.nome.localeCompare(b.nome)), (n) => `${n} anos`, true), parteDoPublico('Gênero do público', c.publico.genero, (n) => GENEROS[n] ?? n, true), parteDoPublico('Cidades do público', c.publico.cidade, (n) => n), parteDoPublico('Países do público', c.publico.pais, pais)]),
+      cartao('Quando e o que postar', { classe: 'c12', lado: 'todos os posts lidos, e não só os do período' }, comPosts.length ? [
+        tabela('Melhor horário, dia e formato por rede', [['Rede'], ['Melhor horário'], ['Melhor dia'], ['Melhor formato']], comPosts.map((m) => [criar('span', { class: `ponto-cor ${m.rede}` }, REDES[m.rede]), ...grupos(m).map(([, lista, nome]) => melhor(lista, nome))])),
+        criar('p', { class: 'apagado' }, 'Compara a mediana de views: metade dos posts do grupo teve isso ou mais. Só entram grupos com 20 posts ou mais, publicados há pelo menos 7 dias. É uma pista, e não uma prova: o assunto do post pesa mais.'),
+        comPosts.map((m) => criar('details', {}, criar('summary', {}, `Ver todos os grupos do ${REDES[m.rede]}`), tabela(`Views por grupo no ${REDES[m.rede]}`, [['Grupo'], ['Posts', true], ['Mediana de views', true]],
+          grupos(m).flatMap(([, lista, nome]) => lista.map((g) => [nome(g.nome), numero(g.casos), g.mediana === null ? 'poucos dados' : numero(Math.round(g.mediana))]))))),
+      ] : vazio('Nenhum post com views para comparar.'))),
     comGrafico.length > 0 && cartao('Views ganhas por dia', { lado: 'cada rede na sua escala' }, comGrafico.map((r) => {
       const dias = daRede(r)
       return criar('div', {}, criar('h3', { class: `ponto-cor ${r}` }, REDES[r]), linhas({
@@ -54,6 +94,6 @@ export async function montar(area, k) {
         // Vazio é "não informado"; texto que não é número o servidor recusa
         ...Object.fromEntries(['curtidas', 'comentarios', 'compartilhamentos'].map((m) => [m, d[m].trim() ? lerInteiro(d[m]) ?? '' : null])),
       }), recarregar)),
-    faltaConectar([['Quanto do vídeo foi visto, de onde vieram as views e seguidores', 'Entram na próxima etapa. No TikTok, só digitando ou importando.']]),
+    faltaConectar([['Quanto do vídeo foi visto e de onde vieram as views', 'O painel ainda não lê estes números.']]),
   )
 }

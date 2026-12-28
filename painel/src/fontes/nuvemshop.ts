@@ -35,19 +35,19 @@ export function centavos(valor: unknown): Centavos {
   return partes[1] ? -total : total;
 }
 
-function momento(valor: unknown): string {
+export function momento(valor: unknown): string {
   const data = new Date(typeof valor === "string" ? valor : NaN);
   if (Number.isNaN(data.getTime())) throw formato();
   return data.toISOString();
 }
 
-function numero(valor: unknown): number {
+export function numero(valor: unknown): number {
   const lido = typeof valor === "number" || (typeof valor === "string" && valor) ? Number(valor) : NaN;
   if (!Number.isSafeInteger(lido) || lido < 0) throw formato();
   return lido;
 }
 
-function identificador(valor: unknown): string {
+export function identificador(valor: unknown): string {
   if ((typeof valor !== "string" && typeof valor !== "number") || valor === "") throw formato();
   return String(valor);
 }

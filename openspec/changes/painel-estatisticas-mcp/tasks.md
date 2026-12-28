@@ -12,7 +12,7 @@ Testes sem rede, com relógio fixo e dados inventados: o repositório é públic
 
 ## Onda 3
 
-- [ ] 3.1 [claude] Carrinhos abandonados, contas das redes e melhor horário e formato. ALVOS: `painel/migrations/0009_fontes_extras.sql`, `painel/src/fontes/`, `painel/src/fila.ts`, `painel/src/tarefas.ts`, `painel/src/rotas/`, `painel/publico/telas/`, `painel/src/mcp.ts`, `painel/test/fontes-extras.test.ts`. REF: `specs/painel-fontes-extras/spec.md`. DEPENDE DE: 2.1
+- [x] 3.1 [claude] Carrinhos abandonados, contas das redes e melhor horário e formato. ALVOS: `painel/migrations/0009_fontes_extras.sql`, `painel/src/fontes/`, `painel/src/fila.ts`, `painel/src/tarefas.ts`, `painel/src/rotas/`, `painel/publico/telas/`, `painel/src/mcp.ts`, `painel/test/fontes-extras.test.ts`. REF: `specs/painel-fontes-extras/spec.md`. DEPENDE DE: 2.1
 
 ## Onda 4
 

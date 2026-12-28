@@ -2,7 +2,9 @@ const POUCOS = 'poucos dados'
 
 export async function montar(area, k) {
   const { criar, por, buscarJson, parametros, ir, para, cabecalho, filtroDePeriodo, cartao, vazio, barras, tabela, dinheiro, margem, numero, plural, data, hojeAqui, sinal } = k
-  const e = await buscarJson(`/api/estatisticas?${parametros}`)
+  const canal = parametros.get('canal')
+  const doSite = !canal || canal === 'site'
+  const [e, c] = await Promise.all([buscarJson(`/api/estatisticas?${parametros}`), doSite && buscarJson(`/api/carrinhos?${parametros}`)])
   const { recompra: r, envio, problemas, pecas } = e
   const apagado = (...texto) => criar('p', { class: 'apagado' }, texto)
   const decimal = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
@@ -40,6 +42,14 @@ export async function montar(area, k) {
   const aEnviar = cartao('Esperando envio agora', {}, criar('p', { class: 'kpi' }, numero(envio.esperando.pedidos)),
     envio.esperando.pedidos > 0 && [apagado(`O mais antigo foi pago há ${plural(envio.esperando.maisAntigoEmDias, 'dia', 'dias')}.`), criar('p', {}, criar('a', { href: para('pedidos', { situacao: 'pago', de: envio.esperando.desde, ate: hojeAqui() }) }, 'Ver esses pedidos'))])
 
+  const pecaDoCarrinho = (p) => (p.id ? peca(p) : criar('span', { class: 'quebra' }, p.nome))
+  const total = c && c.abandonados.carrinhos + c.recuperados.parte
+  const dosCarrinhos = !c ? null : cartao('Carrinhos abandonados', { classe: 'c12', lado: 'só no site' }, !c.lido ? vazio('O painel ainda não leu os carrinhos da loja.') : !total ? vazio('Nenhum carrinho neste período.') : [
+    criar('div', { class: 'linha-valor' }, criar('p', { class: 'kpi' }, numero(c.abandonados.carrinhos)), criar('p', {}, `somando ${dinheiro(c.abandonados.valor)}`)),
+    apagado(`${plural(c.recuperados.parte, 'outro virou', 'outros viraram')} compra, com ${dinheiro(c.recuperados.valor)}${c.recuperados.taxa === null ? '' : ` (${margem(c.recuperados.taxa)} dos carrinhos)`}.`),
+    c.pecas.length > 0 && tabela('Peças nos carrinhos abandonados', [['Peça'], ['Carrinhos', true], ['Unidades', true]], c.pecas.map((p) => [pecaDoCarrinho(p), numero(p.carrinhos), numero(p.unidades)])),
+  ], c.desde && apagado(`A Nuvemshop só guarda 30 dias de carrinhos. O histórico do painel começa em ${data(c.desde)}.`))
+
   const daRecompra = r.estado !== 'ok' ? cartao('Clientes que voltam', { classe: 'c12' }, vazio(r.estado === 'so_site' ? 'Só o site diz quem é o cliente. Troque o canal para ver.'
     : 'Os números de clientes ainda estão sendo preparados. O painel está lendo os pedidos antigos da loja.')) : [
     taxa('Clientes que voltaram', r.voltaram, 'cliente', 'clientes'),
@@ -54,5 +64,6 @@ export async function montar(area, k) {
   por(area, cabecalho('Estatísticas', filtroDePeriodo(parametros, ir)),
     criar('div', { class: 'grade' }, dosPedidos, doEnvio, aEnviar,
       taxa('Pedidos não pagos', problemas.naoPagos, 'pedido feito', 'pedidos feitos'), taxa('Cancelados depois de pagos', problemas.cancelados, 'pedido pago', 'pedidos pagos'), taxa('Devolvidos', problemas.devolvidos, 'pedido pago', 'pedidos pagos'),
+      dosCarrinhos,
       r.estado === 'ok' && titulo('Clientes do site', r.desde ? `todo o histórico, desde ${data(r.desde)}, e não só o período` : null), daRecompra))
 }

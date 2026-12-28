@@ -5,7 +5,7 @@ import type { Leitura, Metrica } from "../medidas.ts";
 import { contador, filtrarParaLer, gravarLeituras } from "../medidas.ts";
 
 const BASE = "https://graph.facebook.com";
-const VERSAO = "v27.0";
+export const VERSAO = "v27.0";
 const POSTS_POR_PAGINA = 25;
 // Lê em partes: o que já foi lido fica gravado se a execução parar no meio
 const CHAMADAS_POR_CICLO = 45;
@@ -19,32 +19,42 @@ const COM_ANUNCIO: Record<string, Metrica> = {
 const PIOR_CASO = Object.keys(NOMES).length + Object.keys(COM_ANUNCIO).length + 2;
 
 // A documentação só mostra o token no endereço. `chamar` nunca devolve nem registra o endereço.
-async function consultar(ctx: Contexto, caminho: string, parametros: Record<string, string>): Promise<{ status: number; dados: any }> {
+export async function consultar(ctx: Contexto, caminho: string, parametros: Record<string, string>): Promise<{ status: number; dados: any }> {
   const resposta = await chamar(ctx, "instagram", `${BASE}/${caminho}?${new URLSearchParams(parametros)}`);
   return { status: resposta.status, dados: await lerJson("instagram", resposta) };
 }
 
-const falha = (status: number, dados: any) => new ErroServico("instagram", dados?.error?.code ? `${status}/${Number(dados.error.code)}` : status);
+export const falha = (status: number, dados: any) => new ErroServico("instagram", dados?.error?.code ? `${status}/${Number(dados.error.code)}` : status);
+
+/** Com este token, `me` é o usuário do sistema, e não a conta do Instagram. */
+export async function contaDoInstagram(ctx: Contexto): Promise<string> {
+  const contas = await consultar(ctx, `${VERSAO}/me/assigned_instagram_accounts`, { fields: "id", access_token: ctx.config.instagramToken });
+  if (contas.status !== 200) throw falha(contas.status, contas.dados);
+  if (!Array.isArray(contas.dados?.data)) throw new ErroServico("instagram", "formato");
+  if (contas.dados.data.length !== 1) throw new ErroServico("instagram", contas.dados.data.length ? "mais de uma conta" : "sem conta");
+  return String(contas.dados.data[0].id);
+}
+
+/** O que o painel chama de formato, para comparar os posts. */
+function formatoDe(post: any): string | null {
+  if (post.media_product_type === "REELS") return "reel";
+  return ({ CAROUSEL_ALBUM: "carrossel", IMAGE: "foto", VIDEO: "video" } as Record<string, string>)[post.media_type] ?? null;
+}
 
 export const instagram: Tarefa = {
   fonte: "instagram",
   intervaloMin: 23 * 60,
   configurada: (ctx) => Boolean(ctx.config.instagramToken),
   async executar(ctx, cursor) {
-    let chamadas = 0;
+    // A conta é a primeira chamada
+    let chamadas = 1;
     const ler = (caminho: string, parametros: Record<string, string>) => {
       chamadas++;
       return consultar(ctx, `${VERSAO}/${caminho}`, { ...parametros, access_token: ctx.config.instagramToken });
     };
 
-    // Com este token, `me` é o usuário do sistema, e não a conta do Instagram
-    const contas = await ler("me/assigned_instagram_accounts", { fields: "id" });
-    if (contas.status !== 200) throw falha(contas.status, contas.dados);
-    if (!Array.isArray(contas.dados?.data)) throw new ErroServico("instagram", "formato");
-    if (contas.dados.data.length !== 1) throw new ErroServico("instagram", contas.dados.data.length ? "mais de uma conta" : "sem conta");
-
-    const lista = await ler(`${encodeURIComponent(contas.dados.data[0].id)}/media`, {
-      fields: "id,caption,media_type,permalink,timestamp,like_count,comments_count",
+    const lista = await ler(`${encodeURIComponent(await contaDoInstagram(ctx))}/media`, {
+      fields: "id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count",
       limit: String(POSTS_POR_PAGINA), ...(cursor && { after: cursor }),
     });
     if (lista.status !== 200) throw falha(lista.status, lista.dados);
@@ -78,7 +88,7 @@ export const instagram: Tarefa = {
         if (chamadas + PIOR_CASO > CHAMADAS_POR_CICLO) break;
         const pedidas = Object.keys(NOMES).filter((m) => m !== "ig_reels_avg_watch_time" || post.media_type === "VIDEO");
         const leitura: Leitura = {
-          id: post.id, rede: "instagram", publicadoEm: post.publicadoEm ?? null, link: String(post.permalink ?? "https://www.instagram.com/"),
+          id: post.id, rede: "instagram", formato: formatoDe(post), publicadoEm: post.publicadoEm ?? null, link: String(post.permalink ?? "https://www.instagram.com/"),
           titulo: typeof post.caption === "string" ? post.caption.split("\n")[0].slice(0, 120) : null,
           metricas: {
             curtidas: contador(post.like_count), comentarios: contador(post.comments_count),

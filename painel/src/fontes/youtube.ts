@@ -3,13 +3,21 @@ import { ErroServico } from "../tipos.ts";
 import { chamar, lerJson } from "../http.ts";
 import { contador, filtrarParaLer, gravarLeituras } from "../medidas.ts";
 
-async function consultar(ctx: Contexto, recurso: string, parametros: Record<string, string>): Promise<any> {
+export async function consultar(ctx: Contexto, recurso: string, parametros: Record<string, string>): Promise<any> {
   const url = `https://www.googleapis.com/youtube/v3/${recurso}?${new URLSearchParams(parametros)}`;
   const resposta = await chamar(ctx, "youtube", url, { headers: { "X-goog-api-key": ctx.config.youtubeChave } });
   if (!resposta.ok) throw new ErroServico("youtube", resposta.status);
   const dados = await lerJson("youtube", resposta);
   if (!Array.isArray(dados?.items)) throw new ErroServico("youtube", "formato");
   return dados;
+}
+
+// O YouTube não diz se o vídeo é um Short. Até 3 minutos ele pode ser
+function formatoDe(duracao: unknown): string | null {
+  const partes = /^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(String(duracao ?? ""));
+  if (!partes) return null;
+  const [dias, horas, minutos, segundos] = partes.slice(1).map((p) => Number(p ?? 0));
+  return ((dias * 24 + horas) * 60 + minutos) * 60 + segundos <= 180 ? "ate_3min" : "mais_3min";
 }
 
 export const youtube: Tarefa = {
@@ -32,10 +40,10 @@ export const youtube: Tarefa = {
     const paraLer = await filtrarParaLer(ctx, listados);
     if (paraLer.length) {
       const videos = await consultar(ctx, "videos", {
-        part: "snippet,statistics", id: paraLer.map((v: any) => v.id.slice("youtube:".length)).join(","), maxResults: "50",
+        part: "snippet,statistics,contentDetails", id: paraLer.map((v: any) => v.id.slice("youtube:".length)).join(","), maxResults: "50",
       });
       await gravarLeituras(ctx, videos.items.map((v: any) => ({
-        id: `youtube:${v.id}`, rede: "youtube", publicadoEm: v.snippet?.publishedAt ?? null, titulo: v.snippet?.title ?? null,
+        id: `youtube:${v.id}`, rede: "youtube", formato: formatoDe(v.contentDetails?.duration), publicadoEm: v.snippet?.publishedAt ?? null, titulo: v.snippet?.title ?? null,
         link: `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}`,
         metricas: {
           views: contador(v.statistics?.viewCount),
