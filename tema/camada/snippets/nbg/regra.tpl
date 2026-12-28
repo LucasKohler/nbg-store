@@ -1,5 +1,5 @@
 {#- Regras que valem no painel da Nuvemshop. Nada aqui é digitado no tema.
-    regra: pix (%) · parcelas (sem juros) · frete (centavos) · frete-valor (R$ 350) · frete-curto (celular e cards) · frete-regioes (25000:30000) · combo (2:10,3:15) · combo-texto · combo-faixas
+    regra: pix (%) · parcelas (sem juros) · frete (centavos) · frete-valor (R$ 350) · frete-curto (celular e cards) · frete-regioes (25000:30000) · combo (2:10,3:15,5:20) · combo-texto · combo-faixas · combo-gratis (só quando a maior faixa vale 1 peça ou mais)
     peca: produto, para a regra dele. Sem peca, vale o que serve para a loja toda. Sem regra ativa, sai 0 ou vazio. -#}
 {%- set pecas = peca ? [peca] : (sections.primary.products | take(12)) -%}
 {%- if regra | slice(0, 5) == 'frete' -%}
@@ -31,13 +31,15 @@
   {%- for p in pecas -%}{%- set sem_juros = p.get_max_installments(false) -%}{%- if sem_juros and sem_juros.installment > maior -%}{%- set maior = sem_juros.installment -%}{%- endif -%}{%- endfor -%}
   {{- maior > 1 ? maior : 0 -}}
 {%- else -%}
-  {%- set lista = '' -%}{%- set faixas = '' -%}{%- set leve = '' -%}{%- set de = 0 -%}{%- set ate = 0 -%}{%- set inicio = 0 -%}
+  {%- set lista = '' -%}{%- set faixas = '' -%}{%- set leve = '' -%}{%- set de = 0 -%}{%- set ate = 0 -%}{%- set inicio = 0 -%}{%- set ant = 0 -%}{%- set ant_pct = 0 -%}
   {%- for p in pecas -%}{%- if not lista and not leve -%}
-    {%- for d in p.promotions.getQuantityDiscounts -%}{%- if peca or d.hasAllScope -%}
+    {%- for d in p.promotions.getQuantityDiscounts -%}{%- if peca or d.hasAllScope or d.isProgressiveDiscount -%}
       {%- if d.isProgressiveDiscount -%}
         {%- set pct = d.getDiscountPercentage + 0 -%}{%- set qtd = d.getBuyQuantity + 0 -%}
         {%- set lista = lista ~ (lista ? ',' : '') ~ qtd ~ ':' ~ pct -%}
-        {%- set faixas = faixas ~ (faixas ? ' · ' : '') ~ qtd ~ (loop.last ? '+' : '') ~ ' peças ' ~ pct ~ '%' -%}
+        {#- Cada faixa vai até a véspera da próxima: 3 a 4 peças -#}
+        {%- if ant > 0 -%}{%- set faixas = faixas ~ ant ~ (qtd - 1 > ant ? ' a ' ~ (qtd - 1) : '') ~ ' peças ' ~ ant_pct ~ '% · ' -%}{%- endif -%}
+        {%- set ant = qtd -%}{%- set ant_pct = pct -%}
         {%- if inicio == 0 or qtd < inicio -%}{%- set inicio = qtd -%}{%- endif -%}
         {%- if de == 0 or pct < de -%}{%- set de = pct -%}{%- endif -%}
         {%- if pct > ate -%}{%- set ate = pct -%}{%- endif -%}
@@ -46,6 +48,7 @@
   {%- endif -%}{%- endfor -%}
   {%- if regra == 'combo' -%}{{ lista }}
   {%- elseif not lista -%}{{ leve }}
-  {%- elseif regra == 'combo-faixas' -%}{{ faixas }} OFF
+  {%- elseif regra == 'combo-faixas' -%}{{ faixas }}{{ ant }}+ peças {{ ant_pct }}% OFF
+  {%- elseif regra == 'combo-gratis' -%}{%- if ant * ant_pct >= 100 -%}{{ ant }}+ peças: {{ ant_pct }}% OFF, como se 1 peça saísse de graça{%- endif -%}
   {%- else -%}{{ de == ate ? '' : de ~ '% a ' }}{{ ate }}% OFF a partir de {{ inicio }} peças{%- endif -%}
 {%- endif -%}

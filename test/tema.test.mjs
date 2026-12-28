@@ -38,9 +38,11 @@ test('descontos, frete e parcelas vêm do painel da Nuvemshop', (t) => {
   assert.doesNotMatch(html, /5% OFF no Pix|10% OFF|R\$ 250|R\$ 350|Sul\/Sudeste|3x sem juros/)
 
   // Como a loja estava em 22/12/2026: sem desconto no Pix
-  html = com({ pix: 0, parcelas: 3, frete: 35000, faixas: [[2, 10], [3, 15], [4, 20]] })
+  html = com({ pix: 0, parcelas: 3, frete: 35000, faixas: [[2, 10], [3, 15], [5, 20]] })
   assert.match(html, /10% a 20% OFF a partir de 2 peças/)
-  assert.match(html, /2 peças 10% · 3 peças 15% · 4\+ peças 20% OFF/)
+  assert.match(html, /2 peças 10% · 3 a 4 peças 15% · 5\+ peças 20% OFF/)
+  assert.match(html, /5\+ peças: 20% OFF, como se 1 peça saísse de graça/)
+  assert.doesNotMatch(html, /10% a 15%|Kit Ultimate/)
   assert.doesNotMatch(html, /OFF no Pix|data-pix>/)
 
   html = com({ faixas: [], leve: [3, 2] })
@@ -61,6 +63,7 @@ test('frete por região: cada CEP vê o mínimo da região dele', (t) => {
   assert.match(html, /R\$ 250 \(Sul e Sudeste\) ou R\$ 300 \(demais regiões\)/)
   assert.match(html, /data-frete="30000" data-frete-regioes="25000:30000"/)
   assert.match(html, /2 peças 10% · 3\+ peças 15% OFF/)
+  assert.doesNotMatch(html, /saísse de graça/)
   assert.match(pagina('home'), /Frete grátis acima de R\$ 250 no Sul e Sudeste/)
   for (const [cep, valor] of [['01310-100', 250], ['26000-000', 250], ['90010-000', 250], ['40010-000', 300], ['70040-010', 300]]) {
     html = com(cep)
@@ -100,17 +103,7 @@ test('destaques pela categoria: ordem dela, recorte do bloco e foto do produto q
 
 test('a galeria só abre a coluna de miniaturas com mais de uma foto', () => {
   assert.doesNotMatch(pagina('product'), /n-gal-uma/)
-  assert.match(pagina('product', { product: { ...dados.kit, images_count: 1 } }), /class="n-gal n-gal-uma"/)
-})
-
-test('o kit usa nome, texto e foto do produto', () => {
-  const { name } = dados.kit
-  try {
-    dados.kit.name = 'Kit Ultimate Geek: 5 Camisetas Oversized'
-    const kit = pagina('home', { linkKit: dados.kit.url }).split('id="kit"')[1].split('</section>')[0]
-    assert.match(kit, />Kit Ultimate Geek<\/h2>\s*<p data-rev>5 Camisetas Oversized\. Você escolhe/)
-    assert.match(kit, /foto-kit\.webp/)
-  } finally { dados.kit.name = name }
+  assert.match(pagina('product', { product: { ...dados.comum, images_count: 1 } }), /class="n-gal n-gal-uma"/)
 })
 
 test('templates só usam seções, blocos e campos que existem', () => {
@@ -165,16 +158,6 @@ test('a tabela de medidas é a da descrição da peça', () => {
   assert.equal(linhas(pagina('product'))[0], 'P 55 74 24')
   // Sem medida na descrição e sem ser oversized: melhor nenhuma tabela do que a de outra modelagem
   assert.deepEqual(linhas(pagina('product', { product: { ...dados.comum, description: '<p>Caneca</p>' } })), [])
-})
-
-test('o kit com link mostra o preço dele, com o endereço inteiro ou curto', () => {
-  const curto = dados.kit.url
-  try {
-    dados.kit.url = `https://www.loja.com.br${curto}`
-    const parte = (linkKit) => pagina('home', { linkKit }).split('id="kit"')[1].split('</section>')[0]
-    for (const link of [curto, dados.kit.url]) assert.match(parte(link), /n-price-main/)
-    assert.doesNotMatch(parte('/produtos/outro/'), /n-price-main/)
-  } finally { dados.kit.url = curto }
 })
 
 test('a página de entrar mostra o formulário de entrar', () => {
