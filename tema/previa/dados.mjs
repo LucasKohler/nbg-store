@@ -16,18 +16,18 @@ const ficha = [
 ]
 // O que na loja vem do painel (Descontos, Envios e Meios de pagamento), no formato que o Ipanema 1.11.2 recebe
 export const regras = { pix: 5, parcelas: 3, frete: 35000, faixas: [[2, 10], [3, 15], [5, 20]], leve: null, regional: 0, cep: '' }
-const doPainel = (preco) => ({
-  get maxPaymentDiscount() { return { value: regras.pix, paymentProviderName: regras.pix ? 'Pix' : '' } },
+const doPainel = (preco, extra = {}) => ({
+  get maxPaymentDiscount() { const pix = extra.pix ?? regras.pix; return { value: pix, paymentProviderName: pix ? 'Pix' : '' } },
   get_max_installments: () => (regras.parcelas ? { installment: regras.parcelas, installment_data: { installment_value_cents: Math.round(preco / regras.parcelas) } } : null),
   get promotions() {
-    const faixas = regras.faixas.map(([q, pct]) => ({ isProgressiveDiscount: true, hasAllScope: false, getBuyQuantity: q, getDiscountPercentage: pct }))
+    const faixas = (extra.faixas ?? regras.faixas).map(([q, pct]) => ({ isProgressiveDiscount: true, hasAllScope: false, getBuyQuantity: q, getDiscountPercentage: pct }))
     if (regras.leve) faixas.push({ isProgressiveDiscount: false, hasAllScope: true, getBuyQuantity: regras.leve[0], getPayQuantity: regras.leve[1] })
     return { getQuantityDiscounts: faixas }
   }
 })
 const imagem = (arquivo, id, alt) => ({ id, alt, arquivo: `${arquivo}.webp` })
 
-const criar = ([nome, serie, arquivo, cor, selo], n, extra = {}) => {
+export const criar = ([nome, serie, arquivo, cor, selo], n, extra = {}) => {
   const url = `/produtos/${nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '').replace(/[\u0300-\u036f]/g, '')}/`
   const preco = extra.preco ?? 12500
   const mais = extra.mais ?? (() => 0)
@@ -47,7 +47,7 @@ const criar = ([nome, serie, arquivo, cor, selo], n, extra = {}) => {
     images: imagens, other_images: imagens.slice(1), images_count: imagens.length, featured_image: imagens[0],
     variations, variants_object, selected_or_first_available_variant: variants_object[0],
     description: extra.descricao ?? '<p>Arte exclusiva nas costas e frente limpa. Peça unissex.</p>'
-  }, Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(doPainel(preco))).map(([k, d]) => [k, { ...d, enumerable: true }])))
+  }, Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(doPainel(preco, extra))).map(([k, d]) => [k, { ...d, enumerable: true }])))
 }
 
 export const produtos = ficha.map((f, i) => criar(f, i + 1))

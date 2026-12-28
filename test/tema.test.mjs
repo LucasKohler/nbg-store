@@ -54,6 +54,29 @@ test('descontos, frete e parcelas vêm do painel da Nuvemshop', (t) => {
   assert.doesNotMatch(html, /\d% OFF|OFF no Pix|sem juros|Frete grátis|data-nbg-combo|undefined|NaN|Infinity/)
 })
 
+test('combo usa as regras da peça do simulador, não as da primeira do catálogo', (t) => {
+  const antes = { ...dados.regras }
+  t.after(() => Object.assign(dados.regras, antes))
+  const semPromo = dados.criar(['Camiseta Oversized Sem Combo', 'Teste', 'foto-frente', '', ''], 30, { faixas: [], pix: 5 })
+  const html = pagina('home', { combo: [semPromo] })
+  assert.ok(dados.produtos[0].promotions.getQuantityDiscounts.length > 0)
+  const secao = html.split('id="ns-section-combo"')[1].split('</section>')[0]
+  assert.doesNotMatch(secao, /data-nbg-combo|% OFF/)
+})
+
+test('o painel do combo traz as faixas e o Pix da peça do simulador', (t) => {
+  const antes = { ...dados.regras }
+  t.after(() => Object.assign(dados.regras, antes))
+  const peca = dados.criar(['Camiseta Oversized Combo Próprio', 'Teste', 'foto-frente', '', ''], 31, { faixas: [[2, 10], [4, 25]], pix: 4 })
+  const html = pagina('home', { combo: [peca] })
+  const painel = html.match(/<div[^>]*data-nbg-combo[^>]*>/)[0]
+  assert.match(painel, /data-faixas="2:10,4:25"/)
+  assert.match(painel, /data-pix-pct="4"/)
+  const secao = html.split('id="ns-section-combo"')[1].split('</section>')[0]
+  assert.match(secao, /4\+?<\/b><span>25% OFF/)
+  assert.match(secao, /R\$ 120,00/)
+})
+
 test('frete por região: cada CEP vê o mínimo da região dele', (t) => {
   const antes = { ...dados.regras }
   t.after(() => Object.assign(dados.regras, antes))

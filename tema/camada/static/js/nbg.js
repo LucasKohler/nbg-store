@@ -143,12 +143,15 @@
     if (botao && !botao.nOcupado) botao.textContent = faltam(caixa, produto).length === produto.variacoes.filter((v) => v.opcoes.length > 1).length && faltam(caixa, produto).length ? `Escolher tamanho${caixa.hasAttribute('data-hero-compra') ? ' →' : ''}` : 'Adicionar à sacola'
   }
   const pintarPreco = (caixa, valor) => {
+    const pct = Number(caixa.dataset.pixPct ?? PIX)
     const poe = (sel, novo) => todos(sel, caixa).forEach((el) => {
       const antes = Number(el.textContent.replace(/\D/g, '')) || novo
       contar(el, antes, novo, (n) => real(Math.round(n)), 450)
     })
     poe('[data-preco]', valor)
-    poe('[data-pix]', Math.round(valor * (100 - PIX) / 100))
+    poe('[data-pix]', Math.round(valor * (100 - pct) / 100))
+    todos('[data-linha-pix]', caixa).forEach((el) => { el.hidden = !pct })
+    todos('[data-pix-pct-label]', caixa).forEach((el) => { el.textContent = pct })
     const vezes = Number(caixa.dataset.parcelas || 0)
     todos('[data-vezes]', caixa).forEach((el) => { el.textContent = vezes })
     if (vezes) poe('[data-parcela]', Math.round(valor / vezes))
@@ -281,6 +284,7 @@
     folha?.remove()
     folha = criar('dialog', 'n-folha')
     folha.setAttribute('aria-label', `Escolher opções de ${produto.nome}`)
+    if ('pixPct' in origem.dataset) folha.dataset.pixPct = origem.dataset.pixPct
     folha.nEscolhas = { ...escolhas(origem, produto) }
     const cabeca = criar('div', 'n-folha-topo')
     if (img) { const mini = criar('img'); mini.src = img.currentSrc || img.src; mini.alt = ''; cabeca.append(mini) }
@@ -415,7 +419,9 @@
         await new Promise((ok) => setTimeout(ok, 1200))
         r = await fetch(url)
       }
-      const peca = r.ok && um('[data-nbg-produto]', new DOMParser().parseFromString(await r.text(), 'text/html'))
+      // Resposta final com erro não fica guardada: escolher a aba de novo refaz a busca
+      if (!r?.ok) throw new Error('busca falhou')
+      const peca = um('[data-nbg-produto]', new DOMParser().parseFromString(await r.text(), 'text/html'))
       if (!peca) return false
       const preco = um('[data-product-price]', peca)
       Object.assign(d, peca.dataset, { centavos: preco ? preco.dataset.productPrice : 0 })
@@ -428,7 +434,7 @@
         letras(d.lutador)
       }
       const tem = Boolean(d.produto)
-      for (const k of ['produto', 'parcelas', 'nome', 'url', 'variacoes', 'variantes', 'semPreco']) {
+      for (const k of ['produto', 'parcelas', 'pixPct', 'nome', 'url', 'variacoes', 'variantes', 'semPreco']) {
         if (tem && k in d) copia.dataset[k] = d[k]
         else delete copia.dataset[k]
       }
@@ -453,7 +459,11 @@
       copia.dispatchEvent(new CustomEvent('nbg:produto'))
     }
     const trocar = async (n, foco) => {
-      if (n === atual) return
+      if (n === atual) {
+        // Peça que não carregou: tocar de novo na aba acesa refaz a busca
+        if (!abas[n].dataset.produto) completar(n)
+        return
+      }
       const lado = n > atual ? 1 : -1
       const minha = ++vez
       atual = n
@@ -540,10 +550,12 @@
   for (const painel of todos('[data-nbg-combo]')) {
     const c = (nome) => um(`[data-combo="${nome}"]`, painel)
     const preco = Number(painel.dataset.precoPeca)
+    const faixas = (painel.dataset.faixas || '').split(',').filter(Boolean).map((f) => f.split(':').map(Number)).sort((a, b) => a[0] - b[0])
+    const pix = Number(painel.dataset.pixPct || 0)
     const passos = todos('[data-pecas]', painel)
     const marcar = (n) => {
-      const atual = COMBO.filter(([min]) => n >= min).pop()
-      const proxima = COMBO.find(([min]) => n < min)
+      const atual = faixas.filter(([min]) => n >= min).pop()
+      const proxima = faixas.find(([min]) => n < min)
       const ganhou = Boolean(atual)
       const pct = ganhou ? atual[1] : 0
       const cheio = preco * n
@@ -562,7 +574,7 @@
       contar(c('total'), antes, total, (v) => real(Math.round(v)))
       c('cheio').textContent = real(cheio)
       c('cheio').hidden = !ganhou
-      if (c('pix')) c('pix').textContent = real(Math.round(total * (100 - PIX) / 100))
+      if (c('pix')) c('pix').textContent = real(Math.round(total * (100 - pix) / 100))
       if (c('frete')) c('frete').style.width = `${Math.min(100, total / FRETE * 100)}%`
       if (ganhou) animar(c('falta'), [{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 420, easing: SOCO })
     }
@@ -695,21 +707,58 @@
   const CUPOM_UMA_PECA = 'VOLTA5'
   const caixaCupom = um('[data-nbg-carrinho] [data-store="coupon-input"]')
   let cupomTentado = ''
-  const conferirCupom = () => {
+  let cupomTentativas = 0
+  let cupomEsperas = 0
+  let cupomTimer = 0
+  const zerarCupom = () => {
+    clearTimeout(cupomTimer)
+    cupomTimer = 0
+    cupomTentado = ''
+    cupomTentativas = 0
+    cupomEsperas = 0
+  }
+  const lerCupom = () => {
     const cupom = um('[data-nbg-carrinho] [data-store="coupon-input"]')
-    if (!cupom) return
+    if (!cupom) return null
     const pecas = todos('[data-nbg-carrinho] .js-cart-quantity-input').reduce((n, campo) => n + (Number(campo.value) || 0), 0)
     // A Nuvemshop só esconde a linha ao remover: o código continua no texto
     const linha = um('.js-coupon-applied', cupom)
     const codigo = linha && linha.style.display !== 'none' ? um('.js-coupon-applied-code-text', linha).textContent.trim().toUpperCase() : ''
-    if (pecas < 2 || codigo !== CUPOM_UMA_PECA) { cupomTentado = ''; return }
-    const botao = um('.js-remove-coupon', cupom)
-    if (!botao || botao.disabled) return
-    const chave = `${pecas}:${codigo}`
-    if (chave === cupomTentado) return
-    cupomTentado = chave
-    botao.click()
+    return { pecas, codigo, botao: um('.js-remove-coupon', cupom) }
+  }
+  // Nova tentativa depois de 2 s: só o temporizador chama; botão disabled espera sem gastar tentativa
+  const retentarCupom = () => {
+    cupomTimer = 0
+    const c = lerCupom()
+    const chave = c && `${c.pecas}:${c.codigo}`
+    if (!c || c.pecas < 2 || c.codigo !== CUPOM_UMA_PECA || chave !== cupomTentado) { zerarCupom(); return }
+    if (!c.botao || c.botao.disabled) {
+      if (cupomEsperas >= 5) return
+      cupomEsperas++
+      cupomTimer = setTimeout(retentarCupom, 2000)
+      return
+    }
+    cupomTentativas++
+    c.botao.click()
+    if (cupomTentativas < 3) cupomTimer = setTimeout(retentarCupom, 2000)
+  }
+  const conferirCupom = () => {
+    const c = lerCupom()
+    if (!c) { zerarCupom(); return }
+    if (c.pecas < 2 || c.codigo !== CUPOM_UMA_PECA) { zerarCupom(); return }
+    const chave = `${c.pecas}:${c.codigo}`
+    if (chave !== cupomTentado) {
+      clearTimeout(cupomTimer)
+      cupomTimer = 0
+      cupomTentado = chave
+      cupomTentativas = 0
+      cupomEsperas = 0
+    } else if (cupomTentativas > 0) return
+    if (!c.botao || c.botao.disabled) return
+    cupomTentativas++
+    c.botao.click()
     avisar(`O cupom ${CUPOM_UMA_PECA} vale para 1 peça. Com 2 ou mais, vale o desconto progressivo.`)
+    cupomTimer = setTimeout(retentarCupom, 2000)
   }
   // O script da Nuvemshop é async: antes do load, o clique em remover se perde
   if (document.readyState === 'complete') conferirCupom()
