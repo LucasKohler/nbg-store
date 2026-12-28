@@ -80,7 +80,7 @@ Editou algo no painel depois de instalar? Baixe o tema de novo antes de rodar o 
 | Início → Combo | A peça do simulador. Vazio, usa a primeira oversized da loja |
 | Início → Universos | Nada: cada categoria com subcategorias vira uma fatia. O bloco com o mesmo link dá a imagem e a cor |
 | Sacola, Peça e 404 | A lista de sugestões |
-| Configurações do tema → NBG | O selo preto dos cards, o frete grátis do Sul e Sudeste e o texto do cashback |
+| Configurações do tema → NBG | O título da página inicial no Google (até 70 letras), o selo preto dos cards, o frete grátis do Sul e Sudeste e o texto do cashback |
 
 As etiquetas do produto mudam o visual:
 

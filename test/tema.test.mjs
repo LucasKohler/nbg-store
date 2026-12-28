@@ -4,6 +4,7 @@ import vm from 'node:vm'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
+import Twig from 'twig'
 import { instalar, CAMADA, PAINEL } from '../tema/instalar.mjs'
 import { pagina, schemas, dados } from '../tema/previa/render.mjs'
 
@@ -140,6 +141,14 @@ test('campos usados no Twig existem no painel e nenhum arquivo está vazio', () 
   new vm.Script(ler(CAMADA, 'static/js/nbg.js'))
 })
 
+test('título da página inicial vem do painel e não mexe nas outras páginas', () => {
+  const tags = '<title>NBG Store</title>\n<meta property="og:title" content="NBG Store" />'
+  const titulo = (template, texto, nome = 'NBG Store') => Twig.twig({ ref: 'snippets/nbg/titulo.tpl' }).render({ tags, template, store: { name: nome }, settings: { nbg_titulo_inicio: texto } }).trim()
+  const novo = titulo('home', 'Anime & Games | NBG')
+  assert.equal(novo, tags.replace('<title>NBG Store<', '<title>Anime &amp; Games | NBG<'))
+  for (const igual of [titulo('home', ''), titulo('home', null), titulo('product', 'Novo'), titulo('home', 'Novo', 'Outra')]) assert.equal(igual, tags)
+})
+
 test('lutador com endereço parecido não pega a peça errada', () => {
   const [scorpion] = dados.produtos
   const html = pagina('home', { lutadores: [scorpion, dados.semPreco], links: ['/produtos/oversized-scorpion'] })
@@ -177,7 +186,7 @@ const ipanema = () => {
   const pasta = mkdtempSync(join(tmpdir(), 'nbg-'))
   const por = (f, v) => { mkdirSync(dirname(join(pasta, f)), { recursive: true }); writeFileSync(join(pasta, f), typeof v === 'string' ? v : JSON.stringify(v)) }
   por('manifest.json', { theme: 'ipanema', theme_version: '1', forked: true })
-  por('layouts/layout.tpl', '<html><head>\n{% platform_head_content %}\n</head><body>{{ page_template_content }}</body></html>')
+  por('layouts/layout.tpl', '<html><head>\n{{ component(\'head-tags\') }}\n{% platform_head_content %}\n</head><body>{{ page_template_content }}</body></html>')
   por('config/settings_schema.json', [{ name: 'Cores', settings: [] }])
   por('templates/layout/header.json', { type: 'header', name: 'Header', sections: { a: { type: 'announcement-bar' }, h: { type: 'header' }, c: { type: 'cart_drawer' } }, order: ['a', 'h', 'c'] })
   por('templates/layout/footer.json', { type: 'footer', name: 'Footer', sections: { f: { type: 'footer' } }, order: ['f'] })
@@ -208,6 +217,8 @@ test('instalador monta sobre o tema e pode rodar de novo', (t) => {
   assert.deepEqual(cadastro.order, ['conta', 'form'])
   assert.deepEqual(cadastro.sections.form.settings, { x: 1 })
   assert.equal(ler(pasta, 'layouts/layout.tpl').split('nbg.css').length, 2)
+  assert.equal(ler(pasta, 'layouts/layout.tpl').split('snippets/nbg/titulo.tpl').length, 2)
+  assert.ok(!r.conferir.some((c) => c.includes('head-tags')))
   assert.equal(ler(pasta, 'templates/pages/blog.json'), antes[join('templates', 'pages', 'blog.json')])
   assert.equal(ler(pasta, '.nbg-original/layouts/layout.tpl'), antes[join('layouts', 'layout.tpl')])
   assert.ok(!r.conferir.some((c) => c.startsWith('manifest.json')))
