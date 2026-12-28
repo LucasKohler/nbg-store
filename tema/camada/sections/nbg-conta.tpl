@@ -1,6 +1,6 @@
 {# Entrar e criar conta. No cadastro, o formulário é o próprio main-register do Ipanema (tem o reCAPTCHA da loja), logo abaixo. #}
 {% set s = section.settings %}
-{% set entrar = template == 'account.login' %}
+{% set entrar = template == 'account/login' %}
 <div class="nbg n-in n-p-minha-conta{{ entrar ? '' : ' n-conta-topo' }}">
   {% include 'snippets/nbg/migalhas.tpl' with { atual: 'Minha conta' } %}
   <section class="n-page-banner"><div class="n-wrap"><div><span class="n-tag n-cyan n-micro" data-rev>Área do cliente · NBG Store</span><h1 class="n-display" data-rev="titulo">{{ entrar ? 'Minha conta & rastreio' : 'Criar conta' }}</h1><p data-rev>{{ s.texto }}</p></div></div></section>
@@ -36,7 +36,7 @@
 {
   "name": "NBG · Minha conta",
   "class": "section-nbg",
-  "enabled_on": { "page_templates": ["account.login", "account.register"] },
+  "enabled_on": { "page_templates": ["account/login", "account/register"] },
   "settings": [{ "type": "setting", "setting_type": "text", "id": "texto", "label": "Texto do topo", "default": "Acesse seus pedidos, endereços salvos e acompanhe o código de rastreio." }]
 }
 {% endschema %}
