@@ -27,7 +27,7 @@ test("lê o gasto por dia e campanha, em todas as páginas, só da conta certa",
   assert.deepEqual(guardado(t), ["2026-12-10 77 1005", "2026-12-11 77 700", "2026-12-11 78 29"]);
   const [primeira] = t.fora();
   assert.deepEqual([primeira.metodo, primeira.url.pathname.split("/").slice(2).join("/")], ["GET", "act_9/insights"]);
-  assert.deepEqual(JSON.parse(primeira.url.searchParams.get("time_range")!), { since: "2026-09-21", until: "2026-12-20" });
+  assert.deepEqual(JSON.parse(primeira.url.searchParams.get("time_range")!), { since: "2026-09-01", until: "2026-12-20" });
 });
 
 test("relê os últimos 28 dias: valor corrigido troca, e campanha que sumiu sai", async () => {
@@ -74,7 +74,7 @@ test("no mês com gasto lido, o digitado como Meta não soma; as outras platafor
   await t.pedir("/api/gastos/fixos", { corpo: { nome: "Plano", valor: 3100, mes: "2026-11" } });
   for (const [plataforma, valor] of [["meta", 20000], ["outra", 5000]] as const) await digitar(t, plataforma, valor);
   await digitar(t, "meta", 8000, "2026-11");
-  t.rede = () => ({ corpo: { data: [gasto("2026-11-05", "0"), gasto("2026-12-10", "10.00"), gasto("2026-12-11", "7.00")] } });
+  t.rede = () => ({ corpo: { data: [gasto("2026-11-05", "0"), gasto("2026-12-10", "10.00", { campaign_name: "Verão" }), gasto("2026-12-11", "7.00")] } });
   await ateOFim(t, anunciosMeta);
   const soma = async (consulta?: string) => Object.fromEntries((await noLucro(t, consulta)).anuncios.map((a: any) => [a.plataforma, a.valor]));
   assert.deepEqual(await soma(), { outra: 5000, meta: 1700 });

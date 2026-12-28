@@ -12,8 +12,9 @@ async function mostrar(ctx: Contexto, url: URL) {
   const hoje = diaDe(ctx.agora());
   const mes = lerMes(url.searchParams.get("mes") || hoje.slice(0, 7));
   const { fixos, anuncios, digitados } = await lerLancados(ctx);
+  // Com `max(dia)`, o SQLite tira o nome da linha mais nova: a campanha pode ter mudado de nome
   const lidos = await ler<{ campanha: string; nome: string; valor: number }>(ctx,
-    "select campanha, max(nome) as nome, sum(valor) as valor from gasto_meta where valor > 0 and dia between ? and ? group by campanha order by valor desc, campanha", `${mes}-01`, `${mes}-31`);
+    "select campanha, nome, valor from (select campanha, nome, sum(valor) as valor, max(dia) from gasto_meta where valor > 0 and dia between ? and ? group by campanha) order by valor desc, campanha", `${mes}-01`, `${mes}-31`);
   const doMes = fixosDoMes(fixos, mes);
   const naTela = (f: (typeof fixos)[number]) => ({ nome: f.nome, valor: f.valor, valeDesde: f.vale_desde, criadoPor: f.criado_por, criadoEm: f.criado_em });
   return {

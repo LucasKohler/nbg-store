@@ -18,7 +18,8 @@ export const anunciosMeta: Tarefa = {
   async executar(ctx, cursor) {
     const hoje = diaDe(ctx.agora());
     const recente = somarDias(hoje, -RELER);
-    const desde = !cursor ? somarDias(hoje, -PRIMEIRA_VEZ) : cursor < recente ? cursor : recente;
+    // Começa num dia 1º: o gasto lido substitui o digitado do mês inteiro, e meio mês lido esconderia o resto
+    const desde = !cursor ? `${somarDias(hoje, -PRIMEIRA_VEZ).slice(0, 7)}-01` : cursor < recente ? cursor : recente;
     const linhas = new Map<string, { dia: string; campanha: string; nome: string; valor: number }>();
     let depois = "";
     for (let pagina = 1; ; pagina++) {
