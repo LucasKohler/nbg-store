@@ -154,6 +154,9 @@ test("melhor horário usa o fuso da loja, pula post novo e não dá mediana com 
   posts(t, 20, "2026-12-02T01:30:00+0000", 100); // terça, 22h30 em São Paulo
   posts(t, 19, "2026-12-03T13:00:00+0000", 900, "foto"); // quinta, 10h
   posts(t, 5, "2026-12-18T13:00:00+0000", 9000);
+  // Antigos que o Instagram devolve com 0 views
+  posts(t, 30, "2020-12-03T13:00:00+0000", 0);
+  t.banco.db.exec("update medidas set views = 0 where post_id like 'instagram:2020%'");
   const [m] = (await ver(t, "redes")).melhores;
   assert.deepEqual([m.posts, m.faixas, m.semana], [39,
     [{ nome: 2, casos: 19, mediana: null }, { nome: 5, casos: 20, mediana: 109.5 }], [{ nome: 2, casos: 20, mediana: 109.5 }, { nome: 4, casos: 19, mediana: null }]]);
