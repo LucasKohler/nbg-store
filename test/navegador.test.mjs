@@ -4,6 +4,7 @@ import assert from 'node:assert'
 import { spawn } from 'node:child_process'
 import { connect } from 'node:net'
 import { chromium } from 'playwright-core'
+import { pagina, dados } from '../tema/previa/render.mjs'
 
 let servidor, chrome, B
 before(async () => {
@@ -123,6 +124,25 @@ test('lutador fora da lista da seção busca preço e tamanhos na página da pe�
   assert.equal(await p.locator('.n-hero-copy').getAttribute('data-produto'), '101')
 })
 
+test('lutador: depois de duas respostas 503, escolher outra aba e voltar refaz a busca', async (t) => {
+  const p = await abrir(t, '/?sem-produtos')
+  await p.evaluate(() => { document.querySelector('.n-fighter[data-lutador=Akaza]').dataset.link = '/produtos/oversized-scorpion/' })
+  let pedidos = 0
+  await p.route('**/produtos/oversized-scorpion/', (r) => (pedidos++ < 2 ? r.fulfill({ status: 503, body: '' }) : r.continue()))
+  const primeira = p.waitForResponse((r) => r.url().includes('/produtos/oversized-scorpion/'))
+  await p.locator('.n-fighter[data-lutador=Akaza]').click()
+  await primeira
+  await p.waitForResponse((r) => r.url().includes('/produtos/oversized-scorpion/'))
+  await p.waitForTimeout(100)
+  await p.locator('.n-fighter[data-lutador=Scorpion]').click()
+  await espera(p, () => document.querySelector('[data-hero=gigante]').textContent === 'Scorpion')
+  await p.locator('.n-fighter[data-lutador=Akaza]').click()
+  await espera(p, () => document.querySelectorAll('.n-hero [data-opcao]').length === 7)
+  assert.ok(await p.locator('[data-hero=precos]').isVisible())
+  assert.match(await p.locator('.n-hero [data-preco]').textContent(), /^R\$ [1-9]/)
+  assert.equal(await p.locator('.n-hero-copy').getAttribute('data-produto'), '101')
+})
+
 test('sem tamanho nada entra na sacola; com tamanho entra a peça escolhida', async (t) => {
   const p = await abrir(t, '/')
   const pedidos = []
@@ -176,6 +196,32 @@ test('o preço acompanha a variação na compra rápida', async (t) => {
   assert.equal(await p.locator('.n-pcard [data-preco]').textContent(), 'R$ 145,00')
   // Esta variação não tem desconto: o "de R$ 149,00" sai do card
   assert.equal(await p.locator('.n-pcard-price s').isVisible(), false)
+})
+
+test('Pix por peça: peça com 5% mantém o desconto ao trocar a variante com a loja em 7%', async (t) => {
+  const antes = dados.regras.pix
+  t.after(() => { dados.regras.pix = antes })
+  dados.regras.pix = 7
+  const peca = dados.criar(['Camiseta Oversized Ciclope Preta', 'X-Men', 'foto-ciclope', '', ''], 13, {
+    pix: 5,
+    mais: (c) => (c[2] === 'Frente e costas' ? 2000 : 0),
+    variations: [
+      { id: 1, name: 'Tamanho', options: ['P', 'M', 'G', 'GG'].map((t) => ({ id: t, name: t })) },
+      { id: 2, name: 'Cor', options: ['Preto', 'Off-white'].map((t) => ({ id: t, name: t })) },
+      { id: 3, name: 'Local da estampa', options: ['Costas', 'Frente e costas'].map((t) => ({ id: t, name: t })) }
+    ]
+  })
+  const html = pagina('product', { product: peca })
+  const p = await abrir(t, '/produtos/camiseta-oversized-ciclope-preta/', { reducedMotion: 'reduce' })
+  await p.route('**/produtos/camiseta-oversized-ciclope-preta/', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }))
+  await p.goto(`${B}/produtos/camiseta-oversized-ciclope-preta/`)
+  assert.match(await p.locator('.n-topbar').textContent(), /7% OFF no Pix/)
+  assert.match(await p.locator('.n-pdp-pix-l').textContent(), /R\$ 118,75/)
+  assert.match(await p.locator('.n-pdp-pix-l').textContent(), /5% OFF no Pix/)
+  for (const o of ['G', 'Preto', 'Frente e costas']) await p.locator(`.n-buybox [data-opcao="${o}"]`).click()
+  await p.waitForTimeout(50)
+  assert.equal(await p.locator('.n-pdp-pix').textContent(), 'R$ 137,75')
+  assert.match(await p.locator('.n-pdp-pix-l').textContent(), /5% OFF no Pix/)
 })
 
 test('peça sem preço público não mostra valor em lugar nenhum', async (t) => {
@@ -311,6 +357,19 @@ test('o simulador do combo segue as faixas do painel', async (t) => {
   assert.equal(await c('falta'), '20% OFF ativado!')
   assert.equal(await c('total'), 'R$ 500,00')
   assert.equal(await p.locator('[data-combo=frete]').evaluate((e) => e.style.width), '100%')
+})
+
+test('o simulador do combo usa as faixas e o Pix do painel da peça', async (t) => {
+  const peca = dados.criar(['Camiseta Oversized Combo Próprio', 'Teste', 'foto-frente', '', ''], 31, { faixas: [[2, 10], [4, 25]], pix: 9 })
+  const html = pagina('home', { combo: [peca] })
+  const p = await abrir(t, '/', { reducedMotion: 'reduce' })
+  await p.route(B + '/', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }))
+  await p.goto(B + '/')
+  const c = (nome) => p.locator(`[data-combo="${nome}"]`).textContent()
+  await p.locator('[data-pecas="4"]').click()
+  assert.equal(await c('frase'), '4 oversized com 25% OFF:')
+  assert.equal(await c('total'), 'R$ 375,00')
+  assert.equal(await c('pix'), 'R$ 341,25')
 })
 
 test('a barra de frete da sacola usa o mínimo do painel', async (t) => {
@@ -487,4 +546,37 @@ test('cupom VOLTA5: dois produtos com 1 unidade cada removem', async (t) => {
   await espera(p, () => window.__remocoes === 1)
   await espera(p, (texto) => document.querySelector('.n-toast')?.textContent === texto, AVISO_CUPOM)
   assert.equal(await p.evaluate(() => [...document.querySelectorAll('[data-nbg-carrinho] .js-cart-quantity-input')].reduce((n, c) => n + Number(c.value), 0)), 2)
+})
+
+test('cupom VOLTA5: se a primeira remoção falha, tenta de novo e avisa uma vez', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 2 }])
+  const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })
+  await cupomFalso(p, true)
+  await p.evaluate((aviso) => {
+    window.__avisos = 0
+    new MutationObserver((ms) => {
+      for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.tagName === 'SPAN' && n.textContent === aviso) window.__avisos++
+    }).observe(document.body, { childList: true, subtree: true })
+    document.addEventListener('click', (e) => {
+      const botao = e.target.closest('.js-remove-coupon')
+      if (botao && window.__remocoes > 1) botao.closest('.js-coupon-applied').style.display = 'none'
+    })
+  }, AVISO_CUPOM)
+  await aplicarCupom(p, 'VOLTA5')
+  await espera(p, () => window.__remocoes === 1)
+  await espera(p, () => window.__remocoes === 2)
+  await espera(p, () => document.querySelector('.js-coupon-applied').style.display === 'none')
+  await p.waitForTimeout(150)
+  assert.deepEqual(await p.evaluate(() => [window.__remocoes, window.__avisos]), [2, 1])
+})
+
+test('cupom VOLTA5: com todas as remoções falhando, para depois de 3 tentativas', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 2 }])
+  const p = await abrir(t, '/comprar/', { reducedMotion: 'reduce' })
+  await cupomFalso(p, true)
+  await aplicarCupom(p, 'VOLTA5')
+  await p.waitForFunction(() => window.__remocoes === 3, null, { timeout: 8000 })
+  await p.waitForTimeout(2300)
+  assert.equal(await p.evaluate(() => window.__remocoes), 3)
+  assert.equal(await p.locator('.js-coupon-applied').isVisible(), true)
 })

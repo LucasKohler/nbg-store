@@ -81,12 +81,12 @@ export const somar = (itens) => {
     shipping_zipcode: dados.regras.cep, free_shipping: { min_price_free_shipping: dados.regras.frete ? { is_free: true, min_price_raw: dados.regras.frete, min_price: centavos(dados.regras.frete) } : null } }
 }
 
-/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar, lutadores, links } */
+/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar, lutadores, links, combo } */
 export function pagina(nome, op = {}) {
   const template = nome
   const carrinho = somar(op.itens || [])
   const lut = op.lutadores || dados.destaques
-  atual = { carrinho, listas: { 'nbg-lutadores': op.casar === false ? [] : lut, 'nbg-sacola': [dados.produtos[4], dados.produtos[7]] } }
+  atual = { carrinho, listas: { 'nbg-lutadores': op.casar === false ? [] : lut, 'nbg-sacola': [dados.produtos[4], dados.produtos[7]], 'nbg-combo': op.combo } }
   const products = op.products || dados.produtos.slice(0, 9)
   const ctx = {
     template, store: dados.loja, menus: dados.menus, cart: carrinho, settings: { payments: dados.pagamentos, nbg_frete_sul_sudeste: dados.regras.regional ? '250' : '', ...op.settings }, categories: op.categorias || dados.categorias, customer: null, sections: { primary: { products: dados.produtos } }, products, query: op.query || '',
