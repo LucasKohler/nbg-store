@@ -2,7 +2,7 @@
 
 Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Instagram e no TikTok. Um Worker da Cloudflare com banco D1, no plano pago (US$ 5 por mês para a conta inteira), sem dependências. O painel **só lê** a loja e as redes.
 
-- Regras e contratos: `painel-lucro/`, `painel-gastos/`, `painel-clientes/` e `painel-visitas/`, em `openspec/changes/`
+- Regras e contratos: `painel-lucro/`, `painel-gastos/`, `painel-clientes/`, `painel-visitas/` e `painel-analytics/`, em `openspec/changes/`
 - Testes: `npm test`, na raiz do repositório
 - Ver com dados inventados: `node painel/previa.ts` e abrir http://localhost:8790 (`--vazio` abre sem dados)
 - Checar os tipos: `npx -p typescript@5 tsc -p painel`
@@ -27,7 +27,7 @@ Trocar `CIFRA_CHAVE` muda todos os códigos. Depois da troca, esvazie `compras` 
 
 **Conteúdo** mostra os posts publicados no período, com o último total informado pela rede; os outros ficam em "Todos os posts". As redes só informam o total de hoje, então o crescimento é a diferença entre duas leituras do painel e só existe a partir do dia em que a medição começou.
 
-**Visitas**, em Vendas, vêm do Google Analytics no momento em que a tela abre, e nada fica guardado. Se ele falhar, só esses quadros ficam sem dado. O tema não envia o evento de ver a peça, e quem usa bloqueador não aparece.
+**Analytics** tem tela própria: visitas, origens, campanhas, páginas, buscas, aparelhos, lugares e horários, lidos do Google Analytics no momento em que a tela abre. Nada fica guardado. O valor das compras vem dos pedidos do painel, porque o que o Google guarda está errado nas compras antigas e vazio em muitas outras: a ligação é pelo código do pedido ou, sem ele, pelo horário mais próximo. O tema não envia o evento de ver a peça, e quem usa bloqueador não aparece.
 
 **Tamanhos por tipo** ficam em Produtos. O tamanho sai do texto da variação: o site separa com barra, e a Shopee, com vírgula.
 
