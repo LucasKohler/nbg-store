@@ -43,7 +43,7 @@ async function melhores(ctx: Contexto) {
   const ate = new Date(ctx.agora().getTime() - DIAS_DO_POST * DIA).toISOString().slice(0, 19);
   const posts = await ler<{ rede: string; em: string; link: string; formato: string | null; views: number }>(ctx, `
     select * from (select p.rede, p.publicado_em as em, p.link, p.formato, (select m.views from medidas m where m.post_id = p.id and m.views is not null order by m.dia desc limit 1) as views
-    from posts p where substr(p.publicado_em, 1, 19) < ?) where views > 0`, ate);
+    from posts p where substr(p.publicado_em, 1, 19) < ?) where views > 0 or (views = 0 and rede <> 'instagram')`, ate);
   const grupos = <T>(lista: typeof posts, chave: (p: (typeof posts)[number]) => T) => [...Map.groupBy(lista, chave)].map(([nome, doGrupo]) => ({ nome, ...mediana(doGrupo.map((p) => p.views)) }));
   const aqui = (em: string) => new Date(Date.parse(em) - FUSO_H * 3600_000);
   return REDES.map((rede) => {
