@@ -1,12 +1,13 @@
-{# Fatia da seção nbg-universos #}
-{% set b = block.settings %}
-<a class="n-uni{{ b.foto ? ' n-uni-photo' : '' }}" href="{{ b.link ? b.link : store.products_url }}" style="--c:{{ b.cor }};--fg:{{ b.letra }}" data-rev="fatia" {{ block | block_attributes }}><img src="{% include 'snippets/nbg/url-imagem.tpl' with { escolhida: b.imagem, arquivo: b.arquivo } %}" alt="" loading="lazy" decoding="async"><div class="n-cap"><h3 class="n-display">{{ b.titulo }}</h3><p>{{ b.texto }}</p></div></a>
+{# Fatia da seção nbg-universos. Com categoria, nome, séries e link vêm dela; o bloco só dá imagem e cor #}
+{% set b = block ? block.settings : null %}
+{% set propria = categoria and categoria.has_image and not b.imagem %}
+<a class="n-uni{{ propria or b.foto ? ' n-uni-photo' : '' }}" href="{{ categoria ? categoria.url : (b.link ? b.link : store.products_url) }}" style="--c:{{ b ? b.cor : cor }};--fg:{{ b ? b.letra : '#FFFFFF' }}" data-rev="fatia"{% if block %} {{ block | block_attributes }}{% endif %}>{% if propria %}<img src="{{ categoria.images | first | category_image_url('large') }}" alt="" loading="lazy" decoding="async">{% elseif b %}<img src="{% include 'snippets/nbg/url-imagem.tpl' with { escolhida: b.imagem, arquivo: b.arquivo } %}" alt="" loading="lazy" decoding="async">{% endif %}<div class="n-cap"><h3 class="n-display">{{ categoria ? categoria.name | trim : b.titulo }}</h3><p>{{ categoria ? series : b.texto }}</p></div></a>
 {% schema %}
 {
   "name": "Universo",
   "settings": [
-    { "type": "setting", "setting_type": "text", "id": "titulo", "label": "Título", "default": "Jogos de luta e games" },
-    { "type": "setting", "setting_type": "text", "id": "texto", "label": "Séries", "default": "Mortal Kombat · KOF · Street Fighter" },
+    { "type": "setting", "setting_type": "text", "id": "titulo", "label": "Título (sem o modo automático)", "default": "Jogos de luta e games" },
+    { "type": "setting", "setting_type": "text", "id": "texto", "label": "Séries (sem o modo automático)", "default": "Mortal Kombat · KOF · Street Fighter" },
     { "type": "setting", "setting_type": "url", "id": "link", "label": "Categoria" },
     { "type": "setting", "setting_type": "image_picker", "id": "imagem", "label": "Imagem" },
     { "type": "setting", "setting_type": "text", "id": "arquivo", "label": "Imagem que vem com o tema", "default": "recorte-iori.webp" },

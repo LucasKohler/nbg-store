@@ -19,12 +19,12 @@ const COM_ANUNCIO: Record<string, Metrica> = {
 const PIOR_CASO = Object.keys(NOMES).length + Object.keys(COM_ANUNCIO).length + 2;
 
 // A documentação só mostra o token no endereço. `chamar` nunca devolve nem registra o endereço.
-export async function consultar(ctx: Contexto, caminho: string, parametros: Record<string, string>): Promise<{ status: number; dados: any }> {
-  const resposta = await chamar(ctx, "instagram", `${BASE}/${caminho}?${new URLSearchParams(parametros)}`);
-  return { status: resposta.status, dados: await lerJson("instagram", resposta) };
+export async function consultar(ctx: Contexto, caminho: string, parametros: Record<string, string>, servico = "instagram"): Promise<{ status: number; dados: any }> {
+  const resposta = await chamar(ctx, servico, `${BASE}/${caminho}?${new URLSearchParams(parametros)}`);
+  return { status: resposta.status, dados: await lerJson(servico, resposta) };
 }
 
-export const falha = (status: number, dados: any) => new ErroServico("instagram", dados?.error?.code ? `${status}/${Number(dados.error.code)}` : status);
+export const falha = (status: number, dados: any, servico = "instagram") => new ErroServico(servico, dados?.error?.code ? `${status}/${Number(dados.error.code)}` : status);
 
 /** Com este token, `me` é o usuário do sistema, e não a conta do Instagram. */
 export async function contaDoInstagram(ctx: Contexto): Promise<string> {

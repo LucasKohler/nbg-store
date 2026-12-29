@@ -53,13 +53,17 @@ export async function montar(area, k) {
       g.historico.length > 0 && criar('details', {}, criar('summary', {}, `Histórico (${g.historico.length})`), tabela('Histórico dos gastos fixos', [['Gasto'], ['Valor por mês', true], ['Vale desde'], ['Gravado em'], ['Quem']],
         g.historico.map((h) => [h.nome, h.valor ? dinheiro(h.valor) : 'encerrado', mesAno(h.valeDesde), data(h.criadoEm), h.criadoPor])))),
     cartao('Anúncios', { lado: mesAno(g.mes) },
+      g.meta.campanhas.length > 0 && tabela('Lido da Meta', [['Campanha da Meta'], ['Valor', true]], g.meta.campanhas.map((c) => [c.nome, dinheiro(c.valor)]), ['Total lido da Meta', dinheiro(total(g.meta.campanhas))]),
       g.anuncios.length ? tabela('Anúncios', [['Plataforma'], ['Dias'], ['Valor', true], ['Quem'], ['Ação']],
         g.anuncios.map((a) => {
           const dias = a.de === a.ate ? diaCurto(a.de) : `${diaCurto(a.de)} a ${diaCurto(a.ate)}`
-          return [PLATAFORMAS[a.plataforma], dias, dinheiro(a.valor), a.criadoPor, criar('button', { class: 'btn', type: 'button', 'aria-label': `Apagar ${PLATAFORMAS[a.plataforma]}, ${dias}`, onclick: (e) => apagar(e.currentTarget, a) }, 'Apagar')]
-        }), ['Total', plural(g.anuncios.length, 'lançamento', 'lançamentos'), dinheiro(total(g.anuncios)), '', '']) : vazio(`Nenhum anúncio lançado em ${nomeDoMes(g.mes)}.`),
+          return [PLATAFORMAS[a.plataforma], dias, a.conta ? dinheiro(a.valor) : `${dinheiro(a.valor)} (não soma)`, a.criadoPor, criar('button', { class: 'btn', type: 'button', 'aria-label': `Apagar ${PLATAFORMAS[a.plataforma]}, ${dias}`, onclick: (e) => apagar(e.currentTarget, a) }, 'Apagar')]
+        }), ['Total', plural(g.anuncios.length, 'lançamento', 'lançamentos'), dinheiro(total(g.anuncios.filter((a) => a.conta))), '', '']) : g.meta.campanhas.length === 0 && vazio(`Nenhum anúncio lançado em ${nomeDoMes(g.mes)}.`),
       futuro ? criar('p', { class: 'apagado' }, 'Este mês ainda não começou. Lance o anúncio depois de gastar.') : formulario(
         [campo('Plataforma', 'plataforma', {}, PLATAFORMAS), campo('De', 'de', { type: 'date', value: `${g.mes}-01`, min: `${g.mes}-01`, max: ate }), campo('Até', 'ate', { type: 'date', value: ate, min: `${g.mes}-01`, max: ate }), campo('Valor gasto (R$)', 'valor', { inputmode: 'decimal' })],
         'Gravar anúncio', (d) => buscarJson('/api/gastos/anuncios', { ...d, valor: centavos(d.valor) }), recarregar, true),
-      criar('p', { class: 'apagado' }, 'Copie o total gasto nesses dias do gerenciador de anúncios. O valor é dividido por igual entre os dias.')))
+      criar('p', { class: 'apagado' }, 'Copie o total gasto nesses dias do gerenciador de anúncios. O valor é dividido por igual entre os dias.'),
+      criar('p', { class: 'apagado' }, g.meta.conectada
+        ? 'O gasto da conta de anúncios da NBG Store na Meta entra sozinho e substitui o que foi digitado como Meta no mesmo mês. Se você anunciou por outra conta, lance como Outra.'
+        : 'O gasto da Meta ainda não entra sozinho: falta conectar a conta de anúncios.')))
 }

@@ -1,7 +1,9 @@
 import type { Contexto, Rota } from "../tipos.ts";
 import { diaDe, diaValido } from "../datas.ts";
+import { anunciosMeta } from "../fontes/anuncios.ts";
 import { PLATAFORMAS, chaveDoNome, fixosDoMes, lerLancados } from "../gastos.ts";
 import { ErroCampo, inteiro, json, lerCorpo, lerMes } from "../http.ts";
+import { ler } from "../somas.ts";
 
 const MAXIMO = 10_000_000; // R$ 100.000,00
 const diaCurto = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
@@ -9,14 +11,19 @@ const diaCurto = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
 async function mostrar(ctx: Contexto, url: URL) {
   const hoje = diaDe(ctx.agora());
   const mes = lerMes(url.searchParams.get("mes") || hoje.slice(0, 7));
-  const { fixos, anuncios } = await lerLancados(ctx);
+  const { fixos, anuncios, digitados } = await lerLancados(ctx);
+  // Com `max(dia)`, o SQLite tira o nome da linha mais nova: a campanha pode ter mudado de nome
+  const lidos = await ler<{ campanha: string; nome: string; valor: number }>(ctx,
+    "select campanha, nome, valor from (select campanha, nome, sum(valor) as valor, max(dia) from gasto_meta where dia between ? and ? group by campanha having sum(valor) > 0) order by valor desc, campanha", `${mes}-01`, `${mes}-31`);
   const doMes = fixosDoMes(fixos, mes);
   const naTela = (f: (typeof fixos)[number]) => ({ nome: f.nome, valor: f.valor, valeDesde: f.vale_desde, criadoPor: f.criado_por, criadoEm: f.criado_em });
   return {
     hoje, mes, cadastrado: doMes.size > 0,
     fixos: [...doMes.values()].filter((f) => f.valor).map(naTela),
     historico: fixos.toReversed().sort((a, b) => chaveDoNome(a.nome).localeCompare(chaveDoNome(b.nome), "pt-BR")).map(naTela),
-    anuncios: anuncios.filter((a) => a.de.startsWith(mes)).map((a) => ({ id: a.id, plataforma: a.plataforma, de: a.de, ate: a.ate, valor: a.valor, criadoPor: a.criado_por, criadoEm: a.criado_em })),
+    meta: { conectada: anunciosMeta.configurada(ctx), campanhas: lidos },
+    // `conta` falso: o gasto lido da Meta entrou no lugar deste
+    anuncios: digitados.filter((a) => a.de.startsWith(mes)).map((a) => ({ id: a.id, plataforma: a.plataforma, de: a.de, ate: a.ate, valor: a.valor, criadoPor: a.criado_por, criadoEm: a.criado_em, conta: anuncios.includes(a) })),
   };
 }
 

@@ -6,13 +6,10 @@
   const um = (s, raiz = document) => raiz.querySelector(s)
   const todos = (s, raiz = document) => [...raiz.querySelectorAll(s)]
   const topo = um('[data-nbg-topo]')
-  const regra = (nome, padrao) => Number(topo?.dataset[nome] ?? padrao)
-  const PIX = regra('pix', 5)
-  const PARCELAS = regra('parcelas', 3)
-  const COMBO_MIN = regra('comboMin', 2)
-  const COMBO_PCT = regra('comboPct', 10)
-  const FRETE_PERTO = regra('fretePerto', 250) * 100
-  const FRETE_LONGE = regra('freteLonge', 350) * 100
+  // Regras do painel da Nuvemshop, lidas pelo snippets/nbg/regra.tpl. Zero: a regra não está ativa.
+  const PIX = Number(topo?.dataset.pix || 0)
+  let FRETE = Number(topo?.dataset.frete || 0)
+  const COMBO = (topo?.dataset.combo || '').split(',').filter(Boolean).map((f) => f.split(':').map(Number)).sort((a, b) => a[0] - b[0])
   const SACOLA = topo?.dataset.sacolaUrl || '/comprar/'
   const parado = matchMedia('(prefers-reduced-motion: reduce)')
   const celular = matchMedia('(max-width: 899.98px)')
@@ -146,14 +143,19 @@
     if (botao && !botao.nOcupado) botao.textContent = faltam(caixa, produto).length === produto.variacoes.filter((v) => v.opcoes.length > 1).length && faltam(caixa, produto).length ? `Escolher tamanho${caixa.hasAttribute('data-hero-compra') ? ' →' : ''}` : 'Adicionar à sacola'
   }
   const pintarPreco = (caixa, valor) => {
+    const pct = Number(caixa.dataset.pixPct ?? PIX)
     const poe = (sel, novo) => todos(sel, caixa).forEach((el) => {
       const antes = Number(el.textContent.replace(/\D/g, '')) || novo
       contar(el, antes, novo, (n) => real(Math.round(n)), 450)
     })
     poe('[data-preco]', valor)
-    poe('[data-pix]', Math.round(valor * (100 - PIX) / 100))
-    poe('[data-parcela]', Math.round(valor / PARCELAS))
-    poe('[data-combo-peca]', Math.round(valor * (100 - COMBO_PCT) / 100))
+    poe('[data-pix]', Math.round(valor * (100 - pct) / 100))
+    todos('[data-linha-pix]', caixa).forEach((el) => { el.hidden = !pct })
+    todos('[data-pix-pct-label]', caixa).forEach((el) => { el.textContent = pct })
+    const vezes = Number(caixa.dataset.parcelas || 0)
+    todos('[data-vezes]', caixa).forEach((el) => { el.textContent = vezes })
+    if (vezes) poe('[data-parcela]', Math.round(valor / vezes))
+    todos('[data-combo-peca]', caixa).forEach((el) => poe('[data-combo-peca]', Math.round(valor * (100 - el.dataset.comboPeca) / 100)))
   }
 
   const pintarVariante = (caixa, produto) => {
@@ -282,6 +284,7 @@
     folha?.remove()
     folha = criar('dialog', 'n-folha')
     folha.setAttribute('aria-label', `Escolher opções de ${produto.nome}`)
+    if ('pixPct' in origem.dataset) folha.dataset.pixPct = origem.dataset.pixPct
     folha.nEscolhas = { ...escolhas(origem, produto) }
     const cabeca = criar('div', 'n-folha-topo')
     if (img) { const mini = criar('img'); mini.src = img.currentSrc || img.src; mini.alt = ''; cabeca.append(mini) }
@@ -403,16 +406,40 @@
         animar(el, [{ transform: 'translateY(90%) skewX(-14deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: i * 28, easing: SAI, fill: 'backwards' })
       })
     }
-    const mostrar = (d) => {
-      h('serie').textContent = `${d.serie} · Oversized`
-      letras(d.lutador)
+    // A lista da seção traz poucas peças. Quando a do lutador não veio, lê preço e tamanhos na página dela.
+    const buscar = (aba) => (aba.nBusca ||= (async () => {
+      const d = aba.dataset
+      const url = new URL(d.link, location.href)
+      if (d.produto || url.origin !== location.origin || !url.pathname.startsWith('/produtos/')) return false
+      const previa = new URLSearchParams(location.search).get('theme_installation_id')
+      if (previa) url.searchParams.set('theme_installation_id', previa)
+      // Loja ocupada às vezes recusa um pedido: tenta mais uma vez antes de desistir
+      let r = await fetch(url).catch(() => null)
+      if (!r?.ok) {
+        await new Promise((ok) => setTimeout(ok, 1200))
+        r = await fetch(url)
+      }
+      // Resposta final com erro não fica guardada: escolher a aba de novo refaz a busca
+      if (!r?.ok) throw new Error('busca falhou')
+      const peca = um('[data-nbg-produto]', new DOMParser().parseFromString(await r.text(), 'text/html'))
+      if (!peca) return false
+      const preco = um('[data-product-price]', peca)
+      Object.assign(d, peca.dataset, { centavos: preco ? preco.dataset.productPrice : 0 })
+      return true
+    })().catch(() => { aba.nBusca = null; return false }))
+    const completar = (n) => buscar(abas[n]).then((veio) => { if (veio && n === atual) mostrar(abas[n].dataset, true) })
+    const mostrar = (d, soDados) => {
+      if (!soDados) {
+        h('serie').textContent = d.serie
+        letras(d.lutador)
+      }
       const tem = Boolean(d.produto)
-      for (const k of ['produto', 'nome', 'url', 'variacoes', 'variantes', 'semPreco']) {
+      for (const k of ['produto', 'parcelas', 'pixPct', 'nome', 'url', 'variacoes', 'variantes', 'semPreco']) {
         if (tem && k in d) copia.dataset[k] = d[k]
         else delete copia.dataset[k]
       }
       h('precos').hidden = !tem
-      todos('[data-hero-valor]', copia).forEach((el) => { el.hidden = 'semPreco' in d })
+      todos('[data-hero-valor]', copia).forEach((el) => { el.hidden = 'semPreco' in d || (el.hasAttribute('data-linha-parcela') && !Number(d.parcelas)) })
       const botao = h('botao')
       botao.href = d.link
       botao.toggleAttribute('data-nbg-add', tem)
@@ -432,7 +459,11 @@
       copia.dispatchEvent(new CustomEvent('nbg:produto'))
     }
     const trocar = async (n, foco) => {
-      if (n === atual) return
+      if (n === atual) {
+        // Peça que não carregou: tocar de novo na aba acesa refaz a busca
+        if (!abas[n].dataset.produto) completar(n)
+        return
+      }
       const lado = n > atual ? 1 : -1
       const minha = ++vez
       atual = n
@@ -443,6 +474,7 @@
       const barra = aba.parentElement
       barra.scrollTo({ left: aba.offsetLeft - (barra.clientWidth - aba.offsetWidth) / 2, behavior: parado.matches ? 'auto' : 'smooth' })
       mostrar(d)
+      completar(n)
       const img = h('img')
       const gigante = h('gigante')
       const golpe = h('golpe')
@@ -460,7 +492,8 @@
       if (minha !== vez) return
       visual.style.background = d.cor
       img.src = d.img
-      img.alt = `Camiseta oversized ${d.lutador}, vista de costas`
+      img.alt = `Camiseta ${d.lutador}, vista de costas`
+      img.classList.toggle('n-foto', 'foto' in d)
       gigante.textContent = d.lutador
       gigante.style.color = d.letra
       gigante.classList.toggle('n-small', d.lutador.length > 7)
@@ -473,6 +506,7 @@
       aba.addEventListener('click', () => trocar(i))
       aba.addEventListener('pointerenter', () => { new Image().src = aba.dataset.img }, { once: true })
     })
+    if (abas.length) completar(0)
     abas[0]?.parentElement.addEventListener('keydown', (e) => {
       const n = { ArrowRight: atual + 1, ArrowLeft: atual - 1, Home: 0, End: abas.length - 1 }[e.key]
       if (n == null) return
@@ -516,28 +550,32 @@
   for (const painel of todos('[data-nbg-combo]')) {
     const c = (nome) => um(`[data-combo="${nome}"]`, painel)
     const preco = Number(painel.dataset.precoPeca)
+    const faixas = (painel.dataset.faixas || '').split(',').filter(Boolean).map((f) => f.split(':').map(Number)).sort((a, b) => a[0] - b[0])
+    const pix = Number(painel.dataset.pixPct || 0)
     const passos = todos('[data-pecas]', painel)
     const marcar = (n) => {
-      const ganhou = n >= COMBO_MIN
-      const mostra = Math.max(n, COMBO_MIN)
-      const cheio = preco * mostra
-      const total = Math.round(cheio * (100 - COMBO_PCT) / 100)
-      const paga = ganhou ? total : preco * n
+      const atual = faixas.filter(([min]) => n >= min).pop()
+      const proxima = faixas.find(([min]) => n < min)
+      const ganhou = Boolean(atual)
+      const pct = ganhou ? atual[1] : 0
+      const cheio = preco * n
+      const total = cheio - Math.round(cheio * pct / 100)
       passos.forEach((p) => {
         const dentro = Number(p.dataset.pecas) <= n
         p.classList.toggle('n-on', dentro)
         p.classList.toggle('n-next', !dentro)
         p.setAttribute('aria-pressed', Number(p.dataset.pecas) === n)
       })
-      c('barra').style.width = `${Math.min(100, n / COMBO_MIN * 50 + (ganhou ? 50 : 0))}%`
-      c('tem').textContent = `Com ${n}${n >= 3 ? '+' : ''} ${n === 1 ? 'peça' : 'peças'} no combo`
-      c('falta').textContent = ganhou ? `${COMBO_PCT}% OFF ativado!` : `${COMBO_MIN - n === 1 ? 'Falta 1' : `Faltam ${COMBO_MIN - n}`} para ${COMBO_PCT}% OFF`
-      c('frase').textContent = `${mostra} oversized com ${COMBO_PCT}% OFF:`
+      c('barra').style.width = `${passos.filter((p) => Number(p.dataset.pecas) <= n).length / passos.length * 100}%`
+      c('tem').textContent = `Com ${n}${proxima ? '' : '+'} ${n === 1 ? 'peça' : 'peças'} no combo`
+      c('falta').textContent = proxima ? `${ganhou ? `${pct}% ativo · ` : ''}${proxima[0] - n === 1 ? 'Falta 1' : `Faltam ${proxima[0] - n}`} para ${proxima[1]}% OFF` : `${pct}% OFF ativado!`
+      c('frase').textContent = `${n} ${n === 1 ? painel.dataset.tipo.replace('peças', 'peça') : painel.dataset.tipo}${ganhou ? ` com ${pct}% OFF` : ''}:`
       const antes = Number(c('total').textContent.replace(/\D/g, ''))
       contar(c('total'), antes, total, (v) => real(Math.round(v)))
       c('cheio').textContent = real(cheio)
-      c('pix').textContent = real(Math.round(total * (100 - PIX) / 100))
-      c('frete').style.width = `${Math.min(100, paga / FRETE_PERTO * 100)}%`
+      c('cheio').hidden = !ganhou
+      if (c('pix')) c('pix').textContent = real(Math.round(total * (100 - pix) / 100))
+      if (c('frete')) c('frete').style.width = `${Math.min(100, total / FRETE * 100)}%`
       if (ganhou) animar(c('falta'), [{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 420, easing: SOCO })
     }
     passos.forEach((p) => p.addEventListener('click', () => marcar(Number(p.dataset.pecas))))
@@ -646,16 +684,87 @@
 
   /* ---------- sacola ---------- */
   const meta = um('[data-nbg-frete-meta]')
+  let pago = 0
   const pintarMeta = (valor) => {
     if (!meta) return
-    const resta = (alvo) => Math.max(0, alvo - valor)
-    um('[data-falta-perto]', meta).classList.toggle('n-livre-frete', !resta(FRETE_PERTO))
-    um('[data-falta-perto]', meta).textContent = resta(FRETE_PERTO) ? `Faltam ${real(resta(FRETE_PERTO))}` : 'Liberado!'
-    um('[data-falta-longe]', meta).textContent = resta(FRETE_LONGE) ? `(faltam ${real(resta(FRETE_LONGE))})` : '(liberado!)'
-    um('[data-barra-perto]', meta).style.width = `${Math.min(100, valor / FRETE_PERTO * 100)}%`
+    pago = valor
+    const resta = Math.max(0, FRETE - valor)
+    um('[data-falta]', meta).classList.toggle('n-livre-frete', !resta)
+    um('[data-falta]', meta).textContent = resta ? `Faltam ${real(resta)}` : 'Liberado!'
+    um('[data-barra-frete]', meta).style.width = `${Math.min(100, valor / FRETE * 100)}%`
   }
   if (meta) requestAnimationFrame(() => requestAnimationFrame(() => pintarMeta(Number(meta.dataset.centavos))))
+  // Frete grátis por região: com o CEP na tela, vale o mínimo da região dele. CEP de 4 a 7 é Norte, Nordeste e Centro-Oeste.
+  const cep = um('[data-nbg-carrinho] .js-shipping-calculator-current-zip')
+  const [perto, longe] = (topo?.dataset.freteRegioes || '').split(':').map(Number)
+  if (meta && cep && longe) new MutationObserver(() => {
+    const digitos = cep.textContent.replace(/\D/g, '')
+    FRETE = digitos.length === 8 && !/^[4-7]/.test(digitos) ? perto : longe
+    pintarMeta(pago)
+  }).observe(cep, { childList: true, characterData: true, subtree: true })
   const tinhaItens = Boolean(um('[data-nbg-carrinho] .n-citem'))
+  // Cupom VOLTA5 vale só para sacola de 1 peça; com 2 ou mais, tira o cupom e avisa
+  const CUPOM_UMA_PECA = 'VOLTA5'
+  const caixaCupom = um('[data-nbg-carrinho] [data-store="coupon-input"]')
+  let cupomTentado = ''
+  let cupomTentativas = 0
+  let cupomEsperas = 0
+  let cupomTimer = 0
+  const zerarCupom = () => {
+    clearTimeout(cupomTimer)
+    cupomTimer = 0
+    cupomTentado = ''
+    cupomTentativas = 0
+    cupomEsperas = 0
+  }
+  const lerCupom = () => {
+    const cupom = um('[data-nbg-carrinho] [data-store="coupon-input"]')
+    if (!cupom) return null
+    const pecas = todos('[data-nbg-carrinho] .js-cart-quantity-input').reduce((n, campo) => n + (Number(campo.value) || 0), 0)
+    // A Nuvemshop só esconde a linha ao remover: o código continua no texto
+    const linha = um('.js-coupon-applied', cupom)
+    const codigo = linha && linha.style.display !== 'none' ? um('.js-coupon-applied-code-text', linha).textContent.trim().toUpperCase() : ''
+    return { pecas, codigo, botao: um('.js-remove-coupon', cupom) }
+  }
+  // Nova tentativa depois de 2 s: só o temporizador chama; botão disabled espera sem gastar tentativa
+  const retentarCupom = () => {
+    cupomTimer = 0
+    const c = lerCupom()
+    const chave = c && `${c.pecas}:${c.codigo}`
+    if (!c || c.pecas < 2 || c.codigo !== CUPOM_UMA_PECA || chave !== cupomTentado) { zerarCupom(); return }
+    if (!c.botao || c.botao.disabled) {
+      if (cupomEsperas >= 5) return
+      cupomEsperas++
+      cupomTimer = setTimeout(retentarCupom, 2000)
+      return
+    }
+    cupomTentativas++
+    c.botao.click()
+    if (cupomTentativas < 3) cupomTimer = setTimeout(retentarCupom, 2000)
+  }
+  const conferirCupom = () => {
+    const c = lerCupom()
+    if (!c) { zerarCupom(); return }
+    if (c.pecas < 2 || c.codigo !== CUPOM_UMA_PECA) { zerarCupom(); return }
+    const chave = `${c.pecas}:${c.codigo}`
+    if (chave !== cupomTentado) {
+      clearTimeout(cupomTimer)
+      cupomTimer = 0
+      cupomTentado = chave
+      cupomTentativas = 0
+      cupomEsperas = 0
+    } else if (cupomTentativas > 0) return
+    if (!c.botao || c.botao.disabled) return
+    cupomTentativas++
+    c.botao.click()
+    avisar(`O cupom ${CUPOM_UMA_PECA} vale para 1 peça. Com 2 ou mais, vale o desconto progressivo.`)
+    cupomTimer = setTimeout(retentarCupom, 2000)
+  }
+  // O script da Nuvemshop é async: antes do load, o clique em remover se perde
+  if (document.readyState === 'complete') conferirCupom()
+  else window.addEventListener('load', conferirCupom)
+  if (caixaCupom) new MutationObserver(conferirCupom).observe(caixaCupom, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['disabled'] })
+  document.addEventListener('cart.updated', () => setTimeout(conferirCupom, 0))
   document.addEventListener('cart.updated', (e) => setTimeout(() => {
     const c = window.LS?.data?.cart
     if (c && meta) pintarMeta((c.subtotal || 0) - (c.discount || 0))

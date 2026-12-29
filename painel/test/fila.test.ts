@@ -66,12 +66,12 @@ test("quem não terminou continua no ciclo seguinte; quem terminou espera o inte
 });
 
 test("fonte sem segredo aparece como não configurada, sem chamada nem falha", async () => {
-  const t = preparar({ nuvemshopToken: "", youtubeChave: "", instagramToken: "" });
+  const t = preparar({ nuvemshopToken: "", youtubeChave: "", instagramToken: "", metaAnunciosToken: "" });
   for (let i = 0; i < 6; i++) { await executarCiclo(t.ctx, TAREFAS); t.avancar(15); }
   assert.equal(t.fora().length, 0);
   assert.equal(t.banco.um("select coalesce(sum(falhas), 0) as n from tarefas").n, 0);
   const { tarefas } = (await t.pedir("/api/resumo")).dados;
-  assert.deepEqual(tarefas.map((x: any) => x.situacao), Array(8).fill("nao_configurada"));
+  assert.deepEqual(tarefas.map((x: any) => x.situacao), Array(9).fill("nao_configurada"));
 });
 
 test("um aviso por parada, só na terceira falha seguida", async () => {

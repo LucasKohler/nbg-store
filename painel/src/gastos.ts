@@ -27,12 +27,19 @@ export function parteDosDias(valor: Centavos, a: number, b: number, n: number): 
   return Math.round((valor * b) / n) - Math.round((valor * (a - 1)) / n);
 }
 
-export async function lerLancados(ctx: Contexto): Promise<Lancados> {
-  const [fixos, anuncios] = await Promise.all([
+/**
+ * `anuncios` é o que entra na conta. No mês em que a Meta informou gasto, o digitado como Meta fica de fora, para não
+ * contar duas vezes. O que foi gasto por outra conta entra como "Outra". `digitados` traz todos, para a tela.
+ */
+export async function lerLancados(ctx: Contexto): Promise<Lancados & { digitados: Anuncio[] }> {
+  const [fixos, digitados, lidos] = await Promise.all([
     ler<Fixo>(ctx, "select * from gastos_fixos order by vale_desde, id"),
     ler<Anuncio>(ctx, "select id, plataforma, de, ate, valor, criado_por, criado_em from anuncios where apagado_em is null order by de, id"),
+    ler<{ dia: string; valor: Centavos }>(ctx, "select dia, sum(valor) as valor from gasto_meta where valor > 0 group by dia order by dia"),
   ]);
-  return { fixos, anuncios };
+  const mesesLidos = new Set(lidos.map((l) => l.dia.slice(0, 7)));
+  const daMeta = lidos.map(({ dia, valor }): Anuncio => ({ id: 0, plataforma: "meta", de: dia, ate: dia, valor, criado_por: "", criado_em: "" }));
+  return { fixos, digitados, anuncios: [...digitados.filter((a) => a.plataforma !== "meta" || !mesesLidos.has(a.de.slice(0, 7))), ...daMeta] };
 }
 
 /** O registro de cada nome que vale no mês, inclusive o encerrado. Mapa vazio = nada cadastrado até ali. */
