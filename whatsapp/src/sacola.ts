@@ -23,7 +23,7 @@ const REGEX_CODIGO_NA_MENSAGEM =
 const FRASE_PEDIDO_CUPOM = "quero meu cupom da nbg store";
 const VINTE_E_QUATRO_HORAS_MS = 24 * 60 * 60 * 1000;
 const TEXTO_CUPOM =
-  "Aqui está seu cupom: *VOLTA5* 🎮\n\n5% OFF em 1 peça (desconto de até R$ 6,25), e soma com 5% OFF no Pix.\n\nVoltar para a sacola: https://www.nbgstore.com.br/comprar/\n\nQualquer dúvida sobre tamanho ou frete, é só responder por aqui. (Para não receber ofertas, responda SAIR.)";
+  "Aqui está seu cupom: *VOLTA5* 🎮\n\n5% OFF em 1 peça (1 uso por cliente, desconto de até R$ 6,25), e soma com 5% OFF no Pix.\n\nVoltar para a sacola: https://www.nbgstore.com.br/comprar/\n\nQualquer dúvida sobre tamanho ou frete, é só responder por aqui. (Para não receber ofertas, responda SAIR.)";
 const MAX_ITENS = 30;
 const MAX_NOME = 80;
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -257,7 +257,10 @@ async function gravarCadastro(
     ) {
       return;
     }
-    if (!existente) await exigirLimiteGeral(ctx, "cadastro");
+    if (!existente) {
+      if (!telefoneNaListaSacola(ctx.config, telefoneNormalizado)) return;
+      await exigirLimiteGeral(ctx, "cadastro");
+    }
     await ctx.banco
       .prepare(
         `INSERT INTO sacolas
@@ -320,7 +323,7 @@ async function gravarCadastro(
     nome = primeiroNomeSanitizado(cliente.name);
   }
 
-  await ctx.banco
+  const gravacao = await ctx.banco
     .prepare(
       `INSERT INTO sacolas
          (codigo, origem, telefone, nome, itens, pecas,
@@ -342,6 +345,7 @@ async function gravarCadastro(
     .bind(codigo, telefone, nome, itensTexto, pecas, agoraIso, agoraIso)
     .run();
 
+  if ((gravacao.meta?.changes ?? 0) !== 1) return;
   const variantes = variantesTelefone(telefone);
   if (variantes.length === 0) return;
   const marcadores = variantes.map(() => "?").join(",");

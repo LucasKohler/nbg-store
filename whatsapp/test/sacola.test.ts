@@ -1328,7 +1328,7 @@ test("sacola: cadastro com itens vazios em código existente zera peças sem con
 // Resposta com o cupom
 
 const TEXTO_CUPOM =
-  "Aqui está seu cupom: *VOLTA5* 🎮\n\n5% OFF em 1 peça (desconto de até R$ 6,25), e soma com 5% OFF no Pix.\n\nVoltar para a sacola: https://www.nbgstore.com.br/comprar/\n\nQualquer dúvida sobre tamanho ou frete, é só responder por aqui. (Para não receber ofertas, responda SAIR.)";
+  "Aqui está seu cupom: *VOLTA5* 🎮\n\n5% OFF em 1 peça (1 uso por cliente, desconto de até R$ 6,25), e soma com 5% OFF no Pix.\n\nVoltar para a sacola: https://www.nbgstore.com.br/comprar/\n\nQualquer dúvida sobre tamanho ou frete, é só responder por aqui. (Para não receber ofertas, responda SAIR.)";
 const AVISO_CUPOM = "Cupom VOLTA5 enviado automaticamente.";
 const MENSAGEM_CUPOM = `Oi! Quero meu cupom da NBG Store. Sacola: ${CODIGO}`;
 
@@ -2321,6 +2321,45 @@ test("sacola: corrida de pedidos do mesmo código vence pela hora de chegada (es
   assert.deepEqual(JSON.parse(ficouDuas.itens), [
     { nome: "Peça A", quantidade: 2 },
   ]);
+});
+
+test("sacola: pedido atrasado que perdeu a corrida não apaga a outra sacola da pessoa", async () => {
+  const amb = ambienteSacola();
+  inserirSacola(amb, { codigo: "ABCDEFGH2346", origem: "cadastro", pecas: 2 });
+  const control = servirClientesRetidos(amb);
+  const corpo = {
+    codigo: CODIGO,
+    origem: "cadastro",
+    email: "maria@exemplo.com",
+    telefone: "21999998888",
+  };
+  const primeiro = postarSacola(amb, {
+    ...corpo,
+    itens: [{ nome: "Peça A", quantidade: 1 }],
+  });
+  while (!control.chegou()) {
+    await new Promise((resolver) => setTimeout(resolver, 1));
+  }
+  amb.avancar(1000);
+  await postarSacola(amb, { ...corpo, itens: [] });
+  control.liberar();
+  await primeiro;
+  assert.ok(
+    amb.banco.um("SELECT 1 AS x FROM sacolas WHERE codigo = 'ABCDEFGH2346'"),
+  );
+});
+
+test("sacola: cadastro vazio sem telefone ou fora da lista não grava nada", async () => {
+  const amb = ambienteSacola({ SACOLA_TELEFONES: "5521900000000" });
+  prepararSacola(amb);
+  const corpo = { codigo: CODIGO, origem: "cadastro", itens: [] };
+  await postarSacola(amb, corpo);
+  await postarSacola(amb, {
+    ...corpo,
+    email: "maria@exemplo.com",
+    telefone: "21999998888",
+  });
+  assert.equal(amb.banco.um("SELECT 1 AS x FROM sacolas"), null);
 });
 
 test("sacola: telefonePermitido vale antes de gravar no cadastro e ao ligar pelo código", async () => {
