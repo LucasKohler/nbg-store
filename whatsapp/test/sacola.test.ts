@@ -1040,6 +1040,24 @@ test("sacola: limpeza do ciclo apaga sacolas com mudou_em há mais de 7 dias", a
   );
 });
 
+test("cupom: limpeza do ciclo apaga o registro do telefone depois de 7 dias", async () => {
+  const amb = ambienteSacola();
+  await prepararCiclo(amb);
+  const agora = amb.ctx.agora().getTime();
+  const dia = 24 * 60 * 60_000;
+  await definirEstado(amb.banco, "cupom:5521999990001", new Date(agora - 8 * dia).toISOString());
+  await definirEstado(amb.banco, "cupom:5521999990002", new Date(agora - dia).toISOString());
+  prepararSacola(amb);
+  await rodarCiclo(amb.ctx);
+  assert.equal(
+    amb.banco.um("SELECT 1 AS x FROM estado WHERE nome = 'cupom:5521999990001'"),
+    null,
+  );
+  assert.ok(
+    amb.banco.um("SELECT 1 AS x FROM estado WHERE nome = 'cupom:5521999990002'"),
+  );
+});
+
 test("sacola: falha na parte da sacola não impede os outros avisos do ciclo", async () => {
   const amb = ambienteSacola();
   await prepararCiclo(amb);

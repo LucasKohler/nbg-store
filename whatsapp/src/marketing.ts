@@ -902,6 +902,10 @@ export async function limparSacolasDoCiclo(
     .prepare("DELETE FROM sacolas WHERE mudou_em < ?")
     .bind(corte)
     .run();
+  await ctx.banco
+    .prepare("DELETE FROM estado WHERE nome LIKE 'cupom:%' AND valor < ?")
+    .bind(corte)
+    .run();
 }
 
 async function marcarLembreteSacola(
