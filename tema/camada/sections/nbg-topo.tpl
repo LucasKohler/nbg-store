@@ -8,7 +8,7 @@
 {% set regioes %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-regioes' } %}{% endset %}{% set regioes = regioes | trim %}
 {% set combo %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo' } %}{% endset %}{% set combo = combo | trim %}
 {% set combo_texto %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-texto' } %}{% endset %}{% set combo_texto = combo_texto | trim %}
-<div class="nbg n-topo{{ template == 'home' ? '' : ' n-in' }}" data-nbg-topo data-pix="{{ pix }}" data-parcelas="{{ vezes }}" data-combo="{{ combo }}" data-frete="{{ frete }}" data-frete-regioes="{{ regioes }}" data-sacola-url="{{ store.cart_url }}">
+<div class="nbg n-topo{{ template == 'home' ? '' : ' n-in' }}" data-nbg-topo data-pix="{{ pix }}" data-parcelas="{{ vezes }}" data-combo="{{ combo }}" data-frete="{{ frete }}" data-frete-regioes="{{ regioes }}" data-sacola-url="{{ store.cart_url }}" data-janela="{{ settings.nbg_janela_cupom ? '1' : '0' }}" data-lembrete="{{ settings.nbg_lembrete_sacola ? '1' : '0' }}" data-servico="{{ settings.nbg_servico_whatsapp | default('https://nbg-whatsapp.lucaskohler.workers.dev') | escape }}" data-zap="{{ store.whatsapp | default('') | escape }}"{% if settings.nbg_lembrete_sacola and customer and customer.email and customer.phone %} data-cliente-email="{{ customer.email | escape }}" data-cliente-telefone="{{ customer.phone | escape }}"{% endif %}>
   <a class="n-pular" href="#MainContent">Pular para o conteúdo</a>
   <div class="n-topbar" data-nbg-avisos>
     {% if frete_valor %}<span class="n-so-desk">Frete grátis acima de <b>{{ frete_valor }}</b></span><i class="n-sep n-so-desk"></i>{% endif %}

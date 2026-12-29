@@ -789,6 +789,18 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
 .nbg .n-folha{margin:0 auto;padding:22px}
 @media (min-width:900px){.n-folha{inset:0}.nbg .n-folha{margin:auto;height:fit-content}}
 .n-folha::backdrop,.n-gaveta::backdrop{background:rgba(20,10,23,.72)}
+/* janelinha de cupom, criada pelo nbg.js */
+.n-cupom-janela{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:calc(100dvh - 16px);overflow:auto;border:0;border-top:2px solid var(--ink);background:#fff;color:var(--ink);padding:24px 18px calc(20px + env(safe-area-inset-bottom))}
+.n-cupom-janela::backdrop{background:rgba(20,10,23,.62)}
+@media (min-width:900px){.n-cupom-janela{inset:0;margin:auto;width:420px;max-width:420px;height:fit-content;border:2px solid var(--ink);padding:28px 26px 22px}}
+.n-cupom-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.n-cupom-x{min-width:44px;min-height:44px;margin:-8px -8px 0 0;font-size:26px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.n-cupom-janela h2{font-size:28px;margin-bottom:10px}
+@media (min-width:900px){.n-cupom-janela h2{font-size:32px}}
+.n-cupom-texto{font-size:16px;margin-bottom:18px}
+.n-cupom-janela .n-btn{width:100%;min-height:56px;margin-top:4px;white-space:normal}
+.n-cupom-nao{width:100%;min-height:44px;font-size:15px;font-weight:700;text-decoration:underline;color:var(--muted);margin-top:8px}
+.n-cupom-miudo{font-size:13px;color:var(--muted);line-height:1.4;margin-top:14px}
 .n-folha-topo{display:flex;gap:14px;align-items:flex-start}
 .n-folha-topo img{width:76px;height:95px;object-fit:cover;background:#EAE4DC}
 .n-folha-topo h2{font-size:26px;flex:1}
@@ -974,6 +986,7 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
   .n-gaveta[open] nav > *{animation:n-entra-lado .5s var(--n-sai) both;animation-delay:calc(var(--d,0)*55ms + 90ms)}
   @keyframes n-entra-lado{from{opacity:0;transform:translateX(-50px) skewX(8deg)}}
   .n-folha[open]{animation:n-sobe .4s var(--n-sai)}
+  .n-cupom-janela[open]{animation:n-sobe .4s var(--n-sai)}
 
   /* botões: luz que atravessa e tranco no clique */
   .n-btn{position:relative;transition:transform .2s var(--n-soco),background-color .2s,color .2s}

@@ -3,7 +3,7 @@
 {% set entrar = template == 'account/login' %}
 <div class="nbg n-in n-p-minha-conta{{ entrar ? '' : ' n-conta-topo' }}">
   {% include 'snippets/nbg/migalhas.tpl' with { atual: 'Minha conta' } %}
-  <section class="n-page-banner"><div class="n-wrap"><div><span class="n-tag n-cyan n-micro" data-rev>Área do cliente · NBG Store</span><h1 class="n-display" data-rev="titulo">{{ entrar ? 'Minha conta & rastreio' : 'Criar conta' }}</h1><p data-rev>{{ s.texto }}</p></div></div></section>
+  <section class="n-page-banner"><div class="n-wrap"><div><span class="n-tag n-cyan n-micro" data-rev>Área do cliente · NBG Store</span><h1 class="n-display" data-rev="titulo">{{ entrar ? 'Minha conta & rastreio' : 'Criar conta' }}</h1><p data-rev>{{ s.texto }}</p>{% if not entrar %}<p class="n-nota" data-rev>Ao informar seu telefone, você concorda em receber mensagens da {{ store.name }} pelo WhatsApp sobre seu pedido e ofertas.</p>{% endif %}</div></div></section>
   <div class="n-acc">
     <div class="n-wrap n-acc-grid">
       <div class="n-panel" data-rev>

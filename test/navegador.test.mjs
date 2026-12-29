@@ -491,3 +491,219 @@ test('cupom VOLTA5: dois produtos com 1 unidade cada removem', async (t) => {
   await espera(p, (texto) => document.querySelector('.n-toast')?.textContent === texto, AVISO_CUPOM)
   assert.equal(await p.evaluate(() => [...document.querySelectorAll('[data-nbg-carrinho] .js-cart-quantity-input')].reduce((n, c) => n + Number(c.value), 0)), 2)
 })
+
+const capturarSacola = async (p, { falhar = false } = {}) => {
+  const enviados = []
+  await p.route('**/sacola', async (r) => {
+    if (r.request().method() !== 'POST') return r.continue()
+    try { enviados.push(JSON.parse(r.request().postData() || '{}')) } catch { enviados.push(null) }
+    if (falhar) return r.abort().catch(() => {})
+    await r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }).catch(() => {})
+  })
+  return enviados
+}
+const esperarEnvio = async (lista, n = 1) => {
+  for (let i = 0; i < 200 && lista.length < n; i++) await new Promise((ok) => setTimeout(ok, 20))
+  assert.ok(lista.length >= n, `esperava ${n} envio(s), veio ${lista.length}`)
+}
+const adicionarNoHero = async (p, total = 1) => {
+  await p.locator('.n-hero [data-opcao=G]').click()
+  await p.locator('.n-hero [data-nbg-add]').click()
+  await espera(p, (n) => document.querySelector('[data-nbg-contador]').textContent === String(n), total)
+}
+
+test('janelinha de cupom desligada não abre e não envia nada', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await adicionarNoHero(p, 1)
+  await p.waitForTimeout(1200)
+  assert.equal(await p.locator('.n-cupom-janela').count(), 0)
+  assert.deepEqual(enviados, [])
+})
+
+test('janelinha de cupom abre com 1 peça, não com 2, e mostra o conteúdo combinado', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await adicionarNoHero(p, 1)
+  const janela = p.locator('.n-cupom-janela')
+  await janela.waitFor({ state: 'visible' })
+  assert.equal(await p.locator('.n-cupom-janela .n-tag').textContent(), 'Peça na sacola')
+  assert.equal(await p.locator('#n-cupom-titulo').textContent(), '5% OFF nessa peça')
+  assert.equal(await p.locator('.n-cupom-texto').textContent(), 'Receba o cupom no seu WhatsApp. Ele ainda soma com os 5% do Pix.')
+  assert.equal(await p.locator('.n-cupom-janela .n-btn').textContent(), 'Receber cupom no WhatsApp')
+  assert.equal(await p.locator('.n-cupom-nao').textContent(), 'Agora não')
+  assert.equal(await p.locator('.n-cupom-miudo').textContent(), 'Ao pedir o cupom, você aceita receber ofertas e lembretes da NBG Store pelo WhatsApp. Válido para 1 peça, desconto de até R$ 6,25.')
+  assert.equal(await p.locator('.n-cupom-janela').getAttribute('aria-labelledby'), 'n-cupom-titulo')
+  assert.deepEqual(await p.locator('.n-cupom-janela .n-btn').getAttribute('class'), 'n-btn n-btn-buy n-pixel-step')
+  assert.ok(await janela.evaluate((d) => d.open))
+  assert.deepEqual(enviados, [])
+  const href = await p.locator('.n-cupom-janela .n-btn').getAttribute('href')
+  const url = new URL(href)
+  assert.equal(url.origin + url.pathname, 'https://wa.me/5511999999999')
+  assert.match(url.searchParams.get('text'), /^Oi! Quero meu cupom da NBG Store\. Sacola: [ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/)
+
+  // Com 2 peças não abre, mesmo com a opção ligada e sem ter visto a janelinha ainda
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p2 = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await adicionarNoHero(p2, 2)
+  await p2.waitForTimeout(1200)
+  assert.equal(await p2.locator('.n-cupom-janela').count(), 0)
+})
+
+test('janelinha: Esc fecha, devolve o foco e recarregar não reabre', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await adicionarNoHero(p, 1)
+  const janela = p.locator('.n-cupom-janela')
+  await janela.waitFor({ state: 'visible' })
+  await p.keyboard.press('Escape')
+  await espera(p, () => !document.querySelector('.n-cupom-janela')?.open)
+  assert.equal(await p.evaluate(() => document.activeElement?.hasAttribute('data-nbg-add')), true)
+  await esvaziarSacola()
+  await p.reload()
+  await adicionarNoHero(p, 1)
+  await p.waitForTimeout(1200)
+  assert.equal(await p.locator('.n-cupom-janela').count(), 0)
+})
+
+test('cupom: nada antes do toque, corpo exato, reenvio após mudança e sacola vazia', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await adicionarNoHero(p, 1)
+  const janela = p.locator('.n-cupom-janela')
+  await janela.waitFor({ state: 'visible' })
+  assert.deepEqual(enviados, [])
+  const link = janela.locator('a.n-btn')
+  const href = await link.getAttribute('href')
+  const codigo = new URL(href).searchParams.get('text').match(/Sacola: ([A-Z2-9]{12})$/)?.[1]
+  assert.match(codigo, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/)
+  await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()))
+  await link.click()
+  await esperarEnvio(enviados, 1)
+  assert.deepEqual(enviados[0], { codigo, origem: 'janelinha', itens: [{ nome: 'Camiseta Oversized Doom', quantidade: 1 }] })
+  await p.waitForTimeout(150)
+  assert.equal(enviados.length, 1)
+
+  await p.goto(`${B}/comprar/?cupom=1&servico=previa`)
+  const resposta = p.waitForResponse((r) => r.url().endsWith('/comprar/') && r.request().method() === 'POST')
+  await p.locator('.js-cart-quantity-plus').first().click()
+  await resposta
+  await espera(p, () => window.LS?.data?.cart?.items?.[0]?.quantity === 2)
+  await p.waitForTimeout(2300)
+  assert.equal(enviados.length, 2)
+  assert.deepEqual(enviados[1], { codigo, origem: 'janelinha', itens: [{ nome: 'Camiseta Oversized Doom', quantidade: 2 }] })
+
+  await p.locator('.js-cart-item-remove').first().click()
+  await esperarEnvio(enviados, 3)
+  assert.deepEqual(enviados[2], { codigo, origem: 'janelinha', itens: [] })
+})
+
+test('cliente logado: lembrete envia com e-mail e telefone; deslogado não tem esses atributos', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const topo = p.locator('[data-nbg-topo]')
+  assert.equal(await topo.getAttribute('data-cliente-email'), 'cliente@exemplo.com')
+  assert.equal(await topo.getAttribute('data-cliente-telefone'), '55 11 99999-9999')
+  const enviados = await capturarSacola(p)
+  await adicionarNoHero(p, 1)
+  await esperarEnvio(enviados, 1)
+  assert.equal(enviados[0].origem, 'cadastro')
+  assert.equal(enviados[0].email, 'cliente@exemplo.com')
+  assert.equal(enviados[0].telefone, '55 11 99999-9999')
+  assert.match(enviados[0].codigo, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/)
+  assert.deepEqual(enviados[0].itens, [{ nome: 'Camiseta Oversized Doom', quantidade: 1 }])
+  const guardado = await p.evaluate(() => JSON.stringify(Object.entries(localStorage)))
+  assert.doesNotMatch(guardado, /cliente@exemplo|99999/)
+  await p.waitForTimeout(150)
+  assert.equal(enviados.length, 1)
+
+  await sacolaCom(t, [])
+  const p2 = await abrir(t, '/?lembrete=1&servico=previa', { reducedMotion: 'reduce' })
+  assert.equal(await p2.locator('[data-nbg-topo]').getAttribute('data-cliente-email'), null)
+  assert.equal(await p2.locator('[data-nbg-topo]').getAttribute('data-cliente-telefone'), null)
+  const enviados2 = await capturarSacola(p2)
+  await adicionarNoHero(p2, 1)
+  await p2.waitForTimeout(500)
+  assert.deepEqual(enviados2, [])
+})
+
+test('serviço fora do ar não quebra a janelinha nem o link', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=fora', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p, { falhar: true })
+  await adicionarNoHero(p, 1)
+  const janela = p.locator('.n-cupom-janela')
+  await janela.waitFor({ state: 'visible' })
+  const link = janela.locator('a.n-btn')
+  assert.match(await link.getAttribute('href'), /^https:\/\/wa\.me\/5511999999999\?text=/)
+  await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()))
+  await link.click()
+  await esperarEnvio(enviados, 1)
+  assert.ok(await janela.evaluate((d) => d.open))
+  assert.equal(await link.getAttribute('target'), '_blank')
+  assert.equal(await link.getAttribute('rel'), 'noopener')
+})
+
+test('modo de teste pela URL liga a janelinha e ?nbg-teste-cupom=0 apaga', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?nbg-teste-cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  assert.equal(await p.evaluate(() => localStorage.getItem('nbg-teste')), '1')
+  await adicionarNoHero(p, 1)
+  await p.locator('.n-cupom-janela').waitFor({ state: 'visible' })
+  await p.keyboard.press('Escape')
+  await espera(p, () => !document.querySelector('.n-cupom-janela')?.open)
+  await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k !== 'nbg-teste') localStorage.removeItem(k) })
+  await esvaziarSacola()
+  await p.goto(`${B}/?servico=previa`)
+  await adicionarNoHero(p, 1)
+  await p.locator('.n-cupom-janela').waitFor({ state: 'visible' })
+  await p.goto(`${B}/?nbg-teste-cupom=0&servico=previa`)
+  assert.equal(await p.evaluate(() => localStorage.getItem('nbg-teste')), null)
+  await p.evaluate(() => localStorage.clear())
+  await esvaziarSacola()
+  await p.reload()
+  await adicionarNoHero(p, 1)
+  await p.waitForTimeout(1200)
+  assert.equal(await p.locator('.n-cupom-janela').count(), 0)
+})
+
+test('janelinha de cupom cabe em 390 px sem rolagem lateral', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+  await adicionarNoHero(p, 1)
+  await p.locator('.n-cupom-janela').waitFor({ state: 'visible' })
+  const m = await p.evaluate(() => {
+    const d = document.querySelector('.n-cupom-janela')
+    const r = d.getBoundingClientRect()
+    const cs = getComputedStyle(d)
+    return {
+      scroll: document.documentElement.scrollWidth, tela: innerWidth,
+      esquerda: r.left, direita: r.right, base: Math.round(r.bottom), altura: innerHeight,
+      bordaTopo: cs.borderTopWidth, bordaEsq: cs.borderLeftWidth,
+      titulo: getComputedStyle(document.querySelector('#n-cupom-titulo')).fontSize,
+      botao: d.querySelector('.n-btn').getBoundingClientRect().height,
+      fechar: d.querySelector('.n-cupom-x').getBoundingClientRect().height,
+      nao: d.querySelector('.n-cupom-nao').getBoundingClientRect().height
+    }
+  })
+  assert.ok(m.scroll <= m.tela, 'rola de lado')
+  assert.ok(m.esquerda >= 0 && m.direita <= m.tela)
+  assert.ok(Math.abs(m.base - m.altura) <= 1, 'presa embaixo')
+  assert.equal(m.bordaEsq, '0px')
+  assert.equal(m.bordaTopo, '2px')
+  assert.equal(m.titulo, '28px')
+  assert.ok(m.botao >= 56)
+  assert.ok(m.fechar >= 44 && m.nao >= 44)
+})
+
+test('aviso de WhatsApp aparece só na página de criar conta', async (t) => {
+  const p = await abrir(t, '/account/register/', { reducedMotion: 'reduce' })
+  const aviso = 'Ao informar seu telefone, você concorda em receber mensagens da NBG Store pelo WhatsApp sobre seu pedido e ofertas.'
+  assert.equal(await p.getByText(aviso, { exact: true }).count(), 1)
+  assert.ok(await p.getByText(aviso, { exact: true }).isVisible())
+  await p.goto(`${B}/account/login/`)
+  assert.equal(await p.getByText(aviso, { exact: true }).count(), 0)
+})

@@ -9,6 +9,22 @@ const aqui = dirname(fileURLToPath(import.meta.url))
 const tipos = { '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png' }
 const tudo = [...dados.produtos, ...dados.destaques, dados.kit, dados.esgotado, dados.semPreco]
 let itens = []
+const sacolas = []
+
+const opcoesPrevia = (url, req) => {
+  const q = url.searchParams
+  const settings = { nbg_servico_whatsapp: `http://${req.headers.host || 'localhost'}` }
+  if (q.has('cupom')) settings.nbg_janela_cupom = q.get('cupom') !== '0' && q.get('cupom') !== 'false'
+  if (q.has('lembrete')) settings.nbg_lembrete_sacola = q.get('lembrete') !== '0' && q.get('lembrete') !== 'false'
+  const servico = q.get('servico')
+  if (servico === 'fora') settings.nbg_servico_whatsapp = 'https://nbg-servico-fora.invalid'
+  else if (servico != null && servico !== 'previa') settings.nbg_servico_whatsapp = servico
+  const op = { settings }
+  if (q.has('cliente')) op.customer = q.get('cliente') === '0' ? null : { email: q.get('email') || 'cliente@exemplo.com', phone: q.get('telefone') || '55 11 99999-9999' }
+  if (q.has('zap')) op.loja = { whatsapp: q.get('zap') }
+  if (q.get('sem-itens-ls') === '1') op.semLsItens = true
+  return op
+}
 
 const mudar = (f) => {
   if (f.has('mudar')) {
@@ -26,10 +42,11 @@ const mudar = (f) => {
 }
 
 const servidor = createServer(async (req, res) => {
-  const html = (nome, op, codigo = 200) => { res.writeHead(codigo, { 'content-type': 'text/html; charset=utf-8' }); res.end(pagina(nome, { itens, ...op })) }
   try {
     const url = new URL(req.url, 'http://x')
     const caminho = decodeURIComponent(url.pathname)
+    const previa = opcoesPrevia(url, req)
+    const html = (nome, op, codigo = 200) => { res.writeHead(codigo, { 'content-type': 'text/html; charset=utf-8' }); res.end(pagina(nome, { itens, ...previa, ...op })) }
     if (caminho === '/loja-falsa.js' || caminho.startsWith('/static/')) {
       const raiz = caminho === '/loja-falsa.js' ? aqui : join(CAMADA, 'static')
       const arquivo = normalize(join(raiz, caminho.replace(/^\/static/, '')))
@@ -45,6 +62,23 @@ const servidor = createServer(async (req, res) => {
       if (!req.headers['x-ajax']) { res.writeHead(303, { location: '/comprar/' }); return res.end() }
       res.writeHead(200, { 'content-type': 'application/json' })
       return res.end(JSON.stringify(certo ? somar(itens) : { erro: true }))
+    }
+    if (caminho === '/sacola' && req.method === 'POST') {
+      let corpo = ''
+      for await (const parte of req) corpo += parte
+      let json = null
+      try { json = JSON.parse(corpo) } catch {}
+      sacolas.push(json ?? corpo)
+      res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' })
+      return res.end('{"ok":true}')
+    }
+    if (caminho === '/sacola' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify(sacolas))
+    }
+    if (caminho === '/sacola' && req.method === 'OPTIONS') {
+      res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type' })
+      return res.end()
     }
     if (caminho === '/frete/') {
       await new Promise((ok) => setTimeout(ok, 900))

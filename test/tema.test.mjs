@@ -173,6 +173,40 @@ test('a página de entrar mostra o formulário de entrar', () => {
   assert.doesNotMatch(pagina('account/register'), /id="login-form"/)
 })
 
+test('opções da janelinha de cupom, atributos do topo e aviso do cadastro', () => {
+  const config = Object.fromEntries(PAINEL.settings.map((c) => [c.id, c]))
+  assert.equal(config.nbg_janela_cupom.label, 'Mostrar a janelinha de cupom na primeira peça da sacola')
+  assert.equal(config.nbg_janela_cupom.setting_type, 'checkbox')
+  assert.equal(config.nbg_janela_cupom.default, false)
+  assert.equal(config.nbg_lembrete_sacola.label, 'Avisar o serviço de WhatsApp sobre a sacola de cliente logado')
+  assert.equal(config.nbg_lembrete_sacola.setting_type, 'checkbox')
+  assert.equal(config.nbg_lembrete_sacola.default, false)
+  assert.equal(config.nbg_servico_whatsapp.label, 'Endereço do serviço de WhatsApp')
+  assert.equal(config.nbg_servico_whatsapp.default, 'https://nbg-whatsapp.lucaskohler.workers.dev')
+
+  const padrao = pagina('home')
+  assert.match(padrao, /data-janela="0"/)
+  assert.match(padrao, /data-lembrete="0"/)
+  assert.match(padrao, /data-servico="https:\/\/nbg-whatsapp\.lucaskohler\.workers\.dev"/)
+  assert.match(padrao, /data-zap="https:\/\/wa\.me\/5511999999999"/)
+  assert.doesNotMatch(padrao, /data-cliente-email|data-cliente-telefone/)
+
+  const cliente = { email: 'a"b@example.com', phone: '+55 (11) 99999-9999' }
+  const ligado = pagina('home', { settings: { nbg_janela_cupom: true, nbg_lembrete_sacola: true, nbg_servico_whatsapp: 'https://servico.teste' }, customer: cliente })
+  assert.match(ligado, /data-janela="1"/)
+  assert.match(ligado, /data-lembrete="1"/)
+  assert.match(ligado, /data-servico="https:\/\/servico\.teste"/)
+  const email = ligado.match(/data-cliente-email="([^"]*)"/)?.[1]
+  assert.ok(email && !email.includes('"') && email.includes('&quot;'), 'e-mail escapado no atributo')
+  assert.match(ligado, /data-cliente-telefone="[^"]+"/)
+  assert.doesNotMatch(pagina('home', { settings: { nbg_lembrete_sacola: true }, customer: { email: 'a@b.com' } }), /data-cliente/)
+  assert.doesNotMatch(pagina('home', { settings: {}, customer: cliente }), /data-cliente/)
+
+  const aviso = 'Ao informar seu telefone, você concorda em receber mensagens da NBG Store pelo WhatsApp sobre seu pedido e ofertas.'
+  assert.ok(pagina('account/register').includes(aviso))
+  assert.ok(!pagina('account/login').includes(aviso))
+})
+
 const ipanema = () => {
   const pasta = mkdtempSync(join(tmpdir(), 'nbg-'))
   const por = (f, v) => { mkdirSync(dirname(join(pasta, f)), { recursive: true }); writeFileSync(join(pasta, f), typeof v === 'string' ? v : JSON.stringify(v)) }

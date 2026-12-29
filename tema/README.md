@@ -80,7 +80,7 @@ Editou algo no painel depois de instalar? Baixe o tema de novo antes de rodar o 
 | Início → Combo | A peça do simulador. Vazio, usa a primeira oversized da loja |
 | Início → Universos | Nada: cada categoria com subcategorias vira uma fatia. O bloco com o mesmo link dá a imagem e a cor |
 | Sacola, Peça e 404 | A lista de sugestões |
-| Configurações do tema → NBG | O selo preto dos cards, o frete grátis do Sul e Sudeste e o texto do cashback |
+| Configurações do tema → NBG | O selo preto dos cards, o frete grátis do Sul e Sudeste, o texto do cashback, a janelinha de cupom, o lembrete de sacola de cliente logado (desligados por padrão) e o endereço do serviço de WhatsApp |
 
 As etiquetas do produto mudam o visual:
 
@@ -89,6 +89,12 @@ As etiquetas do produto mudam o visual:
 | `cor-F5B800` | Fundo colorido no card. Use em foto recortada, sem fundo |
 | `serie-Mortal Kombat` | Nome da série acima do título |
 | `selo-Drop 01` | Selo amarelo |
+
+## Janelinha de cupom e lembrete no WhatsApp
+
+Com "Mostrar a janelinha de cupom" ligada, a primeira peça da sacola abre o convite de 5% OFF uma vez a cada 30 dias; "Avisar o serviço de WhatsApp" liga o envio da sacola de cliente logado (e-mail e telefone só vão no atributo da página, nada fica guardado no navegador). O serviço é configurado pelo endereço em Configurações do tema → NBG.
+
+Na prévia, dá para testar por parâmetros no endereço: `?cupom=1` liga a janelinha, `?lembrete=1&cliente=1` simula cliente logado, `?sem-itens-ls=1` simula `LS.cart.items` atrasado e `?servico=fora` simula serviço fora do ar (ou `?servico=https://...` para outro endereço). Sem essa opção, o serviço é o próprio `/sacola` da prévia, que guarda os envios; `GET /sacola` mostra o que chegou. `?nbg-teste-cupom=1` liga a janelinha só naquele navegador, mesmo com a opção desligada, e `?nbg-teste-cupom=0` apaga.
 
 ## Preços, descontos e frete
 

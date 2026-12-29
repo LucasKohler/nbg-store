@@ -1,8 +1,11 @@
 /* Imita, só na prévia, as funções da Nuvemshop (LS) que o nbg.js e a sacola usam. */
-window.LS = { data: { cart: {} } }
+const previa = window.__nbgPrevia || {}
+window.LS = { data: { cart: previa.semLsItens ? {} : { items: previa.itens || [] } } }
 const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const atualizar = (r) => {
+  const itens = (r.items || []).map((i) => ({ id: i.id, name: i.short_name, quantity: i.quantity }))
   LS.data.cart = { subtotal: r.subtotal, discount: r.desconto, total: r.total }
+  if (!previa.semLsItens) LS.data.cart.items = itens
   document.querySelectorAll('.js-cart-widget-amount').forEach((e) => { e.textContent = r.items_count })
   const poe = (s, v) => document.querySelectorAll(s).forEach((e) => { e.textContent = v })
   poe('.js-cart-subtotal', reais(r.subtotal)); poe('.js-cart-discount', '-' + reais(r.desconto)); poe('.js-cart-total', reais(r.total))

@@ -221,6 +221,219 @@
     el.classList.add('n-treme')
   }
 
+  /* ---------- janelinha de cupom e lembrete da sacola ---------- */
+  const CHAVE_TESTE = 'nbg-teste'
+  const CHAVE_VISTA = 'nbg-janela-cupom'
+  const CHAVE_CODIGO = 'nbg-sacola-codigo'
+  const CHAVE_CODIGO_CLIENTE = 'nbg-sacola-codigo-cliente'
+  const guardar = (chave, valor) => { try { localStorage.setItem(chave, valor) } catch {} }
+  const lerGuardado = (chave) => { try { return localStorage.getItem(chave) } catch { return null } }
+  const apagarGuardado = (chave) => { try { localStorage.removeItem(chave) } catch {} }
+  const parametros = new URLSearchParams(location.search)
+  if (parametros.has('nbg-teste-cupom')) {
+    if (parametros.get('nbg-teste-cupom') === '1') guardar(CHAVE_TESTE, '1')
+    else if (parametros.get('nbg-teste-cupom') === '0') apagarGuardado(CHAVE_TESTE)
+  }
+  const modoTeste = lerGuardado(CHAVE_TESTE) === '1'
+  const janelaLigada = topo?.dataset.janela === '1' || modoTeste
+  const lembreteLigado = topo?.dataset.lembrete === '1'
+  const previa = document.body.hasAttribute('data-nbg-previa')
+  const servicoBruto = (topo?.dataset.servico || '').replace(/\/+$/, '')
+  const servico = servicoBruto && (servicoBruto.startsWith('https://') || (previa && (servicoBruto === location.origin || servicoBruto.startsWith(`${location.origin}/`)))) ? servicoBruto : ''
+  const numeroZap = (valor) => {
+    const texto = String(valor || '').trim()
+    if (!texto) return ''
+    let bruto = ''
+    if (/^(?:https?:\/\/)?(?:www\.)?wa\.me\//i.test(texto)) bruto = texto.replace(/^(?:https?:\/\/)?(?:www\.)?wa\.me\//i, '').split(/[/?#]/)[0]
+    else if (/api\.whatsapp\.com\/send/i.test(texto)) {
+      try { bruto = new URL(/^https?:\/\//i.test(texto) ? texto : `https://${texto}`).searchParams.get('phone') || '' } catch { return '' }
+    } else if (/^\+?[\d\s().-]+$/.test(texto)) bruto = texto
+    else return ''
+    const digitos = bruto.replace(/\D/g, '')
+    return /^\d{8,15}$/.test(digitos) ? digitos : ''
+  }
+  const numero = numeroZap(topo?.dataset.zap || '')
+  const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const sortearCodigo = () => {
+    const bytes = new Uint8Array(12)
+    crypto.getRandomValues(bytes)
+    let codigo = ''
+    for (const b of bytes) codigo += ALFABETO[b & 31]
+    return codigo
+  }
+  const lerCodigo = (chave, criar = true) => {
+    let salvo = null
+    try { salvo = JSON.parse(lerGuardado(chave) || 'null') } catch {}
+    if (salvo && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/.test(salvo.codigo || '') && Number.isFinite(Number(salvo.data)) && Date.now() - Number(salvo.data) < 24 * 60 * 60 * 1000) return salvo
+    if (!criar) return null
+    const novo = { codigo: sortearCodigo(), data: Date.now() }
+    guardar(chave, JSON.stringify(novo))
+    return novo
+  }
+  let adicaoRecente = null
+  const itensSacola = () => {
+    const lista = window.LS?.data?.cart?.items
+    const itens = []
+    const naSacola = um('[data-nbg-carrinho]')
+    const porId = new Map()
+    const porNome = new Map()
+    if (naSacola) {
+      for (const linha of todos('.n-citem', naSacola)) {
+        const campo = um('.js-cart-quantity-input', linha)
+        if (!campo) continue
+        if (linha.dataset.itemId != null) porId.set(String(linha.dataset.itemId), campo)
+        const nome = um('.n-citem-nome', linha)?.textContent.trim()
+        if (nome) porNome.set(nome, campo)
+      }
+    }
+    if (Array.isArray(lista)) {
+      for (const item of lista) {
+        if (!item) continue
+        const nome = String(item.name || '').trim()
+        if (!nome) continue
+        let quantidade = Number(item.quantity) || 0
+        if (naSacola) {
+          const campo = (item.id != null && porId.get(String(item.id))) || porNome.get(nome)
+          if (campo) quantidade = Number(campo.value) || 0
+        }
+        if (quantidade > 0) itens.push({ nome, quantidade })
+      }
+    }
+    const recente = adicaoRecente
+    if (recente && Date.now() - recente.em < 10000 && !itens.some((i) => i.nome === recente.nome)) itens.push({ nome: recente.nome, quantidade: recente.quantidade })
+    return itens
+  }
+  const quantidadeSacola = () => {
+    const lista = window.LS?.data?.cart?.items
+    const itens = itensSacola()
+    const soma = itens.reduce((n, i) => n + i.quantidade, 0)
+    if (Array.isArray(lista) && lista.length && soma > 0) return soma
+    return Number((contador?.textContent || '').replace(/\D/g, '')) || 0
+  }
+  const dadosCliente = () => {
+    if (!lembreteLigado) return null
+    const email = (topo?.dataset.clienteEmail || '').trim()
+    const telefone = (topo?.dataset.clienteTelefone || '').trim()
+    return email && telefone ? { email, telefone } : null
+  }
+  const enviarSacola = (corpo) => {
+    if (!servico) return
+    window.fetch(`${servico}/sacola`, {
+      method: 'POST',
+      keepalive: true,
+      mode: 'cors',
+      credentials: 'omit',
+      headers: { 'content-type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(corpo)
+    }).catch(() => {})
+  }
+  const cupomPedido = () => Boolean(lerCodigo(CHAVE_CODIGO, false)?.pedido)
+  const enviarJanelinha = (agora) => {
+    const registro = lerCodigo(CHAVE_CODIGO, Boolean(agora))
+    if (!registro) return
+    if (!registro.pedido) {
+      if (!agora) return
+      registro.pedido = true
+      guardar(CHAVE_CODIGO, JSON.stringify(registro))
+    }
+    enviarSacola({ codigo: registro.codigo, origem: 'janelinha', itens: itensSacola() })
+  }
+  const enviarCliente = () => {
+    const dados = dadosCliente()
+    if (!dados) return
+    const registro = lerCodigo(CHAVE_CODIGO_CLIENTE, true)
+    enviarSacola({ codigo: registro.codigo, origem: 'cadastro', itens: itensSacola(), email: dados.email, telefone: dados.telefone })
+  }
+  let timerSacola = 0
+  const enviarMudanca = () => {
+    if (cupomPedido()) enviarJanelinha(false)
+    else if (dadosCliente()) enviarCliente()
+  }
+  const agendarMudanca = () => {
+    const pedido = cupomPedido()
+    if (!pedido && !dadosCliente()) return
+    clearTimeout(timerSacola)
+    const naSacola = Boolean(um('[data-nbg-carrinho]'))
+    const vazia = itensSacola().length === 0
+    const atraso = pedido && !(vazia && naSacola) ? 2000 : 0
+    timerSacola = setTimeout(enviarMudanca, atraso)
+  }
+  let janelaVistaNaPagina = false
+  const janelaVista = () => {
+    if (janelaVistaNaPagina) return true
+    const salvo = Number(lerGuardado(CHAVE_VISTA) || 0)
+    return Number.isFinite(salvo) && salvo > 0 && Date.now() - salvo < 30 * 24 * 60 * 60 * 1000
+  }
+  const marcarJanelaVista = () => {
+    janelaVistaNaPagina = true
+    guardar(CHAVE_VISTA, String(Date.now()))
+  }
+  let animacaoAdicao = null
+  let adicionando = false
+  let janelaPendente = false
+  let janelaCupom = null
+  let focoAntes = null
+  const dialogoAberto = () => Boolean(um('dialog[open]'))
+  const abrirJanela = () => {
+    if (janelaVista() || dialogoAberto() || quantidadeSacola() !== 1) return
+    const registro = lerCodigo(CHAVE_CODIGO, true)
+    const texto = encodeURIComponent(`Oi! Quero meu cupom da NBG Store. Sacola: ${registro.codigo}`)
+    janelaCupom?.remove()
+    focoAntes = document.activeElement
+    const janela = criar('dialog', 'n-cupom-janela')
+    janela.setAttribute('aria-labelledby', 'n-cupom-titulo')
+    const cabeca = criar('div', 'n-cupom-topo')
+    cabeca.append(criar('span', 'n-tag n-cyan n-micro', 'Peça na sacola'))
+    const fechar = criar('button', 'n-cupom-x', '×')
+    fechar.type = 'button'
+    fechar.dataset.nbgFecha = ''
+    fechar.setAttribute('aria-label', 'Fechar')
+    cabeca.append(fechar)
+    const titulo = criar('h2', 'n-display', '5% OFF nessa peça')
+    titulo.id = 'n-cupom-titulo'
+    const chamada = criar('p', 'n-cupom-texto', PIX > 0 ? `Receba o cupom no seu WhatsApp. Ele ainda soma com os ${PIX}% do Pix.` : 'Receba o cupom no seu WhatsApp.')
+    const link = criar('a', 'n-btn n-btn-buy n-pixel-step', 'Receber cupom no WhatsApp')
+    link.href = `https://wa.me/${numero}?text=${texto}`
+    link.target = '_blank'
+    link.rel = 'noopener'
+    link.addEventListener('click', () => enviarJanelinha(true))
+    const nao = criar('button', 'n-cupom-nao', 'Agora não')
+    nao.type = 'button'
+    nao.dataset.nbgFecha = ''
+    const miudo = criar('p', 'n-cupom-miudo', 'Ao pedir o cupom, você aceita receber ofertas e lembretes da NBG Store pelo WhatsApp. Válido para 1 peça, desconto de até R$ 6,25.')
+    janela.append(cabeca, titulo, chamada, link, nao, miudo)
+    janela.addEventListener('click', (e) => { if (e.target === janela) janela.close() })
+    janela.addEventListener('close', () => {
+      if (focoAntes && focoAntes.isConnected) focoAntes.focus({ preventScroll: true })
+      focoAntes = null
+    })
+    solto.append(janela)
+    janelaCupom = janela
+    janela.showModal()
+    marcarJanelaVista()
+  }
+  const tentarJanela = () => {
+    if (!janelaLigada || !numero || um('[data-nbg-carrinho]')) return
+    if (janelaVista() || dialogoAberto()) return
+    if (adicionando || animacaoAdicao) { janelaPendente = true; return }
+    if (quantidadeSacola() !== 1) return
+    abrirJanela()
+  }
+  document.addEventListener('cart.updated', () => {
+    const c = window.LS?.data?.cart
+    if (adicaoRecente && Array.isArray(c?.items) && c.items.some((i) => i && i.name === adicaoRecente.nome)) adicaoRecente = null
+    agendarMudanca()
+    if (!janelaLigada || !numero || um('[data-nbg-carrinho]')) return
+    if (adicionando) {
+      janelaPendente = true
+      setTimeout(() => {
+        if (adicionando && !animacaoAdicao) { adicionando = false; tentarJanela() }
+      }, 1000)
+      return
+    }
+    setTimeout(tentarJanela, 0)
+  })
+
   const comprar = (caixa, produto, botao, { quantidade = 1, img } = {}) => {
     if (botao.nOcupado) return
     const escolha = escolhas(caixa, produto)
@@ -244,6 +457,9 @@
     solto.append(form)
     if (typeof window.LS?.addToCartEnhanced !== 'function') { form.submit(); return }
 
+    adicionando = true
+    janelaPendente = false
+    adicaoRecente = { nome: produto.nome, quantidade, em: Date.now() }
     const rotulo = botao.innerHTML
     botao.nOcupado = true
     botao.setAttribute('aria-busy', 'true')
@@ -252,12 +468,15 @@
     const terminar = (certo) => {
       if (acabou) return
       acabou = true
+      adicionando = false
       clearTimeout(limite)
       botao.removeAttribute('aria-busy')
       const recado = um('.alert', form)?.textContent.trim()
       setTimeout(() => form.remove(), 0)
       const voltar = () => { botao.nOcupado = false; botao.classList.remove('n-feito'); botao.innerHTML = rotulo }
       if (!certo) {
+        janelaPendente = false
+        adicaoRecente = null
         voltar()
         tremer(botao)
         avisar(recado || 'Não deu para adicionar. Essa variação pode ter esgotado.')
@@ -267,7 +486,13 @@
       botao.textContent = 'Adicionado ✓'
       setTimeout(voltar, 1900)
       if (um('[data-nbg-carrinho]')) { location.reload(); return }
-      voar(img).then(pulsar)
+      agendarMudanca()
+      const animacao = voar(img).then(pulsar)
+      animacaoAdicao = animacao
+      animacao.finally(() => {
+        if (animacaoAdicao === animacao) animacaoAdicao = null
+        tentarJanela()
+      })
       avisar(`${produto.nome} na sacola`, true)
     }
     const limite = setTimeout(() => terminar(false), 15000)

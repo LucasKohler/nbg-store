@@ -94,7 +94,7 @@ export const menus = {
 export const loja = {
   name: 'NBG Store', url: '/', domain: 'nbgstore.com.br', cart_url: '/comprar/', products_url: '/camisetas/', search_url: '/busca/', contact_url: '/contato/',
   customer_login_url: '/account/login/', customer_register_url: '/account/register/', customer_home_url: '/account/', customer_reset_password_url: '/account/reset/',
-  instagram: 'https://instagram.com/', whatsapp: 'https://wa.me/', has_shipping: true, shipping_calculator_url: '/frete/'
+  instagram: 'https://instagram.com/', whatsapp: 'https://wa.me/5511999999999', has_shipping: true, shipping_calculator_url: '/frete/'
 }
 export const filtros = [
   { key: 'variation_1', name: 'Tamanho', type: 'variant', has_products: true, values: TAM.map((name) => ({ name, product_count: 9, selected: false })) },

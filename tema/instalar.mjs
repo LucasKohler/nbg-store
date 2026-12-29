@@ -21,7 +21,10 @@ export const PAINEL = {
   settings: [
     { type: 'setting', setting_type: 'text', id: 'nbg_selo_card', label: 'Selo preto dos cards', default: 'Estampa A2' },
     { type: 'setting', setting_type: 'text', id: 'nbg_frete_sul_sudeste', label: 'Frete grátis no Sul e Sudeste, em reais (igual à regra do painel; vazio se não houver)', default: '250' },
-    { type: 'setting', setting_type: 'text', id: 'nbg_cashback', label: 'Texto do cashback (vazio não aparece)', default: '' }
+    { type: 'setting', setting_type: 'text', id: 'nbg_cashback', label: 'Texto do cashback (vazio não aparece)', default: '' },
+    { type: 'setting', setting_type: 'checkbox', id: 'nbg_janela_cupom', label: 'Mostrar a janelinha de cupom na primeira peça da sacola', default: false },
+    { type: 'setting', setting_type: 'checkbox', id: 'nbg_lembrete_sacola', label: 'Avisar o serviço de WhatsApp sobre a sacola de cliente logado', default: false },
+    { type: 'setting', setting_type: 'text', id: 'nbg_servico_whatsapp', label: 'Endereço do serviço de WhatsApp', default: 'https://nbg-whatsapp.lucaskohler.workers.dev' }
   ]
 }
 const REGIOES = [

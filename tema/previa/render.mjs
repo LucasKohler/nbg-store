@@ -81,7 +81,7 @@ export const somar = (itens) => {
     shipping_zipcode: dados.regras.cep, free_shipping: { min_price_free_shipping: dados.regras.frete ? { is_free: true, min_price_raw: dados.regras.frete, min_price: centavos(dados.regras.frete) } : null } }
 }
 
-/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar, lutadores, links, linkKit } */
+/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar, lutadores, links, linkKit, settings, customer, loja, semLsItens } */
 export function pagina(nome, op = {}) {
   const template = nome
   const carrinho = somar(op.itens || [])
@@ -89,7 +89,7 @@ export function pagina(nome, op = {}) {
   atual = { carrinho, listas: { 'nbg-lutadores': op.casar === false ? [] : lut, 'nbg-kit': [dados.kit], 'nbg-sacola': [dados.produtos[4], dados.produtos[7]] } }
   const products = op.products || dados.produtos.slice(0, 9)
   const ctx = {
-    template, store: dados.loja, menus: dados.menus, cart: carrinho, settings: { payments: dados.pagamentos, nbg_frete_sul_sudeste: dados.regras.regional ? '250' : '', ...op.settings }, categories: op.categorias || dados.categorias, customer: null, sections: { primary: { products: dados.produtos } }, products, query: op.query || '',
+    template, store: { ...dados.loja, ...(op.loja || {}) }, menus: dados.menus, cart: carrinho, settings: { payments: dados.pagamentos, nbg_frete_sul_sudeste: dados.regras.regional ? '250' : '', ...op.settings }, categories: op.categorias || dados.categorias, customer: op.customer || null, sections: { primary: { products: dados.produtos } }, products, query: op.query || '',
     category: { ...dados.categoria, products_count: nome === 'category' ? products.length : 0 }, product_filters: dados.filtros, has_applied_filters: false,
     sort_methods: ['user', 'best-selling', 'created-descending', 'price-ascending', 'price-descending', 'alpha-ascending'], sort_by: 'user',
     pages: op.pages || { amount: 3, current: 1, previous: null, next: '?page=2', numbers: [1, 2, 3].map((n) => ({ number: n, url: `?page=${n}`, selected: n === 1 })) },
@@ -109,9 +109,11 @@ export function pagina(nome, op = {}) {
   if (nome === 'home' && op.linkKit) modelo.sections.kit.settings.link = op.linkKit
   // o topo é montado por último para o atual.secao não vazar; a ordem na página é a normal
   const corpo = modelo.order.map((id) => secao(id, modelo.sections[id], ctx)).join('\n')
+  const itensLs = carrinho.items.map((i) => ({ id: i.id, name: i.short_name, quantity: i.quantity }))
+  const previa = { itens: op.semLsItens ? null : itensLs, semLsItens: Boolean(op.semLsItens) }
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prévia · ${nome}</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTES}"><style>body{margin:0}@view-transition{navigation:auto}</style><link rel="stylesheet" href="/static/css/nbg.css"></head>
-<body class="template-${nome.replace('/', '-')}"><header class="js-header header">${secao('topo', { type: 'nbg-topo' }, ctx)}</header>
+<body class="template-${nome.replace('/', '-')}" data-nbg-previa><script>window.__nbgPrevia=${JSON.stringify(previa).replace(/</g, '\\u003c')}</script><header class="js-header header">${secao('topo', { type: 'nbg-topo' }, ctx)}</header>
 <main id="MainContent">${corpo}</main><footer>${secao('rodape', { type: 'nbg-rodape' }, ctx)}</footer>
 <script src="/loja-falsa.js"></script><script src="/static/js/nbg.js" defer></script></body></html>`
 }
