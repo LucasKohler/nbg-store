@@ -17,6 +17,7 @@ interface Modelo {
 
 export function ehEnvioMarketing(aviso: Aviso, config: Config): boolean {
   if (aviso.tipo === "carrinho") return true;
+  if (aviso.tipo === "sacola") return true;
   if (aviso.tipo === "avaliacao") {
     return String(config.categoriaAvaliacao ?? "").trim().toLowerCase() === "marketing";
   }
@@ -80,6 +81,40 @@ export function montarModelo(aviso: Aviso, config: Config): Modelo | null {
             index: "0",
             sub_type: "url",
             parameters: [{ type: "text", text: aviso.linkCheckout ?? "" }],
+          },
+          {
+            index: "1",
+            sub_type: "quick_reply",
+            parameters: [{ type: "payload", payload: "SAIR" }],
+          },
+        ],
+      };
+    }
+    case "sacola": {
+      const pecas = aviso.pecas;
+      if (typeof pecas !== "number" || !Number.isInteger(pecas) || pecas <= 0) {
+        return null;
+      }
+      let nomeModelo: string;
+      if (pecas === 1 && aviso.origemSacola === "cadastro") {
+        nomeModelo = String(config.modeloSemCupom ?? "").trim();
+        if (!nomeModelo) return null;
+      } else {
+        nomeModelo =
+          pecas === 1
+            ? "carrinho_abandonado_1_peca"
+            : "carrinho_abandonado_combo";
+      }
+      return {
+        name: nomeModelo,
+        parametros: [nome, aviso.produtos ?? ""],
+        botoes: [
+          {
+            index: "0",
+            sub_type: "url",
+            parameters: [
+              { type: "text", text: aviso.linkCheckout ?? "comprar/" },
+            ],
           },
           {
             index: "1",

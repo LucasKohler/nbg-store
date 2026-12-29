@@ -7,7 +7,7 @@ export const CAMPOS_PEDIDO =
 export const CAMPOS_CHECKOUT =
   "id,storefront,contact_name,contact_phone,contact_email,abandoned_checkout_url,created_at,completed_at,products";
 
-export const CAMPOS_CLIENTE = "id,email,phone,accepts_marketing";
+export const CAMPOS_CLIENTE = "id,name,email,phone,accepts_marketing";
 
 const PAGINAS_MAXIMAS = 10;
 const POR_PAGINA = 200;
@@ -153,6 +153,13 @@ export async function listarPedidosDoCliente(
     created_at_min: criadoMin.toISOString(),
     q: email,
   });
+}
+
+export async function listarPedidosDesde(
+  ctx: Contexto,
+  desde: Date,
+): Promise<Pedido[]> {
+  return listarPedidos(ctx, { created_at_min: desde.toISOString() });
 }
 
 export async function listarPedidosAvaliacao(

@@ -225,6 +225,9 @@ export const ENV_PADRAO: Record<string, string> = {
   TETO_MARKETING_MES: "30",
   TARIFA_MARKETING: "0.3217",
   CATEGORIA_AVALIACAO: "utilidade",
+  MODELO_SEM_CUPOM: "",
+  SACOLA_TELEFONES: "",
+  ORIGENS_LOJA: "https://www.nbgstore.com.br,https://nbgstore.com.br",
 };
 
 export interface OpcoesAmbiente {
@@ -232,6 +235,9 @@ export interface OpcoesAmbiente {
   banco?: BancoFalso;
   rede?: RedeFalsa;
   agora?: Date | string;
+  limitar?: (
+    chave: string,
+  ) => Promise<{ success?: boolean } | boolean> | { success?: boolean } | boolean;
 }
 
 export function criarAmbiente(opcoes: OpcoesAmbiente = {}) {
@@ -240,11 +246,18 @@ export function criarAmbiente(opcoes: OpcoesAmbiente = {}) {
   let agora = opcoes.agora ? new Date(opcoes.agora) : new Date("2026-12-20T12:00:00Z");
   const env = { ...ENV_PADRAO, ...(opcoes.env ?? {}) };
   const config = configDeAmbiente(env);
+  const binding = (env as Record<string, any>).LIMITE_SACOLA;
+  const limitar = opcoes.limitar
+    ? async (chave: string) => opcoes.limitar!(chave)
+    : binding && typeof binding.limit === "function"
+      ? async (chave: string) => binding.limit({ key: chave })
+      : undefined;
   const ctx: Contexto = {
     config,
     banco,
     buscar: rede.fetch as typeof fetch,
     agora: () => new Date(agora),
+    ...(limitar ? { limitar } : {}),
   };
   return {
     ctx,

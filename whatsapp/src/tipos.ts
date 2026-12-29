@@ -5,7 +5,8 @@ export type Tipo =
   | "pix"
   | "alerta48h"
   | "carrinho"
-  | "avaliacao";
+  | "avaliacao"
+  | "sacola";
 
 export interface Aviso {
   chave: string;
@@ -22,6 +23,7 @@ export interface Aviso {
   produtos?: string;
   linkCheckout?: string;
   pecas?: number;
+  origemSacola?: string;
 }
 
 export interface Checkout {
@@ -38,6 +40,7 @@ export interface Checkout {
 
 export interface Cliente {
   id?: number | string;
+  name?: string | null;
   email?: string | null;
   phone?: string | null;
   accepts_marketing?: unknown;
@@ -122,6 +125,23 @@ export interface Config {
   tetoMarketingMes: number;
   tarifaMarketing: number;
   categoriaAvaliacao: string;
+  modeloSemCupom: string;
+  sacolaTelefones: string[];
+  origensLoja: string[];
+}
+
+export interface Sacola {
+  codigo: string;
+  origem: string;
+  telefone: string | null;
+  nome: string | null;
+  itens: string;
+  pecas: number;
+  criada_em: string;
+  mudou_em: string;
+  ligada_em: string | null;
+  lembrete_em: string | null;
+  cupom_em: string | null;
 }
 
 export interface ResultadoBanco<T = Record<string, unknown>> {
@@ -145,11 +165,16 @@ export interface Banco {
   batch(sentencas: Sentenca[]): Promise<ResultadoBanco[]>;
 }
 
+export interface LimitadorSacola {
+  limit(opcoes: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface Contexto {
   config: Config;
   banco: Banco;
   buscar: typeof fetch;
   agora: () => Date;
+  limitar?: (chave: string) => Promise<{ success?: boolean } | boolean>;
 }
 
 export class ErroServico extends Error {

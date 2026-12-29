@@ -1,9 +1,10 @@
-import type { Banco, Contexto } from "./tipos.ts";
+import type { Banco, Contexto, LimitadorSacola } from "./tipos.ts";
 import { configDeAmbiente } from "./config.ts";
 import { rodarCiclo } from "./ciclo.ts";
 import { mandarResumo } from "./resumo.ts";
 import { tratarWebhookTelegram } from "./webhook-telegram.ts";
 import { tratarGetMeta, tratarPostMeta } from "./webhook-meta.ts";
+import { tratarSacola } from "./sacola.ts";
 
 export { avisosDoPedido } from "./avisos.ts";
 export { rodarCiclo } from "./ciclo.ts";
@@ -11,6 +12,7 @@ export { mandarResumo } from "./resumo.ts";
 
 export interface Ambiente extends Record<string, unknown> {
   BANCO?: Banco;
+  LIMITE_SACOLA?: LimitadorSacola;
 }
 
 export function criarContexto(env: Ambiente): Contexto {
@@ -21,6 +23,9 @@ export function criarContexto(env: Ambiente): Contexto {
     buscar: ((entrada: RequestInfo | URL, init?: RequestInit) =>
       fetch(entrada, init)) as typeof fetch,
     agora: () => new Date(),
+    limitar: env.LIMITE_SACOLA
+      ? (chave: string) => env.LIMITE_SACOLA!.limit({ key: chave })
+      : undefined,
   };
 }
 
@@ -34,6 +39,9 @@ export function tratar(req: Request, ctx: Contexto): Promise<Response> {
   }
   if (url.pathname === "/meta" && req.method === "POST") {
     return tratarPostMeta(req, ctx);
+  }
+  if (url.pathname === "/sacola" && (req.method === "POST" || req.method === "OPTIONS")) {
+    return tratarSacola(req, ctx);
   }
   return Promise.resolve(new Response("Não encontrado", { status: 404 }));
 }

@@ -96,7 +96,7 @@ export async function mandarResumo(ctx: Contexto): Promise<void> {
       .prepare(
         `SELECT recuperado
          FROM avisos
-         WHERE tipo = 'carrinho'
+         WHERE tipo IN ('carrinho', 'sacola')
            AND enviado_em IS NOT NULL
            AND enviado_em >= ? AND enviado_em <= ?
            AND situacao IN ('enviado', 'entregue', 'lido')`,

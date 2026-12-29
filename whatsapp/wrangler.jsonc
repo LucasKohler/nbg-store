@@ -16,6 +16,13 @@
   "observability": {
     "enabled": true
   },
+  "ratelimits": [
+    {
+      "name": "LIMITE_SACOLA",
+      "namespace_id": "1001",
+      "simple": { "limit": 20, "period": 60 }
+    }
+  ],
   "vars": {
     "ENTREGA": "meta",
     "AVISOS_AUTOMATICOS": "rastreio,pix,avaliacao,carrinho",
@@ -30,6 +37,8 @@
     "TETO_MARKETING_MES": "100",
     "TARIFA_MARKETING": "0.3217",
     "CATEGORIA_AVALIACAO": "utilidade",
+    "MODELO_SEM_CUPOM": "",
+    "SACOLA_TELEFONES": "",
     "URL_PUBLICA": "https://nbg-whatsapp.lucaskohler.workers.dev"
   }
 }

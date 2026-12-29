@@ -1,8 +1,8 @@
-import type { Aviso, Checkout, Config, Contexto, Envio, Pedido } from "./tipos.ts";
+import type { Aviso, Checkout, Config, Contexto, Envio, Pedido, Sacola } from "./tipos.ts";
 import { ErroServico } from "./tipos.ts";
 import { gravarEstado, lerEstado } from "./banco.ts";
 import { dataBrasilia, horaBrasilia, intervaloMesBrasilia, lerData, mesBrasilia } from "./horario.ts";
-import { enviarModeloMeta } from "./meta.ts";
+import { chamarGraph, enviarModeloMeta, motivoErroMeta } from "./meta.ts";
 import {
   lerCheckout,
   lerPedido,
@@ -10,6 +10,7 @@ import {
   listarClientesPorEmail,
   listarPedidosAvaliacao,
   listarPedidosDoCliente,
+  listarPedidosDesde,
 } from "./nuvemshop.ts";
 import { enviarMensagem } from "./telegram.ts";
 import { enviosDoPedido, dataDoEnvio, origemValida } from "./avisos.ts";
@@ -18,6 +19,7 @@ import {
   primeiroNome,
   telefoneCanonico,
   telefonesEquivalentes,
+  variantesTelefone,
 } from "./telefone.ts";
 
 const MINUTO_MS = 60 * 1000;
@@ -30,6 +32,10 @@ const QUARENTA_E_OITO_HORAS_MS = 48 * HORA_MS;
 const INTERVALO_CARRINHO_MS = 15 * MINUTO_MS;
 const MAX_DETALHES_AVALIACAO = 20;
 const MIN_CHAMADAS_AVALIACAO = 15;
+const DUAS_HORAS_MS = 2 * HORA_MS;
+const SETE_DIAS_MS = 7 * DIA_MS;
+const JANELA_CONVERSA_MS = 23 * HORA_MS + 30 * MINUTO_MS;
+const LIMITE_SACOLAS_CICLO = 10;
 
 export const TEXTO_SAIDA =
   "Pronto! Você não vai mais receber ofertas da NBG Store. Os avisos dos seus pedidos continuam chegando por aqui.";
@@ -49,7 +55,7 @@ export interface PendenteMarketing {
 export type ResultadoPendente = "processado" | "ignorado" | "sem_orcamento";
 
 export function ehTipoMarketing(tipo: string): boolean {
-  return tipo === "carrinho" || tipo === "avaliacao";
+  return tipo === "carrinho" || tipo === "avaliacao" || tipo === "sacola";
 }
 
 export function entregaMarketingAtiva(config: Config): boolean {
@@ -213,6 +219,25 @@ async function descartar(ctx: Contexto, rowid: string | number, agora: Date): Pr
     .run();
 }
 
+export function recursoSacolaLigado(config: Config, origem: string): boolean {
+  if (origem === "janelinha") return avisoHabilitado(config, "cupom_sacola");
+  if (origem === "cadastro") return avisoHabilitado(config, "sacola");
+  return false;
+}
+
+export function telefoneNaListaSacola(
+  config: Config,
+  telefone: string | null | undefined,
+): boolean {
+  const alvo = telefoneCanonico(telefone);
+  if (!alvo) return false;
+  if (config.sacolaTelefones.length === 0) return true;
+  return config.sacolaTelefones
+    .map((item) => telefoneCanonico(item))
+    .filter((item): item is string => Boolean(item))
+    .includes(alvo);
+}
+
 export async function gastoMarketingMes(ctx: Contexto, agora: Date): Promise<number> {
   const { inicio, fim } = intervaloMesBrasilia(agora);
   const resultado = await ctx.banco
@@ -314,7 +339,7 @@ async function houveMarketing48h(
     .prepare(
       `SELECT telefone
        FROM avisos
-       WHERE custo > 0
+       WHERE (custo > 0 OR tipo IN ('sacola', 'carrinho'))
          AND (
            (enviado_em IS NOT NULL AND enviado_em >= ?)
            OR (situacao IN ('enviando', 'incerto') AND mudou_em >= ?)
@@ -322,10 +347,9 @@ async function houveMarketing48h(
     )
     .bind(desde, desde)
     .all<{ telefone: string | null }>();
-  return (resultado.results ?? []).some((linha) => {
-    const canon = telefoneCanonico(linha.telefone);
-    return canon !== null && canon === alvo;
-  });
+  return (resultado.results ?? []).some((linha) =>
+    telefonesEquivalentes(linha.telefone, telefone),
+  );
 }
 
 async function notificarIncerteza(
@@ -587,7 +611,7 @@ export async function medirRecuperados(
       .prepare(
         `SELECT rowid AS id, telefone
          FROM avisos
-         WHERE tipo = 'carrinho'
+         WHERE tipo IN ('carrinho', 'sacola')
            AND situacao IN ('enviado', 'entregue', 'lido')
            AND enviado_em IS NOT NULL
            AND enviado_em >= ? AND enviado_em <= ?
@@ -816,6 +840,451 @@ async function entregarAvaliacao(
   return processou ? "processado" : "ignorado";
 }
 
+export async function lerSacolasDoCiclo(
+  ctx: Contexto,
+  _inicio: Date,
+  agora: Date,
+  restantes: () => number = () => Number.POSITIVE_INFINITY,
+): Promise<void> {
+  const hora = horaBrasilia(agora);
+  if (hora < 8 || hora >= 21) return;
+  const limite = new Date(agora.getTime() - DUAS_HORAS_MS).toISOString();
+  const piso = new Date(agora.getTime() - DIA_MS).toISOString();
+  const resultado = await ctx.banco
+    .prepare(
+      `SELECT codigo, origem, telefone, nome, itens, pecas,
+              criada_em, mudou_em, ligada_em, lembrete_em, cupom_em
+       FROM sacolas
+       WHERE telefone IS NOT NULL
+         AND pecas > 0
+         AND lembrete_em IS NULL
+         AND mudou_em <= ? AND mudou_em >= ?
+       ORDER BY mudou_em ASC, criada_em ASC
+       LIMIT 200`,
+    )
+    .bind(limite, piso)
+    .all<Sacola>();
+  const criadoEm = agora.toISOString();
+  let criados = 0;
+  for (const sacola of resultado.results ?? []) {
+    if (criados >= LIMITE_SACOLAS_CICLO) break;
+    if (restantes() <= 0) break;
+    if (!recursoSacolaLigado(ctx.config, sacola.origem)) continue;
+    if (!telefoneNaListaSacola(ctx.config, sacola.telefone)) continue;
+    const chave = `sacola:${sacola.codigo}`;
+    const existente = await ctx.banco
+      .prepare("SELECT 1 AS x FROM avisos WHERE chave = ?")
+      .bind(chave)
+      .first();
+    if (existente) continue;
+    await ctx.banco
+      .prepare(
+        `INSERT INTO avisos
+           (chave, tipo, pedido, origem_id, criado_em, mudou_em, situacao, tentativas, custo)
+         VALUES (?, 'sacola', ?, ?, ?, ?, 'novo', 0, 0)
+         ON CONFLICT(chave) DO NOTHING`,
+      )
+      .bind(chave, sacola.codigo, sacola.codigo, criadoEm, criadoEm)
+      .run();
+    criados++;
+  }
+}
+
+export async function limparSacolasDoCiclo(
+  ctx: Contexto,
+  agora: Date,
+): Promise<void> {
+  const corte = new Date(agora.getTime() - SETE_DIAS_MS).toISOString();
+  await ctx.banco
+    .prepare("DELETE FROM sacolas WHERE mudou_em < ?")
+    .bind(corte)
+    .run();
+}
+
+async function marcarLembreteSacola(
+  ctx: Contexto,
+  codigo: string,
+  agora: Date,
+): Promise<void> {
+  await ctx.banco
+    .prepare(
+      "UPDATE sacolas SET lembrete_em = ? WHERE codigo = ? AND lembrete_em IS NULL",
+    )
+    .bind(agora.toISOString(), codigo)
+    .run();
+}
+
+async function descartarSacola(
+  ctx: Contexto,
+  pendente: PendenteMarketing,
+  codigo: string,
+  agora: Date,
+): Promise<void> {
+  await descartar(ctx, pendente.id, agora);
+  await marcarLembreteSacola(ctx, codigo, agora);
+}
+
+function produtosDaSacola(sacola: Sacola): string {
+  if (sacola.origem === "cadastro") {
+    const pecas = Number(sacola.pecas);
+    return `${pecas} ${pecas === 1 ? "peça" : "peças"}`;
+  }
+  let itens: Checkout["products"] = [];
+  try {
+    const bruto = JSON.parse(sacola.itens);
+    if (Array.isArray(bruto)) {
+      itens = bruto.map((item) => ({
+        name: item?.nome ?? item?.name ?? "",
+        quantity: item?.quantidade ?? item?.quantity,
+      }));
+    }
+  } catch {
+    itens = [];
+  }
+  return formatarProdutos(itens);
+}
+
+function textoSacola(sacola: Sacola, produtos: string): string {
+  const nome = String(sacola.nome ?? "").trim();
+  const saudacao = nome ? `Oi, ${nome}!` : "Oi!";
+  const partes = [
+    `${saudacao} Sua peça (${produtos}) continua na sacola da NBG Store. 🛒`,
+  ];
+  if (sacola.pecas >= 2) {
+    partes.push(
+      "Seu *desconto progressivo* já está no pedido, e no Pix você ganha mais *5% OFF*.",
+    );
+  } else if (sacola.origem === "janelinha") {
+    partes.push(
+      "O cupom *VOLTA5* ainda vale: 5% OFF nela, e soma com 5% OFF no Pix.",
+    );
+  }
+  partes.push("Voltar para a sacola: https://www.nbgstore.com.br/comprar/");
+  partes.push("(Para não receber ofertas, responda SAIR.)");
+  return partes.join("\n\n");
+}
+
+async function conversaAberta(
+  ctx: Contexto,
+  telefone: string,
+  agora: Date,
+): Promise<boolean> {
+  const variantes = variantesTelefone(telefone);
+  if (variantes.length === 0) return false;
+  const marcadores = variantes.map(() => "?").join(",");
+  const resultado = await ctx.banco
+    .prepare(
+      `SELECT ultima_recebida FROM conversas WHERE wa_id IN (${marcadores})`,
+    )
+    .bind(...variantes)
+    .all<{ ultima_recebida: string }>();
+  for (const linha of resultado.results ?? []) {
+    const ultima = lerData(linha.ultima_recebida);
+    if (!ultima) continue;
+    if (agora.getTime() - ultima.getTime() < JANELA_CONVERSA_MS) return true;
+  }
+  return false;
+}
+
+async function enviarTextoSacola(
+  ctx: Contexto,
+  pendente: PendenteMarketing,
+  sacola: Sacola,
+  telefone: string,
+  texto: string,
+  agora: Date,
+): Promise<"processado" | "ignorado"> {
+  const agoraIso = agora.toISOString();
+  const trava = await ctx.banco
+    .prepare(
+      `UPDATE avisos
+       SET situacao = 'enviando', custo = 0, telefone = ?, mudou_em = ?
+       WHERE rowid = ? AND situacao = 'novo'`,
+    )
+    .bind(telefone, agoraIso, pendente.id)
+    .run();
+  if ((trava.meta?.changes ?? 0) !== 1) return "ignorado";
+
+  const to = normalizarTelefone(sacola.telefone) ?? telefone;
+  const url = `https://graph.facebook.com/v27.0/${encodeURIComponent(ctx.config.metaPhoneNumberId)}/messages`;
+  const resposta = await chamarGraph(ctx, url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${ctx.config.metaToken}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to,
+      type: "text",
+      text: { body: texto, preview_url: false },
+    }),
+  });
+
+  if (resposta.tipo === "sem_resposta") {
+    await ctx.banco
+      .prepare(
+        `UPDATE avisos SET situacao = 'incerto', mudou_em = ?
+         WHERE rowid = ? AND situacao = 'enviando'`,
+      )
+      .bind(agoraIso, pendente.id)
+      .run();
+    await notificarIncerteza(ctx, { tipo: "sacola", pedido: pendente.pedido });
+    await marcarLembreteSacola(ctx, sacola.codigo, agora);
+    return "processado";
+  }
+
+  if (resposta.status >= 200 && resposta.status < 300) {
+    const id = resposta.dados?.messages?.[0]?.id;
+    if (typeof id !== "string" || !id.trim()) {
+      await ctx.banco
+        .prepare(
+          `UPDATE avisos SET situacao = 'incerto', mudou_em = ?
+           WHERE rowid = ? AND situacao = 'enviando'`,
+        )
+        .bind(agoraIso, pendente.id)
+        .run();
+      await notificarIncerteza(ctx, { tipo: "sacola", pedido: pendente.pedido });
+      await marcarLembreteSacola(ctx, sacola.codigo, agora);
+      return "processado";
+    }
+    const waBruto = resposta.dados?.contacts?.[0]?.wa_id;
+    const waId =
+      waBruto !== undefined && waBruto !== null && String(waBruto).trim()
+        ? String(waBruto).trim()
+        : to;
+    await ctx.banco
+      .prepare(
+        `UPDATE avisos
+         SET wamid = COALESCE(wamid, ?),
+             telefone = ?,
+             enviado_em = COALESCE(enviado_em, ?),
+             enviado_por = COALESCE(enviado_por, 'automatico'),
+             situacao = 'enviado',
+             custo = 0,
+             mudou_em = ?
+         WHERE rowid = ?`,
+      )
+      .bind(id.trim(), waId, agoraIso, agoraIso, pendente.id)
+      .run();
+    await marcarLembreteSacola(ctx, sacola.codigo, agora);
+    return "processado";
+  }
+
+  const proibidos = [ctx.config.metaToken, to, sacola.telefone ?? ""];
+  const motivo = motivoErroMeta(
+    resposta.dados,
+    `HTTP ${resposta.status}`,
+    proibidos,
+  );
+  if (resposta.status === 429 || resposta.status >= 500) {
+    const tentativas = Number(pendente.tentativas ?? 0) + 1;
+    const alvo = tentativas >= 3 ? "descartado" : "novo";
+    await ctx.banco
+      .prepare(
+        `UPDATE avisos
+         SET situacao = ?, tentativas = ?, motivo = ?, custo = 0, mudou_em = ?
+         WHERE rowid = ? AND situacao = 'enviando'`,
+      )
+      .bind(alvo, tentativas, motivo, agoraIso, pendente.id)
+      .run();
+    if (alvo === "descartado") {
+      await marcarLembreteSacola(ctx, sacola.codigo, agora);
+    }
+    return "processado";
+  }
+  await ctx.banco
+    .prepare(
+      `UPDATE avisos
+       SET situacao = 'falhou', motivo = ?, custo = 0, mudou_em = ?
+       WHERE rowid = ? AND situacao = 'enviando'`,
+    )
+    .bind(motivo, agoraIso, pendente.id)
+    .run();
+  await marcarLembreteSacola(ctx, sacola.codigo, agora);
+  return "processado";
+}
+
+async function entregarSacola(
+  ctx: Contexto,
+  pendente: PendenteMarketing,
+  agora: Date,
+  restantes: () => number,
+): Promise<ResultadoPendente> {
+  const hora = horaBrasilia(agora);
+  if (hora < 8 || hora >= 21) return "ignorado";
+  if (restantes() < 3) return "sem_orcamento";
+
+  const lerAtual = () =>
+    ctx.banco
+      .prepare(
+        `SELECT codigo, origem, telefone, nome, itens, pecas,
+                criada_em, mudou_em, ligada_em, lembrete_em, cupom_em
+         FROM sacolas WHERE codigo = ?`,
+      )
+      .bind(pendente.origem_id)
+      .first<Sacola>();
+
+  let sacola = await lerAtual();
+  if (!sacola) {
+    await descartar(ctx, pendente.id, agora);
+    return "processado";
+  }
+  if (sacola.lembrete_em) {
+    await descartar(ctx, pendente.id, agora);
+    return "processado";
+  }
+  if (!recursoSacolaLigado(ctx.config, sacola.origem)) return "ignorado";
+  if (sacola.pecas <= 0) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+  const telefone = normalizarTelefone(sacola.telefone);
+  if (!telefone) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+  if (!telefoneNaListaSacola(ctx.config, sacola.telefone)) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+  const mudou = lerData(sacola.mudou_em);
+  const criada = lerData(sacola.criada_em);
+  if (!mudou || !criada) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+  const idade = agora.getTime() - mudou.getTime();
+  if (idade < DUAS_HORAS_MS) return "ignorado";
+  if (idade >= DIA_MS) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+  if (await temSaida(ctx, telefone)) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+  if (await houveMarketing48h(ctx, telefone, agora)) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+
+  let pedidos: Pedido[];
+  try {
+    pedidos = await listarPedidosDesde(ctx, criada);
+  } catch (erro) {
+    if (erro instanceof ErroServico && erro.servico === "limite") throw erro;
+    const status = erro instanceof ErroServico ? erro.status : "erro";
+    console.error(`etapa=sacola_pedidos status=${String(status)}`);
+    return "ignorado";
+  }
+  const comprou = pedidos.some((pedido) => {
+    const status = String(pedido.status ?? "").trim().toLowerCase();
+    if (status === "cancelled") return false;
+    if (!telefonesEquivalentes(pedido.contact_phone, sacola.telefone)) {
+      return false;
+    }
+    const criadoPedido = lerData(pedido.created_at);
+    if (!criadoPedido) return false;
+    return criadoPedido.getTime() > criada.getTime();
+  });
+  if (comprou) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+
+  const atual = await lerAtual();
+  if (!atual) {
+    await descartar(ctx, pendente.id, agora);
+    return "processado";
+  }
+  if (
+    atual.lembrete_em ||
+    atual.pecas <= 0 ||
+    !telefonesEquivalentes(atual.telefone, sacola.telefone)
+  ) {
+    await descartarSacola(ctx, pendente, atual.codigo, agora);
+    return "processado";
+  }
+  sacola = atual;
+  const mudouAtual = lerData(sacola.mudou_em);
+  if (!mudouAtual) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+  const idadeAtual = agora.getTime() - mudouAtual.getTime();
+  if (idadeAtual < DUAS_HORAS_MS) return "ignorado";
+  if (idadeAtual >= DIA_MS) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+  if (restantes() < 1) return "sem_orcamento";
+
+  const produtos = produtosDaSacola(sacola);
+  if (!produtos) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+
+  if (await conversaAberta(ctx, telefone, agora)) {
+    const texto = textoSacola(sacola, produtos);
+    return enviarTextoSacola(
+      ctx,
+      pendente,
+      sacola,
+      telefone,
+      texto,
+      agora,
+    );
+  }
+
+  if (
+    sacola.pecas === 1 &&
+    sacola.origem === "cadastro" &&
+    !ctx.config.modeloSemCupom.trim()
+  ) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+
+  if (await tetoAntecipado(ctx, ctx.config.tarifaMarketing, agora)) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    await avisarTeto(ctx, agora);
+    return "processado";
+  }
+
+  const aviso: Aviso = {
+    chave: pendente.chave,
+    tipo: "sacola",
+    pedido: pendente.pedido,
+    telefone,
+    texto: "",
+    origemId: pendente.origem_id,
+    nome: sacola.nome ?? undefined,
+    produtos,
+    linkCheckout: "comprar/",
+    pecas: sacola.pecas,
+    origemSacola: sacola.origem,
+  };
+  const processou = await travarEEnviarMarketing(
+    ctx,
+    aviso,
+    pendente,
+    agora,
+    ctx.config.tarifaMarketing,
+  );
+  if (!processou) return "ignorado";
+  const situacao = await ctx.banco
+    .prepare("SELECT situacao FROM avisos WHERE rowid = ?")
+    .bind(pendente.id)
+    .first<{ situacao: string }>();
+  if (situacao?.situacao && situacao.situacao !== "novo") {
+    await marcarLembreteSacola(ctx, sacola.codigo, agora);
+  }
+  return "processado";
+}
+
 export async function entregarPendenteMarketing(
   ctx: Contexto,
   pendente: PendenteMarketing,
@@ -828,6 +1297,9 @@ export async function entregarPendenteMarketing(
   }
   if (pendente.tipo === "avaliacao") {
     return entregarAvaliacao(ctx, pendente, agora, restantes);
+  }
+  if (pendente.tipo === "sacola") {
+    return entregarSacola(ctx, pendente, agora, restantes);
   }
   return "ignorado";
 }

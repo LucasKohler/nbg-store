@@ -15,6 +15,8 @@ import {
   entregarPendenteMarketing,
   lerAvaliacoesDoCiclo,
   lerCarrinhosDoCiclo,
+  lerSacolasDoCiclo,
+  limparSacolasDoCiclo,
   medirRecuperados,
   type PendenteMarketing,
 } from "./marketing.ts";
@@ -346,8 +348,8 @@ async function entregarPendentes(
        FROM avisos
        WHERE mensagem_id IS NULL
          AND situacao IN ('novo', 'falhou')
-         AND NOT (tipo IN ('carrinho', 'avaliacao') AND situacao = 'falhou')
-       ORDER BY CASE WHEN tipo IN ('carrinho', 'avaliacao') THEN 1 ELSE 0 END ASC,
+         AND NOT (tipo IN ('carrinho', 'avaliacao', 'sacola') AND situacao = 'falhou')
+       ORDER BY CASE WHEN tipo IN ('carrinho', 'avaliacao', 'sacola') THEN 1 ELSE 0 END ASC,
                 tentativas ASC, criado_em ASC, rowid ASC
        LIMIT 200`,
     )
@@ -522,6 +524,20 @@ async function executarCiclo(
       throw new ErroServico("limite", "limite");
     }
     logErro("avaliacoes", statusDoErro(erro));
+  }
+
+  marcarEtapa("sacolas");
+  try {
+    await lerSacolasDoCiclo(ctx, inicio, inicioCiclo, limite.restantes);
+    await limparSacolasDoCiclo(ctx, inicioCiclo);
+  } catch (erro) {
+    if (
+      (erro instanceof ErroServico && erro.servico === "limite") ||
+      limite.excedeu()
+    ) {
+      throw new ErroServico("limite", "limite");
+    }
+    logErro("sacolas", statusDoErro(erro));
   }
 
   if (limite.excedeu() || limite.restantes() === 0) {

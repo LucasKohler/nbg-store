@@ -20,8 +20,14 @@ function lista(env: Ambiente, nome: string): string[] {
     .filter((item) => item.length > 0);
 }
 
+const ORIGENS_LOJA_PADRAO = [
+  "https://www.nbgstore.com.br",
+  "https://nbgstore.com.br",
+];
+
 export function configDeAmbiente(env: Ambiente | undefined): Config {
   const origem = env ?? {};
+  const origensLoja = lista(origem, "ORIGENS_LOJA");
   return {
     entrega: (texto(origem, "ENTREGA", "cartao") || "cartao").toLowerCase(),
     avisosAutomaticos: lista(origem, "AVISOS_AUTOMATICOS"),
@@ -43,6 +49,9 @@ export function configDeAmbiente(env: Ambiente | undefined): Config {
     tetoMarketingMes: numero(origem, "TETO_MARKETING_MES", 30),
     tarifaMarketing: numero(origem, "TARIFA_MARKETING", 0.3217),
     categoriaAvaliacao: texto(origem, "CATEGORIA_AVALIACAO", "utilidade"),
+    modeloSemCupom: texto(origem, "MODELO_SEM_CUPOM"),
+    sacolaTelefones: lista(origem, "SACOLA_TELEFONES"),
+    origensLoja: origensLoja.length > 0 ? origensLoja : ORIGENS_LOJA_PADRAO,
   };
 }
 
