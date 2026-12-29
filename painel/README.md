@@ -5,7 +5,7 @@ Lucro do site por pedido e por peça, e evolução dos posts no YouTube, no Inst
 - Regras e contratos: `painel-lucro/`, `painel-gastos/`, `painel-clientes/`, `painel-visitas/`, `painel-analytics/` e `painel-estatisticas-mcp/`, em `openspec/changes/`
 - Testes: `npm test`, na raiz do repositório
 - Ver com dados inventados: `node painel/previa.ts` e abrir http://localhost:8790 (`--vazio` abre sem dados)
-- Checar os tipos: `npx -p typescript@5 tsc -p painel`
+- Checar os tipos: `npm run typecheck`
 
 ## Como funciona
 

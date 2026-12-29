@@ -59,3 +59,4 @@ jobs:
         if: steps.escopo.outputs.codigo == 'true'
         run: |
           npm test
+          npm run typecheck

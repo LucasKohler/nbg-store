@@ -3,10 +3,12 @@
   "private": true,
   "scripts": {
     "test": "node --test",
+    "typecheck": "tsc --noEmit -p painel",
     "previa": "node tema/previa/servidor.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.1",
-    "twig": "3.0.0"
+    "twig": "3.0.0",
+    "typescript": "5.9.3"
   }
 }
