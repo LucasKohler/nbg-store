@@ -297,11 +297,51 @@
     if (itens.length || Array.isArray(window.LS?.cart?.items)) return itens.reduce((n, i) => n + i.quantidade, 0)
     return Number((contador?.textContent || '').replace(/\D/g, '')) || 0
   }
-  const dadosCliente = () => {
-    if (!lembreteLigado) return null
-    const email = (topo?.dataset.clienteEmail || '').trim()
-    const telefone = (topo?.dataset.clienteTelefone || '').trim()
+  const sacolaVazia = () => {
+    if (!um('[data-nbg-carrinho]')) return false
+    if (itensSacola().length === 0) return true
+    const c = window.LS?.data?.cart
+    return Boolean(c) && Number(c.subtotal) === 0
+  }
+  let cliente = null
+  let clienteBuscado = false
+  let clienteEmCurso = null
+  let clienteRevalidar = false
+  const lerAtributosCliente = (el) => {
+    if (!el) return null
+    const email = (el.dataset.clienteEmail || '').trim()
+    const telefone = (el.dataset.clienteTelefone || '').trim()
+    delete el.dataset.clienteEmail
+    delete el.dataset.clienteTelefone
     return email && telefone ? { email, telefone } : null
+  }
+  const carregarCliente = () => {
+    if (!lembreteLigado) return Promise.resolve(null)
+    if (cliente) return Promise.resolve(cliente)
+    if (clienteBuscado) return Promise.resolve(null)
+    if (clienteEmCurso) return clienteEmCurso
+    const direto = lerAtributosCliente(topo)
+    if (direto) {
+      cliente = direto
+      clienteBuscado = true
+      return Promise.resolve(direto)
+    }
+    if (um('[data-nbg-carrinho]') && !clienteRevalidar) {
+      clienteBuscado = true
+      return Promise.resolve(null)
+    }
+    clienteBuscado = true
+    clienteEmCurso = window.fetch(SACOLA, { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((html) => {
+        if (!html) return null
+        const dados = lerAtributosCliente(um('[data-nbg-topo]', new DOMParser().parseFromString(html, 'text/html')))
+        cliente = dados
+        return dados
+      })
+      .catch(() => null)
+      .finally(() => { clienteEmCurso = null })
+    return clienteEmCurso
   }
   const enviarSacola = (corpo) => {
     if (!servico) return
@@ -315,39 +355,56 @@
     }).catch(() => {})
   }
   const cupomPedido = () => Boolean(lerCodigo(CHAVE_CODIGO, false)?.pedido)
-  const enviarJanelinha = (agora) => {
-    const registro = lerCodigo(CHAVE_CODIGO, Boolean(agora))
+  const enviarJanelinha = (agora, registroDado) => {
+    const registro = registroDado || lerCodigo(CHAVE_CODIGO, Boolean(agora))
     if (!registro) return
     if (!registro.pedido) {
       if (!agora) return
       registro.pedido = true
       guardar(CHAVE_CODIGO, JSON.stringify(registro))
     }
-    enviarSacola({ codigo: registro.codigo, origem: 'janelinha', itens: itensSacola() })
+    enviarSacola({ codigo: registro.codigo, origem: 'janelinha', itens: sacolaVazia() ? [] : itensSacola() })
+    if (!agora || !lembreteLigado || !lerCodigo(CHAVE_CODIGO_CLIENTE, false)) return
+    const zerarCadastro = (dados) => {
+      if (!dados) return
+      const cadastro = lerCodigo(CHAVE_CODIGO_CLIENTE, false)
+      if (cadastro) enviarSacola({ codigo: cadastro.codigo, origem: 'cadastro', itens: [], email: dados.email, telefone: dados.telefone })
+    }
+    if (cliente) zerarCadastro(cliente)
+    else carregarCliente().then(zerarCadastro)
   }
-  const enviarCliente = () => {
-    const dados = dadosCliente()
+  const enviarCliente = (dados, criar = true) => {
     if (!dados) return
-    const registro = lerCodigo(CHAVE_CODIGO_CLIENTE, true)
-    enviarSacola({ codigo: registro.codigo, origem: 'cadastro', itens: itensSacola(), email: dados.email, telefone: dados.telefone })
+    const registro = lerCodigo(CHAVE_CODIGO_CLIENTE, criar)
+    if (!registro) return
+    enviarSacola({ codigo: registro.codigo, origem: 'cadastro', itens: sacolaVazia() ? [] : itensSacola(), email: dados.email, telefone: dados.telefone })
   }
   let timerSacola = 0
   let envioPendente = false
-  const enviarMudanca = () => {
+  const enviarMudanca = (somenteExistentes = false) => {
     envioPendente = false
     clearTimeout(timerSacola)
     timerSacola = 0
-    if (cupomPedido()) enviarJanelinha(false)
-    else if (dadosCliente()) enviarCliente()
+    if (cupomPedido()) {
+      if (janelaLigada) enviarJanelinha(false)
+      return
+    }
+    if (!lembreteLigado) return
+    if (somenteExistentes && !lerCodigo(CHAVE_CODIGO_CLIENTE, false)) return
+    const criar = !somenteExistentes
+    if (cliente) { enviarCliente(cliente, criar); return }
+    carregarCliente().then((dados) => { if (dados) enviarCliente(dados, criar) })
   }
-  const agendarMudanca = () => {
-    if (!cupomPedido() && !dadosCliente()) return
+  const agendarMudanca = (somenteExistentes = false) => {
+    if (cupomPedido()) {
+      if (!janelaLigada) return
+    } else if (!lembreteLigado) return
     clearTimeout(timerSacola)
-    const naSacola = Boolean(um('[data-nbg-carrinho]'))
     // Na página da sacola, esvaziar recarrega a página: o envio sai antes disso
-    const vazia = naSacola && itensSacola().length === 0
+    const vazia = sacolaVazia()
     envioPendente = true
-    timerSacola = setTimeout(enviarMudanca, vazia ? 0 : 2000)
+    if (lembreteLigado && !cliente && !clienteBuscado) carregarCliente()
+    timerSacola = setTimeout(() => enviarMudanca(somenteExistentes), vazia ? 0 : 2000)
   }
   addEventListener('pagehide', () => { if (envioPendente) enviarMudanca() })
   let janelaVistaNaPagina = false
@@ -361,10 +418,14 @@
     guardar(CHAVE_VISTA, String(Date.now()))
   }
   let animacaoAdicao = null
-  let adicionando = false
+  let adicionando = 0
+  let timerAdicao = 0
   let janelaPendente = false
   let janelaCupom = null
   let focoAntes = null
+  let botaoAdicao = null
+  let janelaAntes = -1
+  let janelaQtd = 0
   let timerJanela = 0
   const dialogoAberto = () => Boolean(um('dialog[open]'))
   const abrirJanela = () => {
@@ -372,7 +433,7 @@
     const registro = lerCodigo(CHAVE_CODIGO, true)
     const texto = encodeURIComponent(`Oi! Quero meu cupom da NBG Store. Sacola: ${registro.codigo}`)
     janelaCupom?.remove()
-    focoAntes = document.activeElement
+    focoAntes = botaoAdicao?.isConnected ? botaoAdicao : document.activeElement
     const janela = criar('dialog', 'n-cupom-janela')
     janela.setAttribute('aria-labelledby', 'n-cupom-titulo')
     const cabeca = criar('div', 'n-cupom-topo')
@@ -390,15 +451,21 @@
     link.target = '_blank'
     link.rel = 'noopener'
     link.addEventListener('click', () => {
-      enviarJanelinha(true)
+      enviarJanelinha(true, registro)
       janela.close()
     })
     const nao = criar('button', 'n-cupom-nao', 'Agora não')
     nao.type = 'button'
     nao.dataset.nbgFecha = ''
-    const miudo = criar('p', 'n-cupom-miudo', 'Ao pedir o cupom, você aceita receber ofertas e lembretes da NBG Store pelo WhatsApp. Válido para 1 peça, desconto de até R$ 6,25.')
+    const miudo = criar('p', 'n-cupom-miudo', 'Ao pedir o cupom, você aceita receber ofertas e lembretes da NBG Store pelo WhatsApp. Válido para 1 peça, 1 uso por cliente, desconto de até R$ 6,25.')
     janela.append(cabeca, titulo, chamada, link, nao, miudo)
-    janela.addEventListener('click', (e) => { if (e.target === janela) janela.close() })
+    janela.addEventListener('click', (e) => {
+      if (e.target !== janela) return
+      const r = janela.getBoundingClientRect()
+      const dentro = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+      e.stopPropagation()
+      if (!dentro) janela.close()
+    })
     janela.addEventListener('close', () => {
       if (focoAntes && focoAntes.isConnected) focoAntes.focus({ preventScroll: true })
       focoAntes = null
@@ -413,7 +480,8 @@
     timerJanela = 0
     if (!janelaLigada || !numero || um('[data-nbg-carrinho]')) return
     if (janelaVista() || dialogoAberto()) return
-    if (adicionando || animacaoAdicao) { janelaPendente = true; return }
+    if (adicionando > 0 || animacaoAdicao) { janelaPendente = true; return }
+    if (janelaAntes !== 0 || janelaQtd !== 1) return
     const quantidade = quantidadeSacola()
     if (quantidade === 1) { abrirJanela(); return }
     if (quantidade > 1) return
@@ -424,10 +492,12 @@
   document.addEventListener('cart.updated', () => {
     agendarMudanca()
     if (!janelaLigada || !numero || um('[data-nbg-carrinho]')) return
-    if (adicionando) {
+    if (adicionando > 0) {
       janelaPendente = true
-      setTimeout(() => {
-        if (adicionando && !animacaoAdicao) { adicionando = false; tentarJanela() }
+      clearTimeout(timerAdicao)
+      timerAdicao = setTimeout(() => {
+        timerAdicao = 0
+        if (adicionando > 0 && !animacaoAdicao) { adicionando = 0; tentarJanela() }
       }, 1000)
       return
     }
@@ -436,6 +506,8 @@
 
   const comprar = (caixa, produto, botao, { quantidade = 1, img } = {}) => {
     if (botao.nOcupado) return
+    const antes = quantidadeSacola()
+    botaoAdicao = botao
     const escolha = escolhas(caixa, produto)
     const form = criar('form')
     form.method = 'post'
@@ -457,8 +529,10 @@
     solto.append(form)
     if (typeof window.LS?.addToCartEnhanced !== 'function') { form.submit(); return }
 
-    adicionando = true
+    adicionando++
     janelaPendente = false
+    janelaAntes = -1
+    janelaQtd = 0
     const rotulo = botao.innerHTML
     botao.nOcupado = true
     botao.setAttribute('aria-busy', 'true')
@@ -467,14 +541,17 @@
     const terminar = (certo) => {
       if (acabou) return
       acabou = true
-      adicionando = false
+      adicionando = Math.max(0, adicionando - 1)
       clearTimeout(limite)
+      clearTimeout(timerAdicao)
+      timerAdicao = 0
       botao.removeAttribute('aria-busy')
       const recado = um('.alert', form)?.textContent.trim()
       setTimeout(() => form.remove(), 0)
       const voltar = () => { botao.nOcupado = false; botao.classList.remove('n-feito'); botao.innerHTML = rotulo }
       if (!certo) {
         janelaPendente = false
+        if (botaoAdicao === botao) botaoAdicao = null
         voltar()
         tremer(botao)
         avisar(recado || 'Não deu para adicionar. Essa variação pode ter esgotado.')
@@ -483,6 +560,8 @@
       botao.classList.add('n-feito')
       botao.textContent = 'Adicionado ✓'
       setTimeout(voltar, 1900)
+      janelaAntes = antes
+      janelaQtd = quantidade
       if (um('[data-nbg-carrinho]')) { location.reload(); return }
       agendarMudanca()
       const animacao = voar(img).then(pulsar)
@@ -914,6 +993,8 @@
     pintarMeta(pago)
   }).observe(cep, { childList: true, characterData: true, subtree: true })
   const tinhaItens = Boolean(um('[data-nbg-carrinho] .n-citem'))
+  // Abrir a sacola conta como mudança: cobre a sugestão adicionada com recarregamento
+  if (um('[data-nbg-carrinho]')) agendarMudanca(sacolaVazia())
   // Cupom VOLTA5 vale só para sacola de 1 peça; com 2 ou mais, tira o cupom e avisa
   const CUPOM_UMA_PECA = 'VOLTA5'
   const caixaCupom = um('[data-nbg-carrinho] [data-store="coupon-input"]')
@@ -994,6 +1075,10 @@
   for (const nome of ['pageswap', 'pagereveal']) addEventListener(nome, (e) => { e.viewTransition?.ready.catch(() => {}); e.viewTransition?.finished.catch(() => {}) })
   addEventListener('pageshow', (e) => {
     if (!e.persisted) return
+    cliente = null
+    clienteBuscado = false
+    clienteEmCurso = null
+    clienteRevalidar = true
     if (marcada) marcada.style.viewTransitionName = ''
     if (um('[data-nbg-palco]')) um('[data-nbg-palco]').style.viewTransitionName = 'n-peca'
   })

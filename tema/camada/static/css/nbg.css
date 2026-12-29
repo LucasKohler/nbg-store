@@ -799,6 +799,7 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
 @media (min-width:900px){.n-cupom-janela h2{font-size:32px}}
 .n-cupom-texto{font-size:16px;margin-bottom:18px}
 .n-cupom-janela .n-btn{width:100%;min-height:56px;margin-top:4px;white-space:normal}
+.n-cupom-janela .n-btn:focus-visible{outline-offset:-3px}
 .n-cupom-nao{width:100%;min-height:44px;font-size:15px;font-weight:700;text-decoration:underline;color:var(--muted);margin-top:8px}
 .n-cupom-miudo{font-size:13px;color:var(--muted);line-height:1.4;margin-top:14px}
 .n-folha-topo{display:flex;gap:14px;align-items:flex-start}

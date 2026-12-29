@@ -176,10 +176,10 @@ test('a página de entrar mostra o formulário de entrar', () => {
 test('opções da janelinha de cupom, atributos do topo e aviso do cadastro', () => {
   const config = Object.fromEntries(PAINEL.settings.map((c) => [c.id, c]))
   assert.equal(config.nbg_janela_cupom.label, 'Mostrar a janelinha de cupom na primeira peça da sacola')
-  assert.equal(config.nbg_janela_cupom.setting_type, 'checkbox')
+  assert.equal(config.nbg_janela_cupom.setting_type, 'toggle')
   assert.equal(config.nbg_janela_cupom.default, false)
   assert.equal(config.nbg_lembrete_sacola.label, 'Avisar o serviço de WhatsApp sobre a sacola de cliente logado')
-  assert.equal(config.nbg_lembrete_sacola.setting_type, 'checkbox')
+  assert.equal(config.nbg_lembrete_sacola.setting_type, 'toggle')
   assert.equal(config.nbg_lembrete_sacola.default, false)
   assert.equal(config.nbg_servico_whatsapp.label, 'Endereço do serviço de WhatsApp')
   assert.equal(config.nbg_servico_whatsapp.default, 'https://nbg-whatsapp.lucaskohler.workers.dev')
@@ -196,11 +196,14 @@ test('opções da janelinha de cupom, atributos do topo e aviso do cadastro', ()
   assert.match(ligado, /data-janela="1"/)
   assert.match(ligado, /data-lembrete="1"/)
   assert.match(ligado, /data-servico="https:\/\/servico\.teste"/)
-  const email = ligado.match(/data-cliente-email="([^"]*)"/)?.[1]
+  // Página inicial vem de cache público: e-mail e telefone só saem na página da sacola
+  assert.doesNotMatch(ligado, /data-cliente-email|data-cliente-telefone/)
+  const sacola = pagina('cart', { settings: { nbg_janela_cupom: true, nbg_lembrete_sacola: true }, customer: cliente })
+  const email = sacola.match(/data-cliente-email="([^"]*)"/)?.[1]
   assert.ok(email && !email.includes('"') && email.includes('&quot;'), 'e-mail escapado no atributo')
-  assert.match(ligado, /data-cliente-telefone="[^"]+"/)
-  assert.doesNotMatch(pagina('home', { settings: { nbg_lembrete_sacola: true }, customer: { email: 'a@b.com' } }), /data-cliente/)
-  assert.doesNotMatch(pagina('home', { settings: {}, customer: cliente }), /data-cliente/)
+  assert.match(sacola, /data-cliente-telefone="[^"]+"/)
+  assert.doesNotMatch(pagina('cart', { settings: { nbg_lembrete_sacola: true }, customer: { email: 'a@b.com' } }), /data-cliente/)
+  assert.doesNotMatch(pagina('cart', { settings: {}, customer: cliente }), /data-cliente/)
 
   const aviso = 'Ao informar seu telefone, você concorda em receber mensagens da NBG Store pelo WhatsApp sobre seu pedido e ofertas.'
   assert.ok(pagina('account/register').includes(aviso))

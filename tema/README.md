@@ -92,7 +92,7 @@ As etiquetas do produto mudam o visual:
 
 ## Janelinha de cupom e lembrete no WhatsApp
 
-Com "Mostrar a janelinha de cupom" ligada, a primeira peça da sacola abre o convite de 5% OFF uma vez a cada 30 dias; "Avisar o serviço de WhatsApp" liga o envio da sacola de cliente logado (e-mail e telefone só vão no atributo da página, nada fica guardado no navegador). O serviço é configurado pelo endereço em Configurações do tema → NBG.
+Com "Mostrar a janelinha de cupom" ligada, a primeira peça da sacola abre o convite de 5% OFF uma vez a cada 30 dias; "Avisar o serviço de WhatsApp" liga o envio da sacola de cliente logado. E-mail e telefone do cliente só saem no atributo da página da sacola (que não tem cache); nas outras páginas, na primeira mudança da sacola o script busca a sacola uma vez, lê os atributos, os tira do DOM e guarda só em memória, nada no navegador. O serviço é configurado pelo endereço em Configurações do tema → NBG.
 
 A loja falsa da prévia imita a real: `LS.cart.items` traz `id`, `item_id`, `name` e `quantity` (nada em `LS.data.cart`), o evento `cart.updated` chega antes da lista e do contador, e na página da sacola a lista fica parada até recarregar (ali valem as linhas `.n-citem`).
 

@@ -12,19 +12,31 @@ let itens = []
 let proximoItem = 1
 const sacolas = []
 
+const SIM = ['cupom', 'lembrete', 'cliente', 'email', 'telefone', 'zap', 'servico', 'sem-itens-ls']
 const opcoesPrevia = (url, req) => {
   const q = url.searchParams
+  const cookies = {}
+  for (const parte of (req.headers.cookie || '').split(';')) {
+    const i = parte.indexOf('=')
+    if (i < 0) continue
+    const nome = parte.slice(0, i).trim()
+    if (nome === 'nbg-sim') try { Object.assign(cookies, JSON.parse(decodeURIComponent(parte.slice(i + 1).trim()))) } catch {}
+  }
+  const sim = { ...cookies }
+  for (const k of SIM) if (q.has(k)) sim[k] = q.get(k)
+  const cookie = SIM.some((k) => q.has(k)) ? `nbg-sim=${encodeURIComponent(JSON.stringify(sim))}; Path=/; SameSite=Lax` : ''
   const settings = { nbg_servico_whatsapp: `http://${req.headers.host || 'localhost'}` }
-  if (q.has('cupom')) settings.nbg_janela_cupom = q.get('cupom') !== '0' && q.get('cupom') !== 'false'
-  if (q.has('lembrete')) settings.nbg_lembrete_sacola = q.get('lembrete') !== '0' && q.get('lembrete') !== 'false'
-  const servico = q.get('servico')
+  const ligado = (v) => v !== '0' && v !== 'false'
+  if ('cupom' in sim) settings.nbg_janela_cupom = ligado(sim.cupom)
+  if ('lembrete' in sim) settings.nbg_lembrete_sacola = ligado(sim.lembrete)
+  const servico = sim.servico
   if (servico === 'fora') settings.nbg_servico_whatsapp = 'https://nbg-servico-fora.invalid'
   else if (servico != null && servico !== 'previa') settings.nbg_servico_whatsapp = servico
   const op = { settings }
-  if (q.has('cliente')) op.customer = q.get('cliente') === '0' ? null : { email: q.get('email') || 'cliente@exemplo.com', phone: q.get('telefone') || '55 11 99999-9999' }
-  if (q.has('zap')) op.loja = { whatsapp: q.get('zap') }
-  if (q.get('sem-itens-ls') === '1') op.semLsItens = true
-  return op
+  if ('cliente' in sim) op.customer = sim.cliente === '0' ? null : { email: sim.email || 'cliente@exemplo.com', phone: sim.telefone || '55 11 99999-9999' }
+  if ('zap' in sim) op.loja = { whatsapp: sim.zap }
+  if (sim['sem-itens-ls'] === '1') op.semLsItens = true
+  return { op, cookie }
 }
 
 const mudar = (f) => {
@@ -46,7 +58,8 @@ const servidor = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x')
     const caminho = decodeURIComponent(url.pathname)
-    const previa = opcoesPrevia(url, req)
+    const { op: previa, cookie } = opcoesPrevia(url, req)
+    if (cookie) res.setHeader('set-cookie', cookie)
     const html = (nome, op, codigo = 200) => { res.writeHead(codigo, { 'content-type': 'text/html; charset=utf-8' }); res.end(pagina(nome, { itens, ...previa, ...op })) }
     if (caminho === '/loja-falsa.js' || caminho.startsWith('/static/')) {
       const raiz = caminho === '/loja-falsa.js' ? aqui : join(CAMADA, 'static')

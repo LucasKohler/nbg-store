@@ -17,7 +17,9 @@ before(async () => {
 after(async () => { await chrome?.close(); servidor?.kill() })
 
 const abrir = async (t, caminho, op = {}) => {
-  const contexto = await chrome.newContext({ viewport: { width: 1440, height: 900 }, ...op })
+  const { init, ...opcoes } = op
+  const contexto = await chrome.newContext({ viewport: { width: 1440, height: 900 }, ...opcoes })
+  if (init) await contexto.addInitScript(init)
   // As fontes não importam aqui, e o teste não depende da internet
   await contexto.route((u) => u.hostname !== 'localhost', (r) => r.abort())
   const p = await contexto.newPage()
@@ -534,7 +536,7 @@ test('janelinha de cupom abre com 1 peça, não com 2, e mostra o conteúdo comb
   assert.equal(await p.locator('.n-cupom-texto').textContent(), 'Receba o cupom no seu WhatsApp. Ele ainda soma com os 5% do Pix.')
   assert.equal(await p.locator('.n-cupom-janela .n-btn').textContent(), 'Receber cupom no WhatsApp')
   assert.equal(await p.locator('.n-cupom-nao').textContent(), 'Agora não')
-  assert.equal(await p.locator('.n-cupom-miudo').textContent(), 'Ao pedir o cupom, você aceita receber ofertas e lembretes da NBG Store pelo WhatsApp. Válido para 1 peça, desconto de até R$ 6,25.')
+  assert.equal(await p.locator('.n-cupom-miudo').textContent(), 'Ao pedir o cupom, você aceita receber ofertas e lembretes da NBG Store pelo WhatsApp. Válido para 1 peça, 1 uso por cliente, desconto de até R$ 6,25.')
   assert.equal(await p.locator('.n-cupom-janela').getAttribute('aria-labelledby'), 'n-cupom-titulo')
   assert.deepEqual(await p.locator('.n-cupom-janela .n-btn').getAttribute('class'), 'n-btn n-btn-buy n-pixel-step')
   assert.ok(await janela.evaluate((d) => d.open))
@@ -606,8 +608,8 @@ test('cliente logado: lembrete envia com e-mail e telefone; deslogado não tem e
   await sacolaCom(t, [])
   const p = await abrir(t, '/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
   const topo = p.locator('[data-nbg-topo]')
-  assert.equal(await topo.getAttribute('data-cliente-email'), 'cliente@exemplo.com')
-  assert.equal(await topo.getAttribute('data-cliente-telefone'), '55 11 99999-9999')
+  assert.equal(await topo.getAttribute('data-cliente-email'), null)
+  assert.equal(await topo.getAttribute('data-cliente-telefone'), null)
   const enviados = await capturarSacola(p)
   await adicionarNoHero(p, 1)
   await esperarEnvio(enviados, 1)
@@ -815,6 +817,267 @@ test('janelinha: espera os itens chegarem e para de tentar depois de 2 s', async
   await p2.locator('.n-hero [data-nbg-add]').click()
   await p2.waitForTimeout(2600)
   assert.equal(await p2.locator('.n-cupom-janela').count(), 0)
+})
+
+test('lembrete: dados do cliente só na sacola, buscados uma vez e apagados do DOM', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const buscas = []
+  p.on('request', (r) => { if (r.method() === 'GET' && new URL(r.url()).pathname === '/comprar/') buscas.push(r) })
+  const topo = p.locator('[data-nbg-topo]')
+  assert.equal(await topo.getAttribute('data-cliente-email'), null)
+  assert.equal(await topo.getAttribute('data-cliente-telefone'), null)
+  const enviados = await capturarSacola(p)
+  await adicionarNoHero(p, 1)
+  await esperarEnvio(enviados, 1)
+  assert.equal(buscas.length, 1)
+  assert.equal(enviados[0].origem, 'cadastro')
+  assert.equal(enviados[0].email, 'cliente@exemplo.com')
+  assert.equal(await topo.getAttribute('data-cliente-email'), null)
+  // Próxima mudança reaproveita a memória: não busca de novo
+  await p.evaluate(() => {
+    window.LS.cart.items = [{ id: 1, item_id: 1, name: 'Camiseta Oversized Doom', quantity: 2 }]
+    document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} }))
+  })
+  await esperarEnvio(enviados, 2)
+  assert.equal(buscas.length, 1)
+  // pageshow persistido esquece os dados e busca de novo quando precisar
+  await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await p.evaluate(() => document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} })))
+  await esperarEnvio(enviados, 3)
+  assert.equal(buscas.length, 2)
+
+  // Sem cliente logado: busca uma vez para saber, não envia nada e não repete
+  await sacolaCom(t, [])
+  const p2 = await abrir(t, '/?lembrete=1&cliente=0&servico=previa', { reducedMotion: 'reduce' })
+  const buscas2 = []
+  p2.on('request', (r) => { if (r.method() === 'GET' && new URL(r.url()).pathname === '/comprar/') buscas2.push(r) })
+  const enviados2 = await capturarSacola(p2)
+  await adicionarNoHero(p2, 1)
+  await p2.waitForTimeout(2300)
+  assert.equal(buscas2.length, 1)
+  assert.deepEqual(enviados2, [])
+  await p2.evaluate(() => {
+    window.LS.cart.items = [{ id: 1, item_id: 1, name: 'Camiseta Oversized Doom', quantity: 2 }]
+    document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} }))
+  })
+  await p2.waitForTimeout(2300)
+  assert.equal(buscas2.length, 1)
+  assert.deepEqual(enviados2, [])
+})
+
+test('cupom: quem pede logado zera a sacola cadastro e depois só atualiza a janelinha', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await adicionarNoHero(p, 1)
+  await p.locator('.n-cupom-janela').waitFor({ state: 'visible' })
+  await esperarEnvio(enviados, 1)
+  assert.equal(enviados[0].origem, 'cadastro')
+  const cadastro = enviados[0].codigo
+  const link = p.locator('.n-cupom-janela a.n-btn')
+  const codigo = new URL(await link.getAttribute('href')).searchParams.get('text').match(/Sacola: ([A-Z2-9]{12})$/)?.[1]
+  await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()))
+  await link.click()
+  await esperarEnvio(enviados, 3)
+  const janelinha = enviados.find((e) => e.origem === 'janelinha')
+  assert.equal(janelinha.codigo, codigo)
+  assert.deepEqual(janelinha.itens, [{ nome: 'Camiseta Oversized Doom', quantidade: 1 }])
+  const zerado = enviados[2]
+  assert.deepEqual(zerado, { codigo: cadastro, origem: 'cadastro', itens: [], email: 'cliente@exemplo.com', telefone: '55 11 99999-9999' })
+  await p.evaluate(() => {
+    window.LS.cart.items = [{ id: 1, item_id: 1, name: 'Camiseta Oversized Doom', quantity: 2 }]
+    document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} }))
+  })
+  await esperarEnvio(enviados, 4)
+  await p.waitForTimeout(150)
+  assert.equal(enviados.length, 4)
+  assert.equal(enviados[3].origem, 'janelinha')
+  assert.deepEqual(enviados[3].itens, [{ nome: 'Camiseta Oversized Doom', quantidade: 2 }])
+  assert.equal(enviados.filter((e) => e.origem === 'cadastro').length, 2)
+})
+
+test('janelinha: toque no espaço branco de dentro não fecha, só fora do retângulo', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await adicionarNoHero(p, 1)
+  const janela = p.locator('.n-cupom-janela')
+  await janela.waitFor({ state: 'visible' })
+  const caixa = await janela.boundingBox()
+  await p.mouse.click(caixa.x + 10, caixa.y + caixa.height / 2)
+  assert.equal(await janela.evaluate((d) => d.open), true)
+  await p.mouse.click(Math.max(1, caixa.x - 20), Math.max(1, caixa.y - 20))
+  await espera(p, () => !document.querySelector('.n-cupom-janela')?.open)
+})
+
+test('janelinha: toque envia o mesmo código do link mesmo com localStorage bloqueado', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', {
+    reducedMotion: 'reduce',
+    init: () => { Storage.prototype.setItem = () => { throw new Error('bloqueado') } }
+  })
+  const enviados = await capturarSacola(p)
+  await adicionarNoHero(p, 1)
+  const janela = p.locator('.n-cupom-janela')
+  await janela.waitFor({ state: 'visible' })
+  const link = janela.locator('a.n-btn')
+  const href = await link.getAttribute('href')
+  const codigo = new URL(href).searchParams.get('text').match(/Sacola: ([A-Z2-9]{12})$/)?.[1]
+  await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()))
+  await link.click()
+  await esperarEnvio(enviados, 1)
+  assert.equal(enviados[0].codigo, codigo)
+})
+
+test('sacola: última peça com linha ainda em 1 e subtotal 0 envia lista vazia, também no pagehide', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p = await abrir(t, '/comprar/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await p.evaluate(() => {
+    document.addEventListener('cart.updated', () => {
+      const campo = document.querySelector('.js-cart-quantity-input')
+      sessionStorage.setItem('__evento', JSON.stringify({ campo: campo?.value, linha: Boolean(document.querySelector('.n-citem')), subtotal: window.LS.data.cart.subtotal }))
+    }, { once: true })
+  })
+  await Promise.all([
+    p.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+    p.locator('.js-cart-item-remove').first().click()
+  ])
+  await esperarEnvio(enviados, 1)
+  for (let i = 0; i < 100 && !enviados.some((e) => e.origem === 'cadastro' && e.itens.length === 0); i++) await p.waitForTimeout(20)
+  assert.ok(enviados.some((e) => e.origem === 'cadastro' && e.itens.length === 0))
+  assert.deepEqual(JSON.parse(await p.evaluate(() => sessionStorage.getItem('__evento'))), { campo: '1', linha: true, subtotal: 0 })
+
+  // pagehide antes do temporizador também manda vazio
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p2 = await abrir(t, '/comprar/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados2 = await capturarSacola(p2)
+  await p2.evaluate(() => {
+    window.LS.data.cart = { ...window.LS.data.cart, subtotal: 0 }
+    document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} }))
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+  })
+  await esperarEnvio(enviados2, 1)
+  assert.deepEqual(enviados2[0].itens, [])
+})
+
+test('sacola: abrir a página agenda envio e cobre sugestão adicionada com recarregamento', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p = await abrir(t, '/comprar/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await p.locator('.n-up-card [data-nbg-add]').first().click()
+  await p.locator('.n-folha [data-opcao=G]').click()
+  await p.locator('.n-folha .n-btn-buy').click()
+  for (let i = 0; i < 300 && !enviados.some((e) => Array.isArray(e.itens) && e.itens.length === 2); i++) await p.waitForTimeout(20)
+  assert.ok(enviados.some((e) => Array.isArray(e.itens) && e.itens.length === 2), JSON.stringify(enviados))
+})
+
+test('janelinha: antes 0 e 1 peça; antes 1 com lista atrasada não abre', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/produtos/oversized-scorpion/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await p.locator('.n-buybox [data-opcao=G]').click()
+  await p.locator('[data-qtd="1"]').click()
+  await p.locator('.n-buybox [data-nbg-add]').click()
+  await p.waitForTimeout(1200)
+  assert.equal(await p.locator('.n-cupom-janela').count(), 0)
+
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p2 = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await p2.evaluate(() => {
+    const original = window.LS.addToCartEnhanced
+    window.LS.addToCartEnhanced = (form, a, b, c, d, certo, erro) => original(form, a, b, c, d, () => {
+      const novos = window.LS.cart.items
+      window.LS.cart.items = [{ id: 1, item_id: 1, name: 'Camiseta Oversized Doom', quantity: 1 }]
+      certo()
+      setTimeout(() => { window.LS.cart.items = novos }, 700)
+    }, erro)
+  })
+  await p2.locator('.n-hero [data-opcao=G]').click()
+  await p2.locator('.n-hero [data-nbg-add]').click()
+  await p2.waitForTimeout(1300)
+  assert.equal(await p2.locator('.n-cupom-janela').count(), 0)
+})
+
+test('janelinha: foco visível do botão principal fica por dentro do recorte', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await adicionarNoHero(p, 1)
+  const janela = p.locator('.n-cupom-janela')
+  await janela.waitFor({ state: 'visible' })
+  await p.waitForTimeout(500)
+  // Foco por teclado de verdade, para casar :focus-visible
+  await p.locator('.n-cupom-x').focus()
+  await p.keyboard.press('Tab')
+  await p.waitForTimeout(100)
+  const foco = await p.evaluate(() => {
+    const b = document.querySelector('.n-cupom-janela .n-btn')
+    const cs = getComputedStyle(b)
+    return { ativo: document.activeElement === b, visivel: b.matches(':focus-visible'), offset: parseFloat(cs.outlineOffset), estilo: cs.outlineStyle, largura: parseFloat(cs.outlineWidth) }
+  })
+  assert.equal(foco.ativo, true)
+  assert.equal(foco.visivel, true)
+  assert.notEqual(foco.estilo, 'none')
+  assert.ok(foco.largura > 0)
+  assert.ok(foco.offset < 0, JSON.stringify(foco))
+})
+
+test('janelinha: dois pedidos em andamento seguram a abertura e cancelam o tempo de 1 s', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/camisetas/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await p.evaluate(() => {
+    const itens = [
+      { id: 1, item_id: 1, name: 'Camiseta Oversized Doom', quantity: 1 },
+      { id: 2, item_id: 2, name: 'Camiseta Oversized Ciclope', quantity: 1 }
+    ]
+    let n = 0
+    window.LS.addToCartEnhanced = (form, a, b, c, d, certo) => {
+      const meu = n++
+      setTimeout(() => {
+        window.LS.cart.items = itens.slice(0, meu + 1)
+        window.LS.data.cart = { ...window.LS.data.cart, subtotal: 12500 * (meu + 1) }
+        document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} }))
+        certo()
+      }, meu === 0 ? 100 : 900)
+    }
+    const cards = [...document.querySelectorAll('.n-pcard')]
+    for (const card of cards.slice(0, 2)) {
+      card.querySelector('[data-opcao=G]').click()
+      card.querySelector('[data-nbg-add]').click()
+    }
+  })
+  await p.waitForTimeout(400)
+  assert.equal(await p.locator('.n-cupom-janela').count(), 0)
+  await p.waitForTimeout(1000)
+  assert.equal(await p.locator('.n-cupom-janela').count(), 0)
+})
+
+test('janelinha: fechar devolve o foco ao botão que adicionou, mesmo vindo da folha', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await p.locator('.n-hero [data-nbg-add]').click()
+  await p.locator('.n-folha [data-opcao=G]').click()
+  await p.locator('.n-folha .n-btn-buy').click()
+  await p.locator('.n-cupom-janela').waitFor({ state: 'visible' })
+  await p.keyboard.press('Escape')
+  await espera(p, () => !document.querySelector('.n-cupom-janela')?.open)
+  assert.equal(await p.evaluate(() => document.activeElement?.matches('.n-hero [data-nbg-add]')), true)
+})
+
+test('janelinha desligada depois do pedido não envia mais atualização janelinha', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await adicionarNoHero(p, 1)
+  const janela = p.locator('.n-cupom-janela')
+  await janela.waitFor({ state: 'visible' })
+  const link = janela.locator('a.n-btn')
+  await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()))
+  await link.click()
+  await esperarEnvio(enviados, 1)
+  await p.goto(`${B}/?cupom=0&servico=previa`)
+  await adicionarNoHero(p, 2)
+  await p.waitForTimeout(2300)
+  assert.equal(enviados.length, 1)
 })
 
 test('aviso de WhatsApp aparece só na página de criar conta', async (t) => {

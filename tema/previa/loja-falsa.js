@@ -32,11 +32,13 @@ document.addEventListener('click', async (e) => {
     const passo = e.target.closest('.js-cart-quantity-plus') ? 1 : e.target.closest('.js-cart-quantity-minus') ? -1 : 0
     const tirar = e.target.closest('.js-cart-item-remove')
     if (!passo && !tirar) return
-    campo.value = tirar ? 0 : Math.max(0, Number(campo.value) + passo)
-    const r = await mandar({ mudar: item.dataset.itemId, quantidade: campo.value })
+    const novo = tirar ? 0 : Math.max(0, Number(campo.value) + passo)
+    if (novo > 0) campo.value = novo
+    const r = await mandar({ mudar: item.dataset.itemId, quantidade: novo })
+    // Como na loja: ao tirar a última peça, o evento chega com a linha e o campo ainda em 1 e o subtotal já em 0
     atualizar(r)
     // A linha removida sai um pouco depois do evento
-    if (campo.value === '0') setTimeout(() => item.remove(), 80)
+    if (novo === 0) { campo.value = 0; setTimeout(() => item.remove(), 80) }
   }
   if (e.target.closest('.js-calculate-shipping')) {
     const caixa = e.target.closest('[data-store="shipping-calculator"]')
