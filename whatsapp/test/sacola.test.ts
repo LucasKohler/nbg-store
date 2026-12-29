@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { rodarCiclo } from "../src/ciclo.ts";
 import { tratar } from "../src/index.ts";
+import { gastoMarketingMes, TEXTO_SAIDA } from "../src/marketing.ts";
 import type { Contexto } from "../src/tipos.ts";
 import {
   criarAmbiente,
@@ -10,6 +11,7 @@ import {
   criarPedido,
   definirEstado,
   lerEstadoBanco,
+  requisicaoMeta,
   servirNuvemshopMarketing,
   servirTelegram,
   type Chamada,
@@ -190,8 +192,8 @@ function prepararSacola(
     checkouts: [],
   });
   const graph = servirGraph(amb);
-  servirTelegram(amb.rede);
-  return { graph, nuvemshop };
+  const telegram = servirTelegram(amb.rede);
+  return { graph, nuvemshop, telegram };
 }
 
 function parametrosBody(corpo: any): string[] {
@@ -382,7 +384,7 @@ test("sacola: código inválido, itens acima de 30 e quantidade fora de 1 a 99 n
   );
 });
 
-test("sacola: janelinha ignora telefone e e-mail vindos do corpo e guarda itens e peças", async () => {
+test("sacola: janelinha ignora telefone, e-mail e nome vindos do corpo e guarda itens e peças", async () => {
   const amb = ambienteSacola();
   const resposta = await postarSacola(amb, {
     codigo: CODIGO,
@@ -403,7 +405,7 @@ test("sacola: janelinha ignora telefone e e-mail vindos do corpo e guarda itens 
   assert.ok(sacola);
   assert.equal(sacola.origem, "janelinha");
   assert.equal(sacola.telefone, null);
-  assert.equal(sacola.nome, "Maria Silva");
+  assert.equal(sacola.nome, null);
   assert.equal(sacola.pecas, 3);
   assert.deepEqual(JSON.parse(sacola.itens), [
     { nome: "Oversized Scorpion P", quantidade: 2 },
@@ -1194,4 +1196,652 @@ test("sacola: resumo semanal conta lembretes de sacola", async () => {
   await mandarResumo(amb.ctx);
   const texto = String(telegram.enviados.at(-1)?.text ?? "");
   assert.ok(texto.includes("Lembretes enviados na semana: 1"));
+});
+
+// Correções da tarefa anterior
+
+test("sacola: texto comum de 2 peças ou mais usa Suas peças", async () => {
+  const amb = ambienteSacola({ TETO_MARKETING_MES: "0" });
+  await prepararCiclo(amb);
+  inserirSacola(amb, {
+    itens: JSON.stringify([
+      { nome: "Oversized X", quantidade: 1 },
+      { nome: "Moletom Y", quantidade: 2 },
+    ]),
+    pecas: 3,
+  });
+  const agora = amb.ctx.agora();
+  amb.banco.executar(
+    "INSERT INTO conversas (wa_id, topico_id, ultima_recebida) VALUES (?, ?, ?)",
+    TELEFONE,
+    10,
+    new Date(agora.getTime() - 60 * 60_000).toISOString(),
+  );
+  const { graph } = prepararSacola(amb);
+  await rodarCiclo(amb.ctx);
+  assert.equal(graph.mensagens.length, 1);
+  const texto = String(graph.mensagens[0].corpo.text.body);
+  assert.ok(
+    texto.startsWith(
+      "Oi, Maria! Suas peças (Oversized X e mais 1) continuam na sacola da NBG Store. 🛒",
+    ),
+  );
+  assert.ok(!texto.includes("Sua peça ("));
+});
+
+test("sacola: com ENTREGA=teste lembrete e cupom só saem para TESTE_TELEFONES", async () => {
+  const amb = ambienteSacola({
+    ENTREGA: "teste",
+    TESTE_TELEFONES: TELEFONE,
+  });
+  await prepararCiclo(amb);
+  inserirSacola(amb, { codigo: CODIGO, telefone: TELEFONE });
+  inserirSacola(amb, {
+    codigo: "ABCDEFGH2346",
+    telefone: "5521988887777",
+    nome: "Outro",
+  });
+  const { graph } = prepararSacola(amb);
+  await rodarCiclo(amb.ctx);
+  assert.equal(graph.marketing.length, 1);
+  assert.equal(graph.marketing[0].corpo.to, TELEFONE);
+  assert.equal(
+    amb.banco.um<any>(
+      "SELECT lembrete_em FROM sacolas WHERE codigo = 'ABCDEFGH2346'",
+    )?.lembrete_em !== null,
+    true,
+  );
+
+  const permitido = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria",
+    "wamid.cupom.teste.1",
+    "Quero meu cupom da NBG Store",
+  );
+  assert.equal(permitido.status, 200);
+  assert.equal(graph.mensagens.length, 1);
+  assert.equal(graph.mensagens[0].corpo.to, TELEFONE);
+
+  const bloqueado = await enviarWhats(
+    amb,
+    "5521988887777",
+    "Outro",
+    "wamid.cupom.teste.2",
+    "Quero meu cupom da NBG Store",
+  );
+  assert.equal(bloqueado.status, 200);
+  assert.equal(graph.mensagens.length, 1);
+});
+
+test("sacola: cadastro com itens vazios em código existente zera peças sem consultar Nuvemshop", async () => {
+  const amb = ambienteSacola();
+  prepararSacola(amb);
+  inserirSacola(amb, {
+    origem: "cadastro",
+    telefone: TELEFONE,
+    nome: "Maria",
+    itens: JSON.stringify([{ nome: "Peça A", quantidade: 2 }]),
+    pecas: 2,
+  });
+  const resposta = await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "cadastro",
+    email: "outro@exemplo.com",
+    telefone: "21988887777",
+    itens: [],
+  });
+  assert.equal(resposta.status, 204);
+  const sacola = amb.banco.um<any>(
+    "SELECT * FROM sacolas WHERE codigo = ?",
+    CODIGO,
+  );
+  assert.equal(sacola.pecas, 0);
+  assert.deepEqual(JSON.parse(sacola.itens), []);
+  assert.equal(sacola.telefone, TELEFONE);
+  assert.equal(sacola.nome, "Maria");
+  assert.equal(amb.rede.chamadasEm("api.nuvemshop.com.br").length, 0);
+});
+
+// Resposta com o cupom
+
+const TEXTO_CUPOM =
+  "Aqui está seu cupom: *VOLTA5* 🎮\n\n5% OFF em 1 peça (desconto de até R$ 6,25), e soma com 5% OFF no Pix.\n\nVoltar para a sacola: https://www.nbgstore.com.br/comprar/\n\nQualquer dúvida sobre tamanho ou frete, é só responder por aqui. (Para não receber ofertas, responda SAIR.)";
+const AVISO_CUPOM = "Cupom VOLTA5 enviado automaticamente.";
+const MENSAGEM_CUPOM = `Oi! Quero meu cupom da NBG Store. Sacola: ${CODIGO}`;
+
+function payloadWhats(
+  waId: string,
+  nome: string,
+  id: string,
+  texto: string,
+  timestamp: string,
+) {
+  return {
+    object: "whatsapp_business_account",
+    entry: [
+      {
+        id: "1",
+        changes: [
+          {
+            field: "messages",
+            value: {
+              messaging_product: "whatsapp",
+              metadata: {
+                display_phone_number: "15555555555",
+                phone_number_id: ENV_SACOLA.META_PHONE_NUMBER_ID,
+              },
+              contacts: [{ profile: { name: nome }, wa_id: waId }],
+              messages: [
+                {
+                  from: waId,
+                  id,
+                  timestamp,
+                  type: "text",
+                  text: { body: texto },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+async function enviarWhats(
+  amb: Ambiente,
+  waId: string,
+  nome: string,
+  id: string,
+  texto: string,
+): Promise<Response> {
+  const timestamp = String(Math.floor(amb.ctx.agora().getTime() / 1000));
+  return tratar(
+    requisicaoMeta(
+      payloadWhats(waId, nome, id, texto, timestamp),
+      ENV_SACOLA.META_APP_SECRET,
+    ),
+    amb.ctx,
+  );
+}
+
+test("cupom: liga a sacola da janelinha ao número e responde uma vez por 24 h", async () => {
+  const amb = ambienteSacola();
+  await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Oversized Scorpion P", quantidade: 1 }],
+  });
+  const { graph, telegram } = prepararSacola(amb);
+
+  const primeira = await enviarWhats(
+    amb,
+    TELEFONE,
+    "  Maria   Silva ",
+    "wamid.cupom.1",
+    "Oi!  quero MEU cupom da nbg store.\nSacola: ABCDEFGH2345",
+  );
+  assert.equal(primeira.status, 200);
+  assert.equal(graph.mensagens.length, 1);
+  const envio = graph.mensagens[0].corpo;
+  assert.equal(
+    graph.mensagens[0].caminho,
+    `/v27.0/${ENV_SACOLA.META_PHONE_NUMBER_ID}/messages`,
+  );
+  assert.equal(envio.to, TELEFONE);
+  assert.equal(envio.type, "text");
+  assert.equal(envio.text.body, TEXTO_CUPOM);
+
+  const sacola = amb.banco.um<any>(
+    "SELECT * FROM sacolas WHERE codigo = ?",
+    CODIGO,
+  );
+  assert.equal(sacola.telefone, TELEFONE);
+  assert.equal(sacola.nome, "Maria");
+  assert.ok(sacola.ligada_em);
+  assert.ok(sacola.cupom_em);
+  assert.ok(
+    telegram.enviados.some(
+      (item) => String(item?.text ?? "") === AVISO_CUPOM,
+    ),
+  );
+
+  const repetida = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria Silva",
+    "wamid.cupom.2",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(repetida.status, 200);
+  const reenvio = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria Silva",
+    "wamid.cupom.1",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(reenvio.status, 200);
+  assert.equal(graph.mensagens.length, 1);
+
+  amb.avancar(25 * 60 * 60_000);
+  const depois = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria Silva",
+    "wamid.cupom.3",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(depois.status, 200);
+  assert.equal(graph.mensagens.length, 2);
+});
+
+test("cupom: número fora de SACOLA_TELEFONES só tem o atendimento normal", async () => {
+  const amb = ambienteSacola({ SACOLA_TELEFONES: "5521988887777" });
+  inserirSacola(amb, { telefone: null, nome: null });
+  const { graph, telegram } = prepararSacola(amb);
+  const resposta = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria",
+    "wamid.fora.1",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(resposta.status, 200);
+  assert.equal(graph.mensagens.length, 0);
+  const sacola = amb.banco.um<any>(
+    "SELECT telefone FROM sacolas WHERE codigo = ?",
+    CODIGO,
+  );
+  assert.equal(sacola.telefone, null);
+  assert.ok(
+    telegram.enviados.some((item) => String(item?.text ?? "") === MENSAGEM_CUPOM),
+  );
+  assert.ok(
+    amb.banco.um<any>(
+      "SELECT 1 AS x FROM recebidas WHERE wamid = 'wamid.fora.1'",
+    ),
+  );
+});
+
+test("cupom: código ausente, vencido, desconhecido ou já usado não liga a sacola e responde", async () => {
+  const amb = ambienteSacola();
+  const agora = amb.ctx.agora();
+  const VENCIDA = "ABCDEFGH2346";
+  const CADASTRO = "ABCDEFGH2347";
+  const OUTRO = "ABCDEFGH2348";
+  inserirSacola(amb, {
+    codigo: VENCIDA,
+    telefone: null,
+    criada_em: new Date(agora.getTime() - 25 * 60 * 60_000).toISOString(),
+  });
+  inserirSacola(amb, {
+    codigo: CADASTRO,
+    origem: "cadastro",
+    telefone: null,
+    itens: JSON.stringify([{ nome: "Peça A", quantidade: 1 }]),
+  });
+  inserirSacola(amb, {
+    codigo: OUTRO,
+    telefone: "5521988887777",
+    nome: "Outro",
+  });
+  const { graph } = prepararSacola(amb);
+
+  const semCodigo = await enviarWhats(
+    amb,
+    "5521900000001",
+    "Ana",
+    "wamid.sem.1",
+    "Quero meu cupom da NBG Store",
+  );
+  assert.equal(semCodigo.status, 200);
+
+  const vencido = await enviarWhats(
+    amb,
+    "5521900000002",
+    "Ana",
+    "wamid.vem.1",
+    `Quero meu cupom da NBG Store. Sacola: ${VENCIDA}`,
+  );
+  assert.equal(vencido.status, 200);
+  assert.equal(
+    amb.banco.um<any>("SELECT telefone FROM sacolas WHERE codigo = ?", VENCIDA)
+      ?.telefone,
+    null,
+  );
+
+  const desconhecido = await enviarWhats(
+    amb,
+    "5521900000003",
+    "Ana",
+    "wamid.des.1",
+    "Quero meu cupom da NBG Store. Sacola: ABCDEFGH9999",
+  );
+  assert.equal(desconhecido.status, 200);
+
+  const cadastro = await enviarWhats(
+    amb,
+    "5521900000004",
+    "Ana",
+    "wamid.cad.1",
+    `Quero meu cupom da NBG Store. Sacola: ${CADASTRO}`,
+  );
+  assert.equal(cadastro.status, 200);
+  assert.equal(
+    amb.banco.um<any>("SELECT telefone FROM sacolas WHERE codigo = ?", CADASTRO)
+      ?.telefone,
+    null,
+  );
+
+  const outro = await enviarWhats(
+    amb,
+    "5521900000005",
+    "Ana",
+    "wamid.out.1",
+    `Quero meu cupom da NBG Store. Sacola: ${OUTRO}`,
+  );
+  assert.equal(outro.status, 200);
+  assert.equal(
+    amb.banco.um<any>("SELECT telefone FROM sacolas WHERE codigo = ?", OUTRO)
+      ?.telefone,
+    "5521988887777",
+  );
+  assert.equal(graph.mensagens.length, 5);
+});
+
+test("cupom: reserva gravada antes do envio e liberada quando a Meta recusa", async () => {
+  const amb = ambienteSacola();
+  inserirSacola(amb, { telefone: null, nome: null });
+  const envios: any[] = [];
+  let reservaAntes = false;
+  let recusar = true;
+  amb.rede.quando(
+    (url) => url.hostname === "graph.facebook.com",
+    (url, init, corpo) => {
+      if (
+        (init.method ?? "").toUpperCase() === "POST" &&
+        url.pathname.endsWith("/messages")
+      ) {
+        envios.push(corpo);
+        if (envios.length === 1) {
+          const linha = amb.banco.um<any>(
+            "SELECT valor FROM estado WHERE nome = ?",
+            `cupom:${TELEFONE}`,
+          );
+          reservaAntes = Boolean(linha?.valor);
+        }
+        if (recusar) {
+          return { status: 400, json: { error: { code: 100, title: "recusado" } } };
+        }
+        return {
+          json: {
+            messages: [{ id: "wamid.cupom-ok" }],
+            contacts: [{ wa_id: corpo?.to }],
+          },
+        };
+      }
+      return { status: 404, json: { error: { code: 404, title: "not found" } } };
+    },
+  );
+  const telegram = servirTelegram(amb.rede);
+
+  const recusa = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria",
+    "wamid.rec.1",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(recusa.status, 200);
+  assert.ok(reservaAntes);
+  assert.equal(envios.length, 1);
+  assert.equal(
+    amb.banco.um("SELECT 1 AS x FROM estado WHERE nome = ?", `cupom:${TELEFONE}`),
+    null,
+  );
+  assert.ok(
+    !telegram.enviados.some(
+      (item) => String(item?.text ?? "") === AVISO_CUPOM,
+    ),
+  );
+
+  recusar = false;
+  const sucesso = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria",
+    "wamid.rec.2",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(sucesso.status, 200);
+  assert.equal(envios.length, 2);
+  assert.ok(
+    telegram.enviados.some(
+      (item) => String(item?.text ?? "") === AVISO_CUPOM,
+    ),
+  );
+  assert.ok(
+    amb.banco.um<any>("SELECT valor FROM estado WHERE nome = ?", `cupom:${TELEFONE}`),
+  );
+});
+
+test("cupom: fluxo inteiro — sacola enviada, cupom respondido e um lembrete 2 h depois com custo 0", async () => {
+  const amb = ambienteSacola({ TETO_MARKETING_MES: "0" });
+  const resposta = await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Oversized Scorpion P", quantidade: 1 }],
+  });
+  assert.equal(resposta.status, 204);
+  const { graph } = prepararSacola(amb);
+
+  const cupom = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria Silva",
+    "wamid.fluxo.1",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(cupom.status, 200);
+  assert.equal(graph.mensagens.length, 1);
+  assert.equal(graph.mensagens[0].corpo.text.body, TEXTO_CUPOM);
+  assert.equal(await gastoMarketingMes(amb.ctx, amb.ctx.agora()), 0);
+
+  await prepararCiclo(amb);
+  await rodarCiclo(amb.ctx);
+  assert.equal(graph.mensagens.length, 1);
+  assert.equal(graph.marketing.length, 0);
+
+  amb.avancar(2 * 60 * 60_000 + 5 * 60_000);
+  await prepararCiclo(amb);
+  await rodarCiclo(amb.ctx);
+
+  assert.equal(graph.marketing.length, 0);
+  assert.equal(graph.mensagens.length, 2);
+  const lembrete = graph.mensagens[1].corpo;
+  assert.equal(lembrete.to, TELEFONE);
+  assert.equal(lembrete.type, "text");
+  assert.ok(
+    String(lembrete.text.body).startsWith(
+      "Oi, Maria! Sua peça (Oversized Scorpion P) continua na sacola da NBG Store. 🛒",
+    ),
+  );
+  const aviso = amb.banco.um<any>(
+    "SELECT * FROM avisos WHERE chave = ?",
+    `sacola:${CODIGO}`,
+  );
+  assert.equal(aviso.situacao, "enviado");
+  assert.equal(Number(aviso.custo), 0);
+  assert.equal(await gastoMarketingMes(amb.ctx, amb.ctx.agora()), 0);
+
+  amb.avancar(5 * 60_000);
+  await rodarCiclo(amb.ctx);
+  assert.equal(graph.mensagens.length, 2);
+});
+
+test("cupom: quem pediu SAIR recebe o cupom e continua sem lembrete", async () => {
+  const amb = ambienteSacola();
+  const agora = amb.ctx.agora();
+  amb.banco.executar(
+    "INSERT INTO preferencias (telefone, saiu_em) VALUES (?, ?)",
+    TELEFONE,
+    new Date(agora.getTime() - 5 * 24 * 60 * 60_000).toISOString(),
+  );
+  await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Oversized Scorpion P", quantidade: 1 }],
+  });
+  const { graph } = prepararSacola(amb);
+
+  const cupom = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria Silva",
+    "wamid.saiu.1",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(cupom.status, 200);
+  assert.equal(graph.mensagens.length, 1);
+  assert.equal(graph.mensagens[0].corpo.text.body, TEXTO_CUPOM);
+  assert.equal(
+    amb.banco.um<any>("SELECT telefone FROM sacolas WHERE codigo = ?", CODIGO)
+      ?.telefone,
+    TELEFONE,
+  );
+
+  amb.avancar(2 * 60 * 60_000 + 5 * 60_000);
+  await prepararCiclo(amb);
+  await rodarCiclo(amb.ctx);
+  assert.equal(graph.marketing.length, 0);
+  assert.equal(graph.mensagens.length, 1);
+});
+
+test("cupom: falha no aviso do Telegram ou na resposta não perde a mensagem nem reenvia em laço", async () => {
+  const ambTelegram = ambienteSacola();
+  inserirSacola(ambTelegram, { telefone: null, nome: null });
+  const graphTelegram = servirGraph(ambTelegram);
+  const telegram = servirTelegram(ambTelegram.rede, {
+    responderMetodo: (metodo, corpo) => {
+      if (
+        metodo === "sendMessage" &&
+        String(corpo?.text ?? "").includes("Cupom VOLTA5")
+      ) {
+        return { status: 500, json: { ok: false } };
+      }
+      return null;
+    },
+  });
+  const respostaAviso = await enviarWhats(
+    ambTelegram,
+    TELEFONE,
+    "Maria",
+    "wamid.aviso.1",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(respostaAviso.status, 200);
+  assert.equal(graphTelegram.mensagens.length, 1);
+  assert.ok(
+    telegram.enviados.some(
+      (item) => String(item?.text ?? "") === MENSAGEM_CUPOM,
+    ),
+  );
+  assert.ok(
+    ambTelegram.banco.um<any>(
+      "SELECT 1 AS x FROM recebidas WHERE wamid = 'wamid.aviso.1'",
+    ),
+  );
+  assert.ok(
+    !telegram.enviados.some(
+      (item) => String(item?.text ?? "") === AVISO_CUPOM,
+    ),
+  );
+
+  const ambResposta = ambienteSacola();
+  inserirSacola(ambResposta, { telefone: null, nome: null });
+  const envios: any[] = [];
+  ambResposta.rede.quando(
+    (url) => url.hostname === "graph.facebook.com",
+    (url, init, corpo) => {
+      if (
+        (init.method ?? "").toUpperCase() === "POST" &&
+        url.pathname.endsWith("/messages")
+      ) {
+        envios.push(corpo);
+        return { status: 500, json: { error: { code: 500, title: "erro" } } };
+      }
+      return { status: 404, json: { error: { code: 404, title: "not found" } } };
+    },
+  );
+  const telegramResposta = servirTelegram(ambResposta.rede);
+  const respostaErro = await enviarWhats(
+    ambResposta,
+    TELEFONE,
+    "Maria",
+    "wamid.erro.1",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(respostaErro.status, 200);
+  assert.equal(envios.length, 1);
+  assert.ok(
+    telegramResposta.enviados.some(
+      (item) => String(item?.text ?? "") === MENSAGEM_CUPOM,
+    ),
+  );
+  assert.ok(
+    ambResposta.banco.um<any>(
+      "SELECT 1 AS x FROM recebidas WHERE wamid = 'wamid.erro.1'",
+    ),
+  );
+  const reenvio = await enviarWhats(
+    ambResposta,
+    TELEFONE,
+    "Maria",
+    "wamid.erro.1",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(reenvio.status, 200);
+  assert.equal(envios.length, 1);
+  const outro = await enviarWhats(
+    ambResposta,
+    TELEFONE,
+    "Maria",
+    "wamid.erro.2",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(outro.status, 200);
+  assert.equal(envios.length, 1);
+});
+
+test("cupom: mensagem que é SAIR nunca é tratada como pedido de cupom", async () => {
+  const amb = ambienteSacola();
+  inserirSacola(amb, { telefone: null, nome: null });
+  const { graph } = prepararSacola(amb);
+  const resposta = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria",
+    "wamid.sair.1",
+    "  sair. ",
+  );
+  assert.equal(resposta.status, 200);
+  assert.equal(graph.mensagens.length, 1);
+  assert.equal(graph.mensagens[0].corpo.text.body, TEXTO_SAIDA);
+  const sacola = amb.banco.um<any>(
+    "SELECT telefone FROM sacolas WHERE codigo = ?",
+    CODIGO,
+  );
+  assert.equal(sacola.telefone, null);
+  assert.ok(
+    amb.banco.um<any>(
+      "SELECT saiu_em FROM preferencias WHERE telefone = ?",
+      TELEFONE,
+    )?.saiu_em,
+  );
+  assert.equal(
+    amb.banco.um("SELECT 1 AS x FROM estado WHERE nome = ?", `cupom:${TELEFONE}`),
+    null,
+  );
 });

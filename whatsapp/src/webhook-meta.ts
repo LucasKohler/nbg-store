@@ -6,6 +6,7 @@ import { reservarRecebida } from "./banco.ts";
 import { chamarGraph, motivoErroMeta } from "./meta.ts";
 import { limitarChamadas } from "./limite.ts";
 import { registrarSaida, TEXTO_SAIDA } from "./marketing.ts";
+import { responderCupomSacola, textoPedeCupom } from "./sacola.ts";
 import { dividirTexto } from "./textos.ts";
 import {
   criarTopico,
@@ -689,13 +690,36 @@ async function processarMensagem(
     if (ehSaida) {
       saiuAgora = await registrarSaida(ctx, dados.waId, agora);
     }
+    const textoRecebido =
+      typeof mensagem?.text?.body === "string" ? mensagem.text.body : "";
+    let referencia: ReferenciaConversa | null = null;
     let erroCopia: unknown = null;
     try {
-      const referencia = await garantirConversa(ctx, dados, dataMensagem);
+      referencia = await garantirConversa(ctx, dados, dataMensagem);
       await copiarMensagem(ctx, mensagem, referencia, dados);
       await atualizarUltimaRecebida(ctx, referencia.waIdConversa, dataMensagem);
     } catch (erro) {
       erroCopia = erro;
+    }
+    if (!ehSaida && !erroCopia && referencia && textoPedeCupom(textoRecebido)) {
+      const conversa = referencia;
+      try {
+        await responderCupomSacola(
+          ctx,
+          { waId: dados.waId, nome: dados.nome },
+          textoRecebido,
+          () =>
+            comTopico(ctx, conversa, dados, async (topicoId) => {
+              await enviarTextoTopico(
+                ctx,
+                topicoId,
+                "Cupom VOLTA5 enviado automaticamente.",
+              );
+            }),
+        );
+      } catch (erro) {
+        logErro("cupom_sacola", erro);
+      }
     }
     if (ehSaida && saiuAgora) {
       await confirmarSaida(ctx, dados.waId);

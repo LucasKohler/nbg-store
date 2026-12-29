@@ -82,7 +82,10 @@ function telefoneEmTeste(config: Config, telefone: string | null | undefined): b
     .includes(alvo);
 }
 
-function telefonePermitido(config: Config, telefone: string | null | undefined): boolean {
+export function telefonePermitido(
+  config: Config,
+  telefone: string | null | undefined,
+): boolean {
   if (config.entrega === "teste") return telefoneEmTeste(config, telefone);
   return config.entrega === "meta";
 }
@@ -947,9 +950,11 @@ function produtosDaSacola(sacola: Sacola): string {
 function textoSacola(sacola: Sacola, produtos: string): string {
   const nome = String(sacola.nome ?? "").trim();
   const saudacao = nome ? `Oi, ${nome}!` : "Oi!";
-  const partes = [
-    `${saudacao} Sua peça (${produtos}) continua na sacola da NBG Store. 🛒`,
-  ];
+  const resumo =
+    sacola.pecas >= 2
+      ? `Suas peças (${produtos}) continuam na sacola da NBG Store. 🛒`
+      : `Sua peça (${produtos}) continua na sacola da NBG Store. 🛒`;
+  const partes = [`${saudacao} ${resumo}`];
   if (sacola.pecas >= 2) {
     partes.push(
       "Seu *desconto progressivo* já está no pedido, e no Pix você ganha mais *5% OFF*.",
@@ -1146,6 +1151,10 @@ async function entregarSacola(
     return "processado";
   }
   if (!telefoneNaListaSacola(ctx.config, sacola.telefone)) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+  if (!telefonePermitido(ctx.config, sacola.telefone)) {
     await descartarSacola(ctx, pendente, sacola.codigo, agora);
     return "processado";
   }
