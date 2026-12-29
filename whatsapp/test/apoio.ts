@@ -238,6 +238,9 @@ export interface OpcoesAmbiente {
   limitar?: (
     chave: string,
   ) => Promise<{ success?: boolean } | boolean> | { success?: boolean } | boolean;
+  limitarGeral?: (
+    chave: string,
+  ) => Promise<{ success?: boolean } | boolean> | { success?: boolean } | boolean;
 }
 
 export function criarAmbiente(opcoes: OpcoesAmbiente = {}) {
@@ -252,12 +255,19 @@ export function criarAmbiente(opcoes: OpcoesAmbiente = {}) {
     : binding && typeof binding.limit === "function"
       ? async (chave: string) => binding.limit({ key: chave })
       : undefined;
+  const bindingGeral = (env as Record<string, any>).LIMITE_SACOLA_GERAL;
+  const limitarGeral = opcoes.limitarGeral
+    ? async (chave: string) => opcoes.limitarGeral!(chave)
+    : bindingGeral && typeof bindingGeral.limit === "function"
+      ? async (chave: string) => bindingGeral.limit({ key: chave })
+      : undefined;
   const ctx: Contexto = {
     config,
     banco,
     buscar: rede.fetch as typeof fetch,
     agora: () => new Date(agora),
     ...(limitar ? { limitar } : {}),
+    ...(limitarGeral ? { limitarGeral } : {}),
   };
   return {
     ctx,

@@ -13,6 +13,7 @@ export { mandarResumo } from "./resumo.ts";
 export interface Ambiente extends Record<string, unknown> {
   BANCO?: Banco;
   LIMITE_SACOLA?: LimitadorSacola;
+  LIMITE_SACOLA_GERAL?: LimitadorSacola;
 }
 
 export function criarContexto(env: Ambiente): Contexto {
@@ -25,6 +26,9 @@ export function criarContexto(env: Ambiente): Contexto {
     agora: () => new Date(),
     limitar: env.LIMITE_SACOLA
       ? (chave: string) => env.LIMITE_SACOLA!.limit({ key: chave })
+      : undefined,
+    limitarGeral: env.LIMITE_SACOLA_GERAL
+      ? (chave: string) => env.LIMITE_SACOLA_GERAL!.limit({ key: chave })
       : undefined,
   };
 }

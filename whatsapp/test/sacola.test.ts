@@ -69,11 +69,15 @@ async function postarSacola(
 
 function ambienteSacola(
   env: Record<string, string | undefined> = {},
-  opcoes: { limitar?: Parameters<typeof criarAmbiente>[0]["limitar"] } = {},
+  opcoes: {
+    limitar?: Parameters<typeof criarAmbiente>[0]["limitar"];
+    limitarGeral?: Parameters<typeof criarAmbiente>[0]["limitarGeral"];
+  } = {},
 ) {
   return criarAmbiente({
     env: { ...ENV_SACOLA, ...env },
     limitar: opcoes.limitar ?? (async () => ({ success: true })),
+    limitarGeral: opcoes.limitarGeral ?? (async () => ({ success: true })),
   });
 }
 
@@ -1862,4 +1866,606 @@ test("cupom: mensagem que é SAIR nunca é tratada como pedido de cupom", async 
     amb.banco.um("SELECT 1 AS x FROM estado WHERE nome = ?", `cupom:${TELEFONE}`),
     null,
   );
+});
+
+// Correções da revisão
+
+test("cupom: contato sem telefone com from_user_id de 11 dígitos não responde nem liga a sacola", async () => {
+  const amb = ambienteSacola();
+  await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Oversized Scorpion P", quantidade: 1 }],
+  });
+  const { graph } = prepararSacola(amb);
+  const idUsuario = "21999998888";
+  const timestamp = String(Math.floor(amb.ctx.agora().getTime() / 1000));
+  const payload = {
+    object: "whatsapp_business_account",
+    entry: [
+      {
+        id: "1",
+        changes: [
+          {
+            field: "messages",
+            value: {
+              messaging_product: "whatsapp",
+              metadata: {
+                display_phone_number: "15555555555",
+                phone_number_id: ENV_SACOLA.META_PHONE_NUMBER_ID,
+              },
+              contacts: [{ profile: { name: "Maria" }, user_id: idUsuario }],
+              messages: [
+                {
+                  from_user_id: idUsuario,
+                  id: "wamid.sem.telefone.1",
+                  timestamp,
+                  type: "text",
+                  text: { body: MENSAGEM_CUPOM },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+  const resposta = await tratar(
+    requisicaoMeta(payload, ENV_SACOLA.META_APP_SECRET),
+    amb.ctx,
+  );
+  assert.equal(resposta.status, 200);
+  assert.equal(graph.mensagens.length, 0);
+  assert.equal(
+    amb.banco.um<any>("SELECT telefone FROM sacolas WHERE codigo = ?", CODIGO)
+      ?.telefone,
+    null,
+  );
+  assert.equal(
+    amb.banco.um("SELECT 1 AS x FROM estado WHERE nome = ?", `cupom:${TELEFONE}`),
+    null,
+  );
+});
+
+test("sacola: limitador geral por origem responde 429 ao criar/consultar e 503 sem binding", async () => {
+  const chaves: string[] = [];
+  let permitir = false;
+  const amb = ambienteSacola(
+    {},
+    {
+      limitarGeral: async (chave: string) => {
+        chaves.push(chave);
+        return { success: permitir };
+      },
+    },
+  );
+  prepararSacola(amb, {
+    clientes: [
+      criarCliente({ email: "maria@exemplo.com", phone: "5521999998888" }),
+    ],
+  });
+
+  const janelinha = await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Peça", quantidade: 1 }],
+  });
+  assert.equal(janelinha.status, 429);
+  const cadastro = await postarSacola(amb, {
+    codigo: "ABCDEFGH2346",
+    origem: "cadastro",
+    email: "maria@exemplo.com",
+    telefone: "21999998888",
+    itens: [{ nome: "Peça", quantidade: 1 }],
+  });
+  assert.equal(cadastro.status, 429);
+  assert.deepEqual(chaves, ["janelinha", "cadastro"]);
+  assert.equal(
+    amb.banco.um("SELECT COUNT(*) AS total FROM sacolas")?.total,
+    0,
+  );
+  assert.equal(amb.rede.chamadasEm("api.nuvemshop.com.br").length, 0);
+
+  permitir = true;
+  const criada = await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Peça", quantidade: 1 }],
+  });
+  assert.equal(criada.status, 204);
+  const depoisDeCriar = chaves.length;
+  const atualizada = await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Peça", quantidade: 2 }],
+  });
+  assert.equal(atualizada.status, 204);
+  assert.equal(chaves.length, depoisDeCriar);
+
+  const semBinding = criarAmbiente({
+    env: { ...ENV_SACOLA },
+    limitar: async () => ({ success: true }),
+  });
+  const respostaSem = await postarSacola(semBinding, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Peça", quantidade: 1 }],
+  });
+  assert.equal(respostaSem.status, 503);
+  assert.equal(
+    semBinding.banco.um("SELECT COUNT(*) AS total FROM sacolas")?.total,
+    0,
+  );
+});
+
+test("sacola: cadastro com código gravado e telefone equivalente atualiza sem consultar a Nuvemshop", async () => {
+  const amb = ambienteSacola();
+  prepararSacola(amb);
+  inserirSacola(amb, {
+    origem: "cadastro",
+    telefone: TELEFONE,
+    nome: "Maria",
+    itens: JSON.stringify([{ nome: "Peça A", quantidade: 1 }]),
+    pecas: 1,
+  });
+  const antes = amb.banco.um<any>(
+    "SELECT criada_em, mudou_em FROM sacolas WHERE codigo = ?",
+    CODIGO,
+  );
+  const resposta = await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "cadastro",
+    email: "maria@exemplo.com",
+    telefone: "21999998888",
+    itens: [{ nome: "Peça B", quantidade: 2 }],
+  });
+  assert.equal(resposta.status, 204);
+  assert.equal(amb.rede.chamadasEm("api.nuvemshop.com.br").length, 0);
+  const sacola = amb.banco.um<any>(
+    "SELECT * FROM sacolas WHERE codigo = ?",
+    CODIGO,
+  );
+  assert.equal(sacola.pecas, 2);
+  assert.deepEqual(JSON.parse(sacola.itens), [
+    { nome: "Peça B", quantidade: 2 },
+  ]);
+  assert.equal(sacola.telefone, TELEFONE);
+  assert.equal(sacola.nome, "Maria");
+  assert.equal(sacola.criada_em, antes.criada_em);
+  assert.notEqual(sacola.mudou_em, antes.mudou_em);
+});
+
+test("sacola: no máximo 10 lembretes pagos por dia de Brasília e texto grátis não conta", async () => {
+  const amb = ambienteSacola();
+  await prepararCiclo(amb);
+  const agora = amb.ctx.agora();
+  const enviadoEm = new Date(agora.getTime() - 60 * 60_000).toISOString();
+  for (let indice = 0; indice < 10; indice++) {
+    amb.banco.executar(
+      `INSERT INTO avisos
+         (chave, tipo, pedido, origem_id, criado_em, mudou_em, situacao,
+          tentativas, custo, telefone, enviado_em, enviado_por)
+       VALUES (?, 'sacola', ?, ?, ?, ?, 'enviado', 0, 0.3217, ?, ?, 'automatico')`,
+      `sacola:pago-${indice}`,
+      `pago-${indice}`,
+      `pago-${indice}`,
+      enviadoEm,
+      enviadoEm,
+      `55219000000${String(indice).padStart(2, "0")}`,
+      enviadoEm,
+    );
+  }
+  inserirSacola(amb, { codigo: CODIGO, telefone: TELEFONE });
+  const outroCodigo = "ABCDEFGH2346";
+  const outroTelefone = "5521988887777";
+  inserirSacola(amb, {
+    codigo: outroCodigo,
+    telefone: outroTelefone,
+    nome: "Ana",
+  });
+  amb.banco.executar(
+    "INSERT INTO conversas (wa_id, topico_id, ultima_recebida) VALUES (?, ?, ?)",
+    outroTelefone,
+    10,
+    new Date(agora.getTime() - 60 * 60_000).toISOString(),
+  );
+  const { graph } = prepararSacola(amb);
+  await rodarCiclo(amb.ctx);
+
+  assert.equal(graph.marketing.length, 0);
+  assert.equal(graph.mensagens.length, 1);
+  assert.equal(graph.mensagens[0].corpo.to, outroTelefone);
+  assert.ok(
+    amb.banco.um<any>("SELECT lembrete_em FROM sacolas WHERE codigo = ?", CODIGO)
+      ?.lembrete_em,
+  );
+  const descartado = amb.banco.um<any>(
+    "SELECT situacao FROM avisos WHERE chave = ?",
+    `sacola:${CODIGO}`,
+  );
+  assert.equal(descartado.situacao, "descartado");
+});
+
+function chamadasSacolaOrders(amb: Ambiente): Chamada[] {
+  return amb.rede.chamadasEm("api.nuvemshop.com.br").filter((chamada) => {
+    const url = new URL(chamada.url);
+    return (
+      url.pathname.endsWith("/orders") &&
+      url.searchParams.has("created_at_min") &&
+      !url.searchParams.has("updated_at_min") &&
+      !url.searchParams.has("payment_status") &&
+      !url.searchParams.has("status") &&
+      !url.searchParams.has("q")
+    );
+  });
+}
+
+test("sacola: uma leitura de pedidos por ciclo dos últimos 2 dias e falha bloqueia todas", async () => {
+  const amb = ambienteSacola();
+  await prepararCiclo(amb);
+  const agora = amb.ctx.agora();
+  inserirSacola(amb, { codigo: CODIGO, telefone: TELEFONE });
+  inserirSacola(amb, {
+    codigo: "ABCDEFGH2346",
+    telefone: "5521988887777",
+    nome: "Ana",
+  });
+  const { graph } = prepararSacola(amb);
+  await rodarCiclo(amb.ctx);
+  const chamadas = chamadasSacolaOrders(amb);
+  assert.equal(chamadas.length, 1);
+  assert.equal(
+    new URL(chamadas[0].url).searchParams.get("created_at_min"),
+    new Date(agora.getTime() - 2 * 24 * 60 * 60_000).toISOString(),
+  );
+  assert.equal(graph.marketing.length, 2);
+
+  const falha = ambienteSacola();
+  await prepararCiclo(falha);
+  inserirSacola(falha, { codigo: CODIGO, telefone: TELEFONE });
+  inserirSacola(falha, {
+    codigo: "ABCDEFGH2346",
+    telefone: "5521988887777",
+    nome: "Ana",
+  });
+  const preparado = prepararSacola(falha);
+  preparado.nuvemshop.falhar = (url: URL) => {
+    const chamada = chamadasSacolaOrders(falha).find(
+      (item) => item.url === url.toString(),
+    );
+    if (!chamada) return null;
+    return { status: 500, json: { error: "falha" } };
+  };
+  await rodarCiclo(falha.ctx);
+  assert.equal(chamadasSacolaOrders(falha).length, 1);
+  assert.equal(preparado.graph.marketing.length, 0);
+  assert.equal(
+    falha.banco.um("SELECT COUNT(*) AS total FROM avisos WHERE tipo = 'sacola' AND situacao = 'novo'")
+      ?.total,
+    2,
+  );
+});
+
+test("sacola: criada_em renovada de 0 para 1 peça libera ligação por 24 h e compra antiga não bloqueia", async () => {
+  const amb = ambienteSacola();
+  const agora = amb.ctx.agora();
+  const velha = new Date(agora.getTime() - 3 * 24 * 60 * 60_000).toISOString();
+  inserirSacola(amb, {
+    origem: "janelinha",
+    telefone: null,
+    nome: null,
+    pecas: 0,
+    itens: "[]",
+    criada_em: velha,
+    mudou_em: velha,
+  });
+  const { graph } = prepararSacola(amb);
+  await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Peça", quantidade: 1 }],
+  });
+  const renovada = amb.banco.um<any>(
+    "SELECT criada_em FROM sacolas WHERE codigo = ?",
+    CODIGO,
+  );
+  assert.equal(renovada.criada_em, agora.toISOString());
+
+  const resposta = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria",
+    "wamid.renovada.1",
+    MENSAGEM_CUPOM,
+  );
+  assert.equal(resposta.status, 200);
+  assert.equal(
+    amb.banco.um<any>("SELECT telefone FROM sacolas WHERE codigo = ?", CODIGO)
+      ?.telefone,
+    TELEFONE,
+  );
+  assert.equal(graph.mensagens.length, 1);
+
+  const compra = ambienteSacola();
+  const agoraCompra = compra.ctx.agora();
+  const velhaCompra = new Date(
+    agoraCompra.getTime() - 3 * 24 * 60 * 60_000,
+  ).toISOString();
+  inserirSacola(compra, {
+    origem: "janelinha",
+    telefone: TELEFONE,
+    nome: "Maria",
+    pecas: 0,
+    itens: "[]",
+    criada_em: velhaCompra,
+    mudou_em: velhaCompra,
+  });
+  await postarSacola(compra, {
+    codigo: CODIGO,
+    origem: "janelinha",
+    itens: [{ nome: "Peça", quantidade: 1 }],
+  });
+  const pedidoAntigo = criarPedido({
+    id: 9400,
+    number: 1400,
+    status: "open",
+    payment_status: "paid",
+    contact_phone: "21 99999-8888",
+    created_at: new Date(agoraCompra.getTime() - 4 * 60 * 60_000).toISOString(),
+    paid_at: new Date(agoraCompra.getTime() - 4 * 60 * 60_000).toISOString(),
+    updated_at: new Date(agoraCompra.getTime() - 4 * 60 * 60_000).toISOString(),
+  });
+  compra.avancar(2 * 60 * 60_000 + 5 * 60_000);
+  await prepararCiclo(compra);
+  const preparado = prepararSacola(compra, { pedidos: [pedidoAntigo] });
+  await rodarCiclo(compra.ctx);
+  assert.equal(preparado.graph.marketing.length, 1);
+});
+
+function servirClientesRetidos(amb: Ambiente) {
+  let liberar: () => void = () => {};
+  const portao = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  let primeira = true;
+  let chegou = false;
+  amb.rede.quando(
+    (url) => url.hostname === "api.nuvemshop.com.br",
+    async (url) => {
+      if (!url.pathname.endsWith("/customers")) {
+        return { status: 404, texto: "Rota não encontrada" };
+      }
+      if (primeira) {
+        primeira = false;
+        chegou = true;
+        await portao;
+      }
+      return {
+        json: [
+          criarCliente({
+            name: "Maria Silva",
+            email: "maria@exemplo.com",
+            phone: "5521999998888",
+          }),
+        ],
+      };
+    },
+  );
+  return {
+    liberar: () => liberar(),
+    chegou: () => chegou,
+  };
+}
+
+test("sacola: corrida de pedidos do mesmo código vence pela hora de chegada (esvaziar e 1 para 2 peças)", async () => {
+  const esvaziar = ambienteSacola();
+  const controlEsvaziar = servirClientesRetidos(esvaziar);
+  const primeiroEsvaziar = postarSacola(esvaziar, {
+    codigo: CODIGO,
+    origem: "cadastro",
+    email: "maria@exemplo.com",
+    telefone: "21999998888",
+    itens: [{ nome: "Peça A", quantidade: 1 }],
+  });
+  while (!controlEsvaziar.chegou()) {
+    await new Promise((resolver) => setTimeout(resolver, 1));
+  }
+  esvaziar.avancar(1000);
+  const segundoEsvaziar = await postarSacola(esvaziar, {
+    codigo: CODIGO,
+    origem: "cadastro",
+    email: "maria@exemplo.com",
+    telefone: "21999998888",
+    itens: [],
+  });
+  assert.equal(segundoEsvaziar.status, 204);
+  controlEsvaziar.liberar();
+  assert.equal((await primeiroEsvaziar).status, 204);
+  const zerada = esvaziar.banco.um<any>(
+    "SELECT * FROM sacolas WHERE codigo = ?",
+    CODIGO,
+  );
+  assert.equal(zerada.pecas, 0);
+  assert.deepEqual(JSON.parse(zerada.itens), []);
+  assert.equal(zerada.telefone, null);
+  assert.equal(zerada.nome, null);
+
+  const duasPecas = ambienteSacola();
+  const controlDuas = servirClientesRetidos(duasPecas);
+  const primeiroDuas = postarSacola(duasPecas, {
+    codigo: CODIGO,
+    origem: "cadastro",
+    email: "maria@exemplo.com",
+    telefone: "21999998888",
+    itens: [{ nome: "Peça A", quantidade: 1 }],
+  });
+  while (!controlDuas.chegou()) {
+    await new Promise((resolver) => setTimeout(resolver, 1));
+  }
+  duasPecas.avancar(1000);
+  const segundoDuas = await postarSacola(duasPecas, {
+    codigo: CODIGO,
+    origem: "cadastro",
+    email: "maria@exemplo.com",
+    telefone: "21999998888",
+    itens: [{ nome: "Peça A", quantidade: 2 }],
+  });
+  assert.equal(segundoDuas.status, 204);
+  controlDuas.liberar();
+  assert.equal((await primeiroDuas).status, 204);
+  const ficouDuas = duasPecas.banco.um<any>(
+    "SELECT * FROM sacolas WHERE codigo = ?",
+    CODIGO,
+  );
+  assert.equal(ficouDuas.pecas, 2);
+  assert.deepEqual(JSON.parse(ficouDuas.itens), [
+    { nome: "Peça A", quantidade: 2 },
+  ]);
+});
+
+test("sacola: telefonePermitido vale antes de gravar no cadastro e ao ligar pelo código", async () => {
+  const amb = ambienteSacola({
+    ENTREGA: "teste",
+    TESTE_TELEFONES: "5521900000000",
+  });
+  const { graph } = prepararSacola(amb, {
+    clientes: [
+      criarCliente({
+        name: "Maria Silva",
+        email: "maria@exemplo.com",
+        phone: "5521999998888",
+      }),
+    ],
+  });
+  const cadastro = await postarSacola(amb, {
+    codigo: CODIGO,
+    origem: "cadastro",
+    email: "maria@exemplo.com",
+    telefone: "21999998888",
+    itens: [{ nome: "Peça", quantidade: 1 }],
+  });
+  assert.equal(cadastro.status, 204);
+  assert.equal(
+    amb.banco.um("SELECT COUNT(*) AS total FROM sacolas")?.total,
+    0,
+  );
+  assert.equal(amb.rede.chamadasEm("api.nuvemshop.com.br").length, 0);
+
+  const codigoLivre = "ABCDEFGH2346";
+  inserirSacola(amb, {
+    codigo: codigoLivre,
+    origem: "janelinha",
+    telefone: null,
+    nome: null,
+  });
+  const cupom = await enviarWhats(
+    amb,
+    TELEFONE,
+    "Maria",
+    "wamid.bloqueado.1",
+    `Quero meu cupom da NBG Store. Sacola: ${codigoLivre}`,
+  );
+  assert.equal(cupom.status, 200);
+  assert.equal(
+    amb.banco.um<any>(
+      "SELECT telefone FROM sacolas WHERE codigo = ?",
+      codigoLivre,
+    )?.telefone,
+    null,
+  );
+  assert.equal(graph.mensagens.length, 0);
+});
+
+test("sacola: janelinha sem telefone apaga em 2 dias, as demais em 7, e há índice em telefone", async () => {
+  const amb = ambienteSacola();
+  await prepararCiclo(amb);
+  const agora = amb.ctx.agora();
+  const tresDias = new Date(agora.getTime() - 3 * 24 * 60 * 60_000).toISOString();
+  inserirSacola(amb, {
+    codigo: "ABCDEFGH2345",
+    origem: "janelinha",
+    telefone: null,
+    pecas: 0,
+    mudou_em: tresDias,
+  });
+  inserirSacola(amb, {
+    codigo: "ABCDEFGH2346",
+    origem: "janelinha",
+    telefone: TELEFONE,
+    pecas: 0,
+    mudou_em: tresDias,
+  });
+  inserirSacola(amb, {
+    codigo: "ABCDEFGH2347",
+    origem: "cadastro",
+    telefone: null,
+    pecas: 0,
+    mudou_em: tresDias,
+  });
+  inserirSacola(amb, {
+    codigo: "ABCDEFGH2348",
+    origem: "janelinha",
+    telefone: null,
+    pecas: 0,
+    mudou_em: new Date(agora.getTime() - 24 * 60 * 60_000).toISOString(),
+  });
+  prepararSacola(amb);
+  await rodarCiclo(amb.ctx);
+  assert.equal(
+    amb.banco.um("SELECT 1 AS x FROM sacolas WHERE codigo = 'ABCDEFGH2345'"),
+    null,
+  );
+  assert.ok(
+    amb.banco.um("SELECT 1 AS x FROM sacolas WHERE codigo = 'ABCDEFGH2346'"),
+  );
+  assert.ok(
+    amb.banco.um("SELECT 1 AS x FROM sacolas WHERE codigo = 'ABCDEFGH2347'"),
+  );
+  assert.ok(
+    amb.banco.um("SELECT 1 AS x FROM sacolas WHERE codigo = 'ABCDEFGH2348'"),
+  );
+  const indices = amb.banco.todos<any>("PRAGMA index_list(sacolas)");
+  assert.ok(indices.some((item) => item.name === "idx_sacolas_telefone"));
+});
+
+test("sacola: texto comum manda callback da chave e não sobrescreve situação já alterada", async () => {
+  const amb = ambienteSacola({ TETO_MARKETING_MES: "0" });
+  await prepararCiclo(amb);
+  inserirSacola(amb);
+  const agora = amb.ctx.agora();
+  amb.banco.executar(
+    "INSERT INTO conversas (wa_id, topico_id, ultima_recebida) VALUES (?, ?, ?)",
+    TELEFONE,
+    10,
+    new Date(agora.getTime() - 60 * 60_000).toISOString(),
+  );
+  servirNuvemshopMarketing(amb.rede, { pedidos: [], checkouts: [] });
+  servirTelegram(amb.rede);
+  let corpoEnviado: any = null;
+  amb.rede.quando(
+    (url) => url.hostname === "graph.facebook.com",
+    (_url, _init, corpo) => {
+      corpoEnviado = corpo;
+      amb.banco.executar(
+        "UPDATE avisos SET situacao = 'falhou', motivo = 'status antes' WHERE chave = ?",
+        `sacola:${CODIGO}`,
+      );
+      return {
+        json: {
+          messages: [{ id: "wamid.texto-tardio" }],
+          contacts: [{ wa_id: corpo?.to }],
+        },
+      };
+    },
+  );
+  await rodarCiclo(amb.ctx);
+  assert.ok(corpoEnviado);
+  assert.equal(corpoEnviado.biz_opaque_callback_data, `sacola:${CODIGO}`);
+  const aviso = amb.banco.um<any>(
+    "SELECT * FROM avisos WHERE chave = ?",
+    `sacola:${CODIGO}`,
+  );
+  assert.equal(aviso.situacao, "falhou");
+  assert.equal(aviso.wamid, "wamid.texto-tardio");
+  assert.ok(aviso.enviado_em);
 });

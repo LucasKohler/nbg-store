@@ -13,3 +13,4 @@ create table sacolas (
 );
 
 create index idx_sacolas_mudou_em on sacolas (mudou_em);
+create index idx_sacolas_telefone on sacolas (telefone);

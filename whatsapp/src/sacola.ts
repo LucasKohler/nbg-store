@@ -8,6 +8,7 @@ import {
   primeiroNome,
   telefoneCanonico,
   telefonesEquivalentes,
+  variantesTelefone,
 } from "./telefone.ts";
 import {
   recursoSacolaLigado,
@@ -114,6 +115,28 @@ function statusDoErro(erro: unknown): string | number {
   return "erro";
 }
 
+class ErroLimiteGeral extends Error {
+  status: 429 | 503;
+
+  constructor(status: 429 | 503) {
+    super("limite geral da sacola");
+    this.name = "ErroLimiteGeral";
+    this.status = status;
+  }
+}
+
+async function exigirLimiteGeral(ctx: Contexto, origem: string): Promise<void> {
+  if (!ctx.limitarGeral) throw new ErroLimiteGeral(503);
+  let permitido: boolean;
+  try {
+    permitido = limitePermitido(await ctx.limitarGeral(origem));
+  } catch (erro) {
+    console.error(`etapa=sacola_limite_geral status=${String(statusDoErro(erro))}`);
+    throw new ErroLimiteGeral(503);
+  }
+  if (!permitido) throw new ErroLimiteGeral(429);
+}
+
 function nomeNormalizado(valor: unknown): { ok: boolean; nome: string | null } {
   if (typeof valor !== "string") return { ok: false, nome: null };
   const base = valor
@@ -178,27 +201,27 @@ async function gravarJanelinha(
     .prepare("SELECT origem FROM sacolas WHERE codigo = ?")
     .bind(codigo)
     .first<{ origem: string }>();
+  if (existente && existente.origem !== "janelinha") return;
+  if (!existente && itens.length === 0) return;
+  if (!existente) await exigirLimiteGeral(ctx, "janelinha");
   const agoraIso = agora.toISOString();
   const itensTexto = JSON.stringify(itens);
-  if (existente) {
-    if (existente.origem !== "janelinha") return;
-    await ctx.banco
-      .prepare(
-        `UPDATE sacolas
-         SET itens = ?, pecas = ?, mudou_em = ?
-         WHERE codigo = ? AND origem = 'janelinha'`,
-      )
-      .bind(itensTexto, pecas, agoraIso, codigo)
-      .run();
-    return;
-  }
-  if (itens.length === 0) return;
   await ctx.banco
     .prepare(
       `INSERT INTO sacolas
          (codigo, origem, telefone, nome, itens, pecas,
           criada_em, mudou_em, ligada_em, lembrete_em, cupom_em)
-       VALUES (?, 'janelinha', NULL, NULL, ?, ?, ?, ?, NULL, NULL, NULL)`,
+       VALUES (?, 'janelinha', NULL, NULL, ?, ?, ?, ?, NULL, NULL, NULL)
+       ON CONFLICT(codigo) DO UPDATE SET
+         itens = excluded.itens,
+         pecas = excluded.pecas,
+         criada_em = CASE
+           WHEN sacolas.pecas = 0 AND excluded.pecas > 0 THEN excluded.criada_em
+           ELSE sacolas.criada_em
+         END,
+         mudou_em = excluded.mudou_em
+       WHERE sacolas.origem = 'janelinha'
+         AND sacolas.mudou_em <= excluded.mudou_em`,
     )
     .bind(codigo, itensTexto, pecas, agoraIso, agoraIso)
     .run();
@@ -213,85 +236,125 @@ async function gravarCadastro(
   agora: Date,
 ): Promise<void> {
   const existente = await ctx.banco
-    .prepare("SELECT origem FROM sacolas WHERE codigo = ?")
+    .prepare("SELECT origem, telefone, nome FROM sacolas WHERE codigo = ?")
     .bind(codigo)
-    .first<{ origem: string }>();
+    .first<{ origem: string; telefone: string | null; nome: string | null }>();
   if (existente && existente.origem !== "cadastro") return;
 
   const agoraIso = agora.toISOString();
   const itensTexto = JSON.stringify(itens);
-  if (itens.length === 0) {
-    if (!existente) return;
-    await ctx.banco
-      .prepare(
-        `UPDATE sacolas
-         SET itens = ?, pecas = ?, mudou_em = ?
-         WHERE codigo = ? AND origem = 'cadastro'`,
-      )
-      .bind(itensTexto, pecas, agoraIso, codigo)
-      .run();
-    return;
-  }
-
-  const email = emailNormalizado(dados.email);
   const telefoneCorpo =
     typeof dados.telefone === "string" ? dados.telefone.trim() : "";
   const telefoneNormalizado = normalizarTelefone(telefoneCorpo);
-  if (!email || !telefoneNormalizado) return;
-  if (!telefoneNaListaSacola(ctx.config, telefoneNormalizado)) return;
 
-  let clientes;
-  try {
-    clientes = await listarClientesPorEmail(ctx, email);
-  } catch (erro) {
-    if (erro instanceof ErroServico && erro.servico === "limite") throw erro;
-    console.error(`etapa=sacola_cadastro status=${String(statusDoErro(erro))}`);
-    return;
-  }
-
-  const cliente = clientes.find(
-    (item) =>
-      String(item.email ?? "").trim().toLowerCase() === email &&
-      telefonesEquivalentes(item.phone, telefoneCorpo),
-  );
-  if (!cliente) return;
-
-  const telefone =
-    normalizarTelefone(cliente.phone) ?? telefoneNormalizado;
-  if (!telefoneNaListaSacola(ctx.config, telefone)) return;
-  const nome = primeiroNomeSanitizado(cliente.name);
-
-  if (existente) {
-    await ctx.banco
-      .prepare(
-        `UPDATE sacolas
-         SET telefone = ?, nome = ?, itens = ?, pecas = ?, mudou_em = ?
-         WHERE codigo = ? AND origem = 'cadastro'`,
-      )
-      .bind(telefone, nome, itensTexto, pecas, agoraIso, codigo)
-      .run();
-  } else {
+  if (itens.length === 0) {
+    if (existente?.telefone && !telefonePermitido(ctx.config, existente.telefone)) {
+      return;
+    }
+    if (
+      telefoneNormalizado &&
+      !telefonePermitido(ctx.config, telefoneNormalizado)
+    ) {
+      return;
+    }
+    if (!existente) await exigirLimiteGeral(ctx, "cadastro");
     await ctx.banco
       .prepare(
         `INSERT INTO sacolas
            (codigo, origem, telefone, nome, itens, pecas,
             criada_em, mudou_em, ligada_em, lembrete_em, cupom_em)
-         VALUES (?, 'cadastro', ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)`,
+         VALUES (?, 'cadastro', ?, ?, ?, 0, ?, ?, NULL, NULL, NULL)
+         ON CONFLICT(codigo) DO UPDATE SET
+           itens = excluded.itens,
+           pecas = excluded.pecas,
+           mudou_em = excluded.mudou_em
+         WHERE sacolas.origem = 'cadastro'
+           AND sacolas.mudou_em <= excluded.mudou_em`,
       )
-      .bind(codigo, telefone, nome, itensTexto, pecas, agoraIso, agoraIso)
+      .bind(
+        codigo,
+        existente?.telefone ?? null,
+        existente?.nome ?? null,
+        itensTexto,
+        agoraIso,
+        agoraIso,
+      )
       .run();
+    return;
   }
 
+  const email = emailNormalizado(dados.email);
+  if (!email || !telefoneNormalizado) return;
+  if (!telefoneNaListaSacola(ctx.config, telefoneNormalizado)) return;
+  if (!telefonePermitido(ctx.config, telefoneNormalizado)) return;
+
+  let telefone: string;
+  let nome: string | null;
+  if (
+    existente?.telefone &&
+    telefonesEquivalentes(existente.telefone, telefoneNormalizado)
+  ) {
+    telefone = existente.telefone;
+    nome = existente.nome ?? null;
+  } else {
+    await exigirLimiteGeral(ctx, "cadastro");
+    let clientes;
+    try {
+      clientes = await listarClientesPorEmail(ctx, email);
+    } catch (erro) {
+      if (erro instanceof ErroServico && erro.servico === "limite") throw erro;
+      console.error(`etapa=sacola_cadastro status=${String(statusDoErro(erro))}`);
+      return;
+    }
+
+    const cliente = clientes.find(
+      (item) =>
+        String(item.email ?? "").trim().toLowerCase() === email &&
+        telefonesEquivalentes(item.phone, telefoneCorpo),
+    );
+    if (!cliente) return;
+
+    telefone = normalizarTelefone(cliente.phone) ?? telefoneNormalizado;
+    if (!telefoneNaListaSacola(ctx.config, telefone)) return;
+    if (!telefonePermitido(ctx.config, telefone)) return;
+    nome = primeiroNomeSanitizado(cliente.name);
+  }
+
+  await ctx.banco
+    .prepare(
+      `INSERT INTO sacolas
+         (codigo, origem, telefone, nome, itens, pecas,
+          criada_em, mudou_em, ligada_em, lembrete_em, cupom_em)
+       VALUES (?, 'cadastro', ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)
+       ON CONFLICT(codigo) DO UPDATE SET
+         telefone = excluded.telefone,
+         nome = excluded.nome,
+         itens = excluded.itens,
+         pecas = excluded.pecas,
+         criada_em = CASE
+           WHEN sacolas.pecas = 0 AND excluded.pecas > 0 THEN excluded.criada_em
+           ELSE sacolas.criada_em
+         END,
+         mudou_em = excluded.mudou_em
+       WHERE sacolas.origem = 'cadastro'
+         AND sacolas.mudou_em <= excluded.mudou_em`,
+    )
+    .bind(codigo, telefone, nome, itensTexto, pecas, agoraIso, agoraIso)
+    .run();
+
+  const variantes = variantesTelefone(telefone);
+  if (variantes.length === 0) return;
+  const marcadores = variantes.map(() => "?").join(",");
   const anteriores = await ctx.banco
     .prepare(
-      `SELECT codigo, telefone
+      `SELECT codigo
        FROM sacolas
-       WHERE origem = 'cadastro' AND lembrete_em IS NULL AND codigo <> ?`,
+       WHERE origem = 'cadastro' AND lembrete_em IS NULL AND codigo <> ?
+         AND telefone IN (${marcadores})`,
     )
-    .bind(codigo)
-    .all<{ codigo: string; telefone: string | null }>();
+    .bind(codigo, ...variantes)
+    .all<{ codigo: string }>();
   for (const anterior of anteriores.results ?? []) {
-    if (!telefonesEquivalentes(anterior.telefone, telefone)) continue;
     await ctx.banco
       .prepare("DELETE FROM sacolas WHERE codigo = ? AND origem = 'cadastro'")
       .bind(anterior.codigo)
@@ -372,6 +435,9 @@ export async function tratarSacola(
       );
     }
   } catch (erro) {
+    if (erro instanceof ErroLimiteGeral) {
+      return responderSacola(erro.status, origem);
+    }
     console.error(`etapa=sacola status=${String(statusDoErro(erro))}`);
   }
   return responderSacola(204, origem);
@@ -403,6 +469,7 @@ async function ligarSacolaPeloCodigo(
   nome: string | null,
   agora: Date,
 ): Promise<void> {
+  if (!telefonePermitido(ctx.config, waId)) return;
   const sacola = await ctx.banco
     .prepare("SELECT origem, telefone, criada_em FROM sacolas WHERE codigo = ?")
     .bind(codigo)

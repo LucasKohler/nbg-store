@@ -18,6 +18,7 @@ import {
   lerSacolasDoCiclo,
   limparSacolasDoCiclo,
   medirRecuperados,
+  type CachePedidosSacola,
   type PendenteMarketing,
 } from "./marketing.ts";
 
@@ -355,6 +356,7 @@ async function entregarPendentes(
     )
     .all<Pendente>();
   const pendentes = resultado.results ?? [];
+  const cacheSacola: CachePedidosSacola = {};
   let processados = 0;
 
   for (const pendente of pendentes) {
@@ -366,6 +368,7 @@ async function entregarPendentes(
           pendente as PendenteMarketing,
           agora,
           restantes,
+          cacheSacola,
         );
         if (decisao === "processado") processados++;
         continue;

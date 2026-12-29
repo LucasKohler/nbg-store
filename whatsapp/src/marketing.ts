@@ -1,7 +1,7 @@
 import type { Aviso, Checkout, Config, Contexto, Envio, Pedido, Sacola } from "./tipos.ts";
 import { ErroServico } from "./tipos.ts";
 import { gravarEstado, lerEstado } from "./banco.ts";
-import { dataBrasilia, horaBrasilia, intervaloMesBrasilia, lerData, mesBrasilia } from "./horario.ts";
+import { dataBrasilia, horaBrasilia, inicioDiaBrasilia, intervaloMesBrasilia, lerData, mesBrasilia } from "./horario.ts";
 import { chamarGraph, enviarModeloMeta, motivoErroMeta } from "./meta.ts";
 import {
   lerCheckout,
@@ -36,6 +36,8 @@ const DUAS_HORAS_MS = 2 * HORA_MS;
 const SETE_DIAS_MS = 7 * DIA_MS;
 const JANELA_CONVERSA_MS = 23 * HORA_MS + 30 * MINUTO_MS;
 const LIMITE_SACOLAS_CICLO = 10;
+const LIMITE_SACOLAS_PAGAS_DIA = 10;
+const DOIS_DIAS_MS = 2 * DIA_MS;
 
 export const TEXTO_SAIDA =
   "Pronto! Você não vai mais receber ofertas da NBG Store. Os avisos dos seus pedidos continuam chegando por aqui.";
@@ -53,6 +55,12 @@ export interface PendenteMarketing {
 }
 
 export type ResultadoPendente = "processado" | "ignorado" | "sem_orcamento";
+
+export interface CachePedidosSacola {
+  lidos?: boolean;
+  falhou?: boolean;
+  pedidos?: Pedido[];
+}
 
 export function ehTipoMarketing(tipo: string): boolean {
   return tipo === "carrinho" || tipo === "avaliacao" || tipo === "sacola";
@@ -897,6 +905,14 @@ export async function limparSacolasDoCiclo(
   ctx: Contexto,
   agora: Date,
 ): Promise<void> {
+  const corteDoisDias = new Date(agora.getTime() - DOIS_DIAS_MS).toISOString();
+  await ctx.banco
+    .prepare(
+      `DELETE FROM sacolas
+       WHERE origem = 'janelinha' AND telefone IS NULL AND mudou_em < ?`,
+    )
+    .bind(corteDoisDias)
+    .run();
   const corte = new Date(agora.getTime() - SETE_DIAS_MS).toISOString();
   await ctx.banco
     .prepare("DELETE FROM sacolas WHERE mudou_em < ?")
@@ -1028,6 +1044,7 @@ async function enviarTextoSacola(
       to,
       type: "text",
       text: { body: texto, preview_url: false },
+      biz_opaque_callback_data: pendente.chave,
     }),
   });
 
@@ -1070,9 +1087,9 @@ async function enviarTextoSacola(
              telefone = ?,
              enviado_em = COALESCE(enviado_em, ?),
              enviado_por = COALESCE(enviado_por, 'automatico'),
-             situacao = 'enviado',
+             situacao = CASE WHEN situacao = 'enviando' THEN 'enviado' ELSE situacao END,
              custo = 0,
-             mudou_em = ?
+             mudou_em = CASE WHEN situacao = 'enviando' THEN ? ELSE mudou_em END
          WHERE rowid = ?`,
       )
       .bind(id.trim(), waId, agoraIso, agoraIso, pendente.id)
@@ -1115,11 +1132,60 @@ async function enviarTextoSacola(
   return "processado";
 }
 
+async function lembretesPagosSacolaHoje(
+  ctx: Contexto,
+  agora: Date,
+): Promise<number> {
+  const inicio = inicioDiaBrasilia(agora, 0).toISOString();
+  const fim = inicioDiaBrasilia(agora, 1).toISOString();
+  const resultado = await ctx.banco
+    .prepare(
+      `SELECT COUNT(*) AS total
+       FROM avisos
+       WHERE tipo = 'sacola' AND custo > 0 AND (
+         (enviado_em IS NOT NULL AND enviado_em >= ? AND enviado_em < ?)
+         OR (
+           enviado_em IS NULL
+           AND situacao IN ('enviando', 'incerto')
+           AND mudou_em >= ? AND mudou_em < ?
+         )
+       )`,
+    )
+    .bind(inicio, fim, inicio, fim)
+    .first<{ total: number }>();
+  return Number(resultado?.total ?? 0);
+}
+
+async function pedidosParaSacola(
+  ctx: Contexto,
+  agora: Date,
+  cache: CachePedidosSacola,
+): Promise<Pedido[] | null> {
+  if (cache.falhou) return null;
+  if (!cache.lidos) {
+    try {
+      cache.pedidos = await listarPedidosDesde(
+        ctx,
+        new Date(agora.getTime() - DOIS_DIAS_MS),
+      );
+      cache.lidos = true;
+    } catch (erro) {
+      if (erro instanceof ErroServico && erro.servico === "limite") throw erro;
+      const status = erro instanceof ErroServico ? erro.status : "erro";
+      console.error(`etapa=sacola_pedidos status=${String(status)}`);
+      cache.falhou = true;
+      return null;
+    }
+  }
+  return cache.pedidos ?? [];
+}
+
 async function entregarSacola(
   ctx: Contexto,
   pendente: PendenteMarketing,
   agora: Date,
   restantes: () => number,
+  cache: CachePedidosSacola = {},
 ): Promise<ResultadoPendente> {
   const hora = horaBrasilia(agora);
   if (hora < 8 || hora >= 21) return "ignorado";
@@ -1183,15 +1249,8 @@ async function entregarSacola(
     return "processado";
   }
 
-  let pedidos: Pedido[];
-  try {
-    pedidos = await listarPedidosDesde(ctx, criada);
-  } catch (erro) {
-    if (erro instanceof ErroServico && erro.servico === "limite") throw erro;
-    const status = erro instanceof ErroServico ? erro.status : "erro";
-    console.error(`etapa=sacola_pedidos status=${String(status)}`);
-    return "ignorado";
-  }
+  const pedidos = await pedidosParaSacola(ctx, agora, cache);
+  if (!pedidos) return "ignorado";
   const comprou = pedidos.some((pedido) => {
     const status = String(pedido.status ?? "").trim().toLowerCase();
     if (status === "cancelled") return false;
@@ -1261,6 +1320,13 @@ async function entregarSacola(
     return "processado";
   }
 
+  if (
+    (await lembretesPagosSacolaHoje(ctx, agora)) >= LIMITE_SACOLAS_PAGAS_DIA
+  ) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+
   if (await tetoAntecipado(ctx, ctx.config.tarifaMarketing, agora)) {
     await descartarSacola(ctx, pendente, sacola.codigo, agora);
     await avisarTeto(ctx, agora);
@@ -1303,6 +1369,7 @@ export async function entregarPendenteMarketing(
   pendente: PendenteMarketing,
   agora: Date,
   restantes: () => number,
+  cacheSacola: CachePedidosSacola = {},
 ): Promise<ResultadoPendente> {
   if (pendente.situacao !== "novo") return "ignorado";
   if (pendente.tipo === "carrinho") {
@@ -1312,7 +1379,7 @@ export async function entregarPendenteMarketing(
     return entregarAvaliacao(ctx, pendente, agora, restantes);
   }
   if (pendente.tipo === "sacola") {
-    return entregarSacola(ctx, pendente, agora, restantes);
+    return entregarSacola(ctx, pendente, agora, restantes, cacheSacola);
   }
   return "ignorado";
 }

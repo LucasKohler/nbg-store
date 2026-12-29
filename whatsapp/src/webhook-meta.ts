@@ -701,7 +701,13 @@ async function processarMensagem(
     } catch (erro) {
       erroCopia = erro;
     }
-    if (!ehSaida && !erroCopia && referencia && textoPedeCupom(textoRecebido)) {
+    if (
+      !ehSaida &&
+      !dados.semTelefone &&
+      !erroCopia &&
+      referencia &&
+      textoPedeCupom(textoRecebido)
+    ) {
       const conversa = referencia;
       try {
         await responderCupomSacola(

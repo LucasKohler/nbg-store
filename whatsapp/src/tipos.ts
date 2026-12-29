@@ -175,6 +175,7 @@ export interface Contexto {
   buscar: typeof fetch;
   agora: () => Date;
   limitar?: (chave: string) => Promise<{ success?: boolean } | boolean>;
+  limitarGeral?: (chave: string) => Promise<{ success?: boolean } | boolean>;
 }
 
 export class ErroServico extends Error {

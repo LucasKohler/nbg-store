@@ -21,6 +21,11 @@
       "name": "LIMITE_SACOLA",
       "namespace_id": "1001",
       "simple": { "limit": 20, "period": 60 }
+    },
+    {
+      "name": "LIMITE_SACOLA_GERAL",
+      "namespace_id": "1002",
+      "simple": { "limit": 30, "period": 60 }
     }
   ],
   "vars": {
