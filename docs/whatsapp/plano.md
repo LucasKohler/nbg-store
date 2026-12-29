@@ -54,7 +54,7 @@ Ficam no e-mail nativo, que é grátis: pedido recebido, pagamento aprovado, can
 
 ### Carrinho
 
-- Só para quem aceitou receber ofertas na loja. É exigência da política do WhatsApp para mensagem de venda. Quem não aceitou recebe só o e-mail.
+- Sai por padrão para quem deixou telefone e e-mail; o cliente sai pelo próprio WhatsApp (decisão do Lucas, 29/12/2026). A política do WhatsApp pede aceite para mensagem de venda, por isso a finalização da compra deve trazer um aviso sobre o WhatsApp.
 - Sai entre 8h e 21h, e no máximo uma mensagem de venda por cliente a cada 48 h.
 - Traz o botão *Não quero mais ofertas*. Responder `SAIR` tem o mesmo efeito.
 - Não sai se a pessoa já comprou.

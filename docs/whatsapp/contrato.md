@@ -74,7 +74,7 @@ Só saem com `ENTREGA=meta` ou `teste`. Nunca viram cartão.
 
 - `storefront` igual a `store` ou `mobile`, `completed_at` vazio e criado há menos de 24 h;
 - a `quantity` de cada produto do checkout relido é inteiro maior que zero (número ou texto), sem algum produto inválido; a soma das peças escolhe o modelo: 1 peça usa `carrinho_abandonado_1_peca`, 2 ou mais usam `carrinho_abandonado_combo`;
-- tem telefone, e o cliente com o mesmo e-mail tem `accepts_marketing` verdadeiro. Sem cadastro ou sem o dado, não envia;
+- tem telefone e e-mail. O aceite da loja fala só de e-mail e não é consultado: o lembrete sai por padrão e o cliente sai pelo próprio WhatsApp (decisão do Lucas, 29/12/2026);
 - não há pedido posterior com o mesmo e-mail ou telefone;
 - o cliente não pediu para sair e não recebeu marketing nas últimas 48 h;
 - são entre 8h e 21h. Fora disso, espera;
@@ -303,7 +303,7 @@ Nome, telefone e tokens nunca vão para o log.
 18. WHEN a janela de 24 h fechou THEN a resposta não é enviada e o tópico avisa.
 19. WHEN a equipe escreve `// nota` THEN nada vai ao cliente.
 20. WHEN o pedido é despachado às 2h com `ENTREGA=meta` THEN a mensagem sai às 8h.
-21. WHEN o cliente não aceitou ofertas THEN o lembrete de carrinho não sai.
+21. WHEN o cliente não marcou ofertas por e-mail ou não tem cadastro THEN o lembrete de carrinho sai.
 22. WHEN o cliente compra antes do lembrete THEN o lembrete não sai.
 23. WHEN o cliente responde `sair` ou toca no botão THEN não recebe mais carrinho nem avaliação e continua recebendo avisos de pedido.
 24. WHEN o próximo lembrete passaria do teto do mês THEN ele não sai, e a equipe é avisada uma vez.

@@ -345,7 +345,7 @@ function pedidoEntregue(
   });
 }
 
-test("carrinho: lê checkouts, relê checkout, cliente e pedidos, envia marketing e grava custo", async () => {
+test("carrinho: lê checkouts, relê checkout e pedidos, envia marketing e grava custo", async () => {
   const amb = criarAmbiente({ env: ENV_MARKETING });
   await preparar(amb);
   const checkout = criarCheckout({
@@ -393,18 +393,6 @@ test("carrinho: lê checkouts, relê checkout, cliente e pedidos, envia marketin
   const detalhe = chamadasNuvemshop(amb).find((c) => /\/checkouts\/5001$/.test(c.caminho));
   assert.ok(detalhe, "deve reler GET /checkouts/{id} antes de enviar");
   assert.equal(detalhe.metodo, "GET");
-
-  const clientes = chamadasNuvemshop(amb).filter((c) => /\/customers$/.test(c.caminho));
-  assert.ok(clientes.length >= 1, "deve consultar GET /customers");
-  const clienteUrl = new URL(clientes[0].url);
-  assert.equal(
-    (clienteUrl.searchParams.get("email") ?? "").toLowerCase(),
-    "maria@exemplo.com",
-  );
-  const fieldsCliente = (clienteUrl.searchParams.get("fields") ?? "").split(",");
-  for (const campo of ["id", "email", "phone", "accepts_marketing"]) {
-    assert.ok(fieldsCliente.includes(campo), `fields de customers deve incluir ${campo}`);
-  }
 
   const pedidoPosterior = chamadasNuvemshop(amb).find((c) => {
     if (!/\/orders$/.test(c.caminho)) return false;
@@ -653,7 +641,7 @@ test("carrinho visto às 2h fica novo e sai às 8h; o que passou de 24 h é desc
   assert.equal(telegram.enviados.filter((m) => m.reply_markup).length, 0);
 });
 
-test("21. cliente que não aceitou ofertas não recebe lembrete de carrinho", async () => {
+test("21. lembrete de carrinho sai mesmo sem o aceite de ofertas por e-mail", async () => {
   const amb = criarAmbiente({ env: ENV_MARKETING });
   await preparar(amb);
   const checkoutA = criarCheckout({
@@ -682,59 +670,35 @@ test("21. cliente que não aceitou ofertas não recebe lembrete de carrinho", as
 
   await rodarCiclo(amb.ctx);
 
-  assert.equal(graph.marketing.length, 0);
+  assert.equal(graph.marketing.length, 2);
   assert.equal(
     amb.banco.um<any>("SELECT situacao FROM avisos WHERE chave = 'checkout:300'")
       ?.situacao,
-    "descartado",
+    "enviado",
   );
   assert.equal(
     amb.banco.um<any>("SELECT situacao FROM avisos WHERE chave = 'checkout:301'")
       ?.situacao,
-    "descartado",
+    "enviado",
   );
   assert.equal(telegram.enviados.filter((m) => m.reply_markup).length, 0);
 });
 
-test("cliente sem cadastro não recebe lembrete (lista vazia ou 404 Last page)", async () => {
-  const ambVazio = criarAmbiente({ env: ENV_MARKETING });
-  await preparar(ambVazio);
-  servirNuvemshopMarketing(ambVazio.rede, {
+test("cliente sem cadastro recebe o lembrete de carrinho", async () => {
+  const amb = criarAmbiente({ env: ENV_MARKETING });
+  await preparar(amb);
+  servirNuvemshopMarketing(amb.rede, {
     checkouts: [criarCheckout({ id: 310 })],
     clientes: [],
   });
-  const graphVazio = servirGraph(ambVazio);
-  servirTelegram(ambVazio.rede);
-  await rodarCiclo(ambVazio.ctx);
-  assert.equal(graphVazio.marketing.length, 0);
+  const graph = servirGraph(amb);
+  servirTelegram(amb.rede);
+  await rodarCiclo(amb.ctx);
+  assert.equal(graph.marketing.length, 1);
   assert.equal(
-    ambVazio.banco.um<any>("SELECT situacao FROM avisos WHERE chave = 'checkout:310'")
+    amb.banco.um<any>("SELECT situacao FROM avisos WHERE chave = 'checkout:310'")
       ?.situacao,
-    "descartado",
-  );
-
-  const amb404 = criarAmbiente({ env: ENV_MARKETING });
-  await preparar(amb404);
-  servirNuvemshopMarketing(amb404.rede, {
-    checkouts: [criarCheckout({ id: 311 })],
-    clientes: [],
-    falhar: (url) =>
-      /\/customers$/.test(url.pathname)
-        ? { status: 404, texto: "Last page is 0" }
-        : null,
-  });
-  const graph404 = servirGraph(amb404);
-  servirTelegram(amb404.rede);
-  await rodarCiclo(amb404.ctx);
-  assert.equal(graph404.marketing.length, 0);
-  assert.equal(
-    amb404.banco.um<any>("SELECT situacao FROM avisos WHERE chave = 'checkout:311'")
-      ?.situacao,
-    "descartado",
-  );
-  assert.ok(
-    chamadasNuvemshop(amb404).some((c) => /\/customers$/.test(c.caminho)),
-    "deve ter consultado customers mesmo com 404",
+    "enviado",
   );
 });
 

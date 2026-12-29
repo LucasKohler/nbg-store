@@ -1,4 +1,4 @@
-import type { Aviso, Checkout, Cliente, Config, Contexto, Envio, Pedido } from "./tipos.ts";
+import type { Aviso, Checkout, Config, Contexto, Envio, Pedido } from "./tipos.ts";
 import { ErroServico } from "./tipos.ts";
 import { gravarEstado, lerEstado } from "./banco.ts";
 import { dataBrasilia, horaBrasilia, intervaloMesBrasilia, lerData, mesBrasilia } from "./horario.ts";
@@ -669,15 +669,6 @@ async function entregarCarrinho(
   if (await tetoAntecipado(ctx, ctx.config.tarifaMarketing, agora)) {
     await descartar(ctx, pendente.id, agora);
     await avisarTeto(ctx, agora);
-    return "processado";
-  }
-
-  const clientes: Cliente[] = await listarClientesPorEmail(ctx, email);
-  const cliente = clientes.find(
-    (item) => String(item.email ?? "").trim().toLowerCase() === email,
-  );
-  if (!cliente || cliente.accepts_marketing !== true) {
-    await descartar(ctx, pendente.id, agora);
     return "processado";
   }
 
