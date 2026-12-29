@@ -69,8 +69,8 @@ const secao = (id, def, ctx) => {
 }
 
 export const somar = (itens) => {
-  const linhas = itens.map(({ produto, variante, quantidade }) => ({
-    id: variante.id, product: produto, url: produto.url, short_name: produto.name, short_variant_name: [variante.option0, variante.option1, variante.option2].filter(Boolean).join(' · '),
+  const linhas = itens.map(({ produto, variante, quantidade, linha }) => ({
+    id: linha ?? variante.id, variant_id: variante.id, product: produto, url: produto.url, short_name: produto.name, short_variant_name: [variante.option0, variante.option1, variante.option2].filter(Boolean).join(' · '),
     featured_image: produto.featured_image, quantity: quantidade, subtotal: variante.price_number_raw * quantidade, compare_at_price_subtotal: 0
   }))
   const subtotal = linhas.reduce((n, l) => n + l.subtotal, 0)
@@ -109,8 +109,8 @@ export function pagina(nome, op = {}) {
   if (nome === 'home' && op.linkKit) modelo.sections.kit.settings.link = op.linkKit
   // o topo é montado por último para o atual.secao não vazar; a ordem na página é a normal
   const corpo = modelo.order.map((id) => secao(id, modelo.sections[id], ctx)).join('\n')
-  const itensLs = carrinho.items.map((i) => ({ id: i.id, name: i.short_name, quantity: i.quantity }))
-  const previa = { itens: op.semLsItens ? null : itensLs, semLsItens: Boolean(op.semLsItens) }
+  const itensLs = carrinho.items.map((i) => ({ id: i.variant_id, item_id: i.id, name: i.short_name, quantity: i.quantity }))
+  const previa = { itens: op.semLsItens ? null : itensLs, semLsItens: Boolean(op.semLsItens), cart: { subtotal: carrinho.subtotal, discount: carrinho.desconto, total: carrinho.total, shipping: 0 } }
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prévia · ${nome}</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTES}"><style>body{margin:0}@view-transition{navigation:auto}</style><link rel="stylesheet" href="/static/css/nbg.css"></head>
 <body class="template-${nome.replace('/', '-')}" data-nbg-previa><script>window.__nbgPrevia=${JSON.stringify(previa).replace(/</g, '\\u003c')}</script><header class="js-header header">${secao('topo', { type: 'nbg-topo' }, ctx)}</header>

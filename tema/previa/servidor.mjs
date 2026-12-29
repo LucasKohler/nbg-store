@@ -9,6 +9,7 @@ const aqui = dirname(fileURLToPath(import.meta.url))
 const tipos = { '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.png': 'image/png' }
 const tudo = [...dados.produtos, ...dados.destaques, dados.kit, dados.esgotado, dados.semPreco]
 let itens = []
+let proximoItem = 1
 const sacolas = []
 
 const opcoesPrevia = (url, req) => {
@@ -29,7 +30,7 @@ const opcoesPrevia = (url, req) => {
 const mudar = (f) => {
   if (f.has('mudar')) {
     const n = Number(f.get('quantidade'))
-    itens = itens.map((i) => (String(i.variante.id) === f.get('mudar') ? { ...i, quantidade: n } : i)).filter((i) => i.quantidade > 0)
+    itens = itens.map((i) => (String(i.linha ?? i.variante.id) === f.get('mudar') ? { ...i, quantidade: n } : i)).filter((i) => i.quantidade > 0)
     return true
   }
   const produto = tudo.find((p) => String(p.id) === f.get('add_to_cart'))
@@ -37,7 +38,7 @@ const mudar = (f) => {
   if (!variante?.available) return false
   const ja = itens.find((i) => i.variante.id === variante.id)
   if (ja) ja.quantidade += Number(f.get('quantity') || 1)
-  else itens.push({ produto, variante, quantidade: Number(f.get('quantity') || 1) })
+  else itens.push({ produto, variante, quantidade: Number(f.get('quantity') || 1), linha: proximoItem++ })
   return true
 }
 

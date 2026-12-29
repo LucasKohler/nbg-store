@@ -270,44 +270,31 @@
     guardar(chave, JSON.stringify(novo))
     return novo
   }
-  let adicaoRecente = null
   const itensSacola = () => {
-    const lista = window.LS?.data?.cart?.items
     const itens = []
     const naSacola = um('[data-nbg-carrinho]')
-    const porId = new Map()
-    const porNome = new Map()
     if (naSacola) {
+      // Na página da sacola a lista da loja fica parada: valem as linhas e os campos
       for (const linha of todos('.n-citem', naSacola)) {
-        const campo = um('.js-cart-quantity-input', linha)
-        if (!campo) continue
-        if (linha.dataset.itemId != null) porId.set(String(linha.dataset.itemId), campo)
         const nome = um('.n-citem-nome', linha)?.textContent.trim()
-        if (nome) porNome.set(nome, campo)
+        const quantidade = Number(um('.js-cart-quantity-input', linha)?.value) || 0
+        if (nome && quantidade > 0) itens.push({ nome, quantidade })
       }
+      return itens
     }
-    if (Array.isArray(lista)) {
-      for (const item of lista) {
-        if (!item) continue
-        const nome = String(item.name || '').trim()
-        if (!nome) continue
-        let quantidade = Number(item.quantity) || 0
-        if (naSacola) {
-          const campo = (item.id != null && porId.get(String(item.id))) || porNome.get(nome)
-          if (campo) quantidade = Number(campo.value) || 0
-        }
-        if (quantidade > 0) itens.push({ nome, quantidade })
-      }
+    const lista = window.LS?.cart?.items
+    if (!Array.isArray(lista)) return itens
+    for (const item of lista) {
+      if (!item) continue
+      const nome = String(item.name || '').trim()
+      const quantidade = Number(item.quantity) || 0
+      if (nome && quantidade > 0) itens.push({ nome, quantidade })
     }
-    const recente = adicaoRecente
-    if (recente && Date.now() - recente.em < 10000 && !itens.some((i) => i.nome === recente.nome)) itens.push({ nome: recente.nome, quantidade: recente.quantidade })
     return itens
   }
   const quantidadeSacola = () => {
-    const lista = window.LS?.data?.cart?.items
     const itens = itensSacola()
-    const soma = itens.reduce((n, i) => n + i.quantidade, 0)
-    if (Array.isArray(lista) && lista.length && soma > 0) return soma
+    if (itens.length || Array.isArray(window.LS?.cart?.items)) return itens.reduce((n, i) => n + i.quantidade, 0)
     return Number((contador?.textContent || '').replace(/\D/g, '')) || 0
   }
   const dadosCliente = () => {
@@ -345,19 +332,24 @@
     enviarSacola({ codigo: registro.codigo, origem: 'cadastro', itens: itensSacola(), email: dados.email, telefone: dados.telefone })
   }
   let timerSacola = 0
+  let envioPendente = false
   const enviarMudanca = () => {
+    envioPendente = false
+    clearTimeout(timerSacola)
+    timerSacola = 0
     if (cupomPedido()) enviarJanelinha(false)
     else if (dadosCliente()) enviarCliente()
   }
   const agendarMudanca = () => {
-    const pedido = cupomPedido()
-    if (!pedido && !dadosCliente()) return
+    if (!cupomPedido() && !dadosCliente()) return
     clearTimeout(timerSacola)
     const naSacola = Boolean(um('[data-nbg-carrinho]'))
-    const vazia = itensSacola().length === 0
-    const atraso = pedido && !(vazia && naSacola) ? 2000 : 0
-    timerSacola = setTimeout(enviarMudanca, atraso)
+    // Na página da sacola, esvaziar recarrega a página: o envio sai antes disso
+    const vazia = naSacola && itensSacola().length === 0
+    envioPendente = true
+    timerSacola = setTimeout(enviarMudanca, vazia ? 0 : 2000)
   }
+  addEventListener('pagehide', () => { if (envioPendente) enviarMudanca() })
   let janelaVistaNaPagina = false
   const janelaVista = () => {
     if (janelaVistaNaPagina) return true
@@ -373,6 +365,7 @@
   let janelaPendente = false
   let janelaCupom = null
   let focoAntes = null
+  let timerJanela = 0
   const dialogoAberto = () => Boolean(um('dialog[open]'))
   const abrirJanela = () => {
     if (janelaVista() || dialogoAberto() || quantidadeSacola() !== 1) return
@@ -396,7 +389,10 @@
     link.href = `https://wa.me/${numero}?text=${texto}`
     link.target = '_blank'
     link.rel = 'noopener'
-    link.addEventListener('click', () => enviarJanelinha(true))
+    link.addEventListener('click', () => {
+      enviarJanelinha(true)
+      janela.close()
+    })
     const nao = criar('button', 'n-cupom-nao', 'Agora não')
     nao.type = 'button'
     nao.dataset.nbgFecha = ''
@@ -412,16 +408,20 @@
     janela.showModal()
     marcarJanelaVista()
   }
-  const tentarJanela = () => {
+  const tentarJanela = (desde = Date.now()) => {
+    clearTimeout(timerJanela)
+    timerJanela = 0
     if (!janelaLigada || !numero || um('[data-nbg-carrinho]')) return
     if (janelaVista() || dialogoAberto()) return
     if (adicionando || animacaoAdicao) { janelaPendente = true; return }
-    if (quantidadeSacola() !== 1) return
-    abrirJanela()
+    const quantidade = quantidadeSacola()
+    if (quantidade === 1) { abrirJanela(); return }
+    if (quantidade > 1) return
+    // A lista e o contador podem chegar depois do evento de adicionar
+    const resta = 2000 - (Date.now() - desde)
+    if (resta > 0) timerJanela = setTimeout(() => tentarJanela(desde), Math.min(400, resta))
   }
   document.addEventListener('cart.updated', () => {
-    const c = window.LS?.data?.cart
-    if (adicaoRecente && Array.isArray(c?.items) && c.items.some((i) => i && i.name === adicaoRecente.nome)) adicaoRecente = null
     agendarMudanca()
     if (!janelaLigada || !numero || um('[data-nbg-carrinho]')) return
     if (adicionando) {
@@ -459,7 +459,6 @@
 
     adicionando = true
     janelaPendente = false
-    adicaoRecente = { nome: produto.nome, quantidade, em: Date.now() }
     const rotulo = botao.innerHTML
     botao.nOcupado = true
     botao.setAttribute('aria-busy', 'true')
@@ -476,7 +475,6 @@
       const voltar = () => { botao.nOcupado = false; botao.classList.remove('n-feito'); botao.innerHTML = rotulo }
       if (!certo) {
         janelaPendente = false
-        adicaoRecente = null
         voltar()
         tremer(botao)
         avisar(recado || 'Não deu para adicionar. Essa variação pode ter esgotado.')

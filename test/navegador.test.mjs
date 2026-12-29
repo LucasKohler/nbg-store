@@ -584,6 +584,7 @@ test('cupom: nada antes do toque, corpo exato, reenvio após mudança e sacola v
   await link.click()
   await esperarEnvio(enviados, 1)
   assert.deepEqual(enviados[0], { codigo, origem: 'janelinha', itens: [{ nome: 'Camiseta Oversized Doom', quantidade: 1 }] })
+  assert.equal(await janela.evaluate((d) => d.open), false)
   await p.waitForTimeout(150)
   assert.equal(enviados.length, 1)
 
@@ -591,7 +592,7 @@ test('cupom: nada antes do toque, corpo exato, reenvio após mudança e sacola v
   const resposta = p.waitForResponse((r) => r.url().endsWith('/comprar/') && r.request().method() === 'POST')
   await p.locator('.js-cart-quantity-plus').first().click()
   await resposta
-  await espera(p, () => window.LS?.data?.cart?.items?.[0]?.quantity === 2)
+  await espera(p, () => document.querySelector('.js-cart-quantity-input').value === '2')
   await p.waitForTimeout(2300)
   assert.equal(enviados.length, 2)
   assert.deepEqual(enviados[1], { codigo, origem: 'janelinha', itens: [{ nome: 'Camiseta Oversized Doom', quantidade: 2 }] })
@@ -642,7 +643,7 @@ test('serviço fora do ar não quebra a janelinha nem o link', async (t) => {
   await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()))
   await link.click()
   await esperarEnvio(enviados, 1)
-  assert.ok(await janela.evaluate((d) => d.open))
+  assert.equal(await janela.evaluate((d) => d.open), false)
   assert.equal(await link.getAttribute('target'), '_blank')
   assert.equal(await link.getAttribute('rel'), 'noopener')
 })
@@ -697,6 +698,123 @@ test('janelinha de cupom cabe em 390 px sem rolagem lateral', async (t) => {
   assert.equal(m.titulo, '28px')
   assert.ok(m.botao >= 56)
   assert.ok(m.fechar >= 44 && m.nao >= 44)
+})
+
+test('a loja falsa e a sacola falam por LS.cart.items, não por LS.data.cart.items', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p = await abrir(t, '/comprar/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  assert.deepEqual(Object.keys(await p.evaluate(() => window.LS.data.cart)).sort(), ['discount', 'shipping', 'subtotal', 'total'])
+  const item = await p.evaluate(() => window.LS.cart.items[0])
+  assert.deepEqual(Object.keys(item).sort(), ['id', 'item_id', 'name', 'quantity'])
+  assert.notEqual(item.id, item.item_id)
+  assert.equal(item.item_id, Number(await p.locator('.n-citem').first().getAttribute('data-item-id')))
+})
+
+test('sacola: segunda peça igual e segunda diferente vão com a quantidade certa', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/camisetas/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await p.evaluate(() => { window.LS.data.cart.items = [{ name: 'Lixo', quantity: 99 }] })
+  const cards = p.locator('.n-pcard')
+  const card = cards.first()
+  const nome = (await card.locator('h3 a').textContent()).trim()
+  await card.locator('[data-opcao=G]').click()
+  await card.locator('[data-nbg-add]').click()
+  await espera(p, () => document.querySelector('[data-nbg-contador]').textContent === '1')
+  await esperarEnvio(enviados, 1)
+  assert.deepEqual(enviados[0].itens, [{ nome, quantidade: 1 }])
+  await espera(p, () => !document.querySelector('.n-pcard [data-nbg-add]').nOcupado)
+  await card.locator('[data-nbg-add]').click()
+  await espera(p, () => document.querySelector('[data-nbg-contador]').textContent === '2')
+  await esperarEnvio(enviados, 2)
+  assert.deepEqual(enviados[1].itens, [{ nome, quantidade: 2 }])
+  const outro = cards.nth(1)
+  const nome2 = (await outro.locator('h3 a').textContent()).trim()
+  await outro.locator('[data-opcao=G]').click()
+  await outro.locator('[data-nbg-add]').click()
+  await espera(p, () => document.querySelector('[data-nbg-contador]').textContent === '3')
+  await esperarEnvio(enviados, 3)
+  assert.deepEqual(enviados[2].itens, [{ nome, quantidade: 2 }, { nome: nome2, quantidade: 1 }])
+})
+
+test('sacola: duas mudanças seguidas geram um envio só', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/camisetas/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  const cards = p.locator('.n-pcard')
+  const nomes = []
+  for (const i of [0, 1]) {
+    const card = cards.nth(i)
+    nomes.push((await card.locator('h3 a').textContent()).trim())
+    await card.locator('[data-opcao=G]').click()
+    await card.locator('[data-nbg-add]').click()
+  }
+  await espera(p, () => document.querySelector('[data-nbg-contador]').textContent === '2')
+  await esperarEnvio(enviados, 1)
+  await p.waitForTimeout(2500)
+  assert.equal(enviados.length, 1)
+  assert.deepEqual(enviados[0].itens, nomes.map((nome) => ({ nome, quantidade: 1 })))
+})
+
+test('sacola: remover na página da sacola envia a lista sem a peça', async (t) => {
+  await sacolaCom(t, [
+    { add_to_cart: 104, 'variation[0]': 'G', quantity: 1 },
+    { add_to_cart: 101, 'variation[0]': 'M', quantity: 1 }
+  ])
+  const p = await abrir(t, '/comprar/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  const linhas = await p.locator('.n-citem').evaluateAll((ls) => ls.map((l) => ({
+    nome: l.querySelector('.n-citem-nome').textContent.trim(),
+    quantidade: Number(l.querySelector('.js-cart-quantity-input').value)
+  })))
+  assert.equal(linhas.length, 2)
+  await p.locator('.js-cart-item-remove').first().click()
+  await esperarEnvio(enviados, 1)
+  assert.deepEqual(enviados[0].itens, linhas.slice(1))
+  assert.equal(await p.evaluate(() => window.LS.cart.items.length), 2)
+})
+
+test('sacola: sair da página antes dos 2 s envia uma vez o que esperava', async (t) => {
+  await sacolaCom(t, [])
+  const antes = (await (await fetch(`${B}/sacola`)).json()).length
+  const p = await abrir(t, '/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  await adicionarNoHero(p, 1)
+  await p.goto(`${B}/contato/?lembrete=1&cliente=1&servico=previa`)
+  await p.waitForTimeout(2500)
+  const sacolas = (await (await fetch(`${B}/sacola`)).json()).slice(antes)
+  assert.equal(sacolas.length, 1, JSON.stringify(sacolas))
+  assert.equal(sacolas[0].origem, 'cadastro')
+  assert.deepEqual(sacolas[0].itens, [{ nome: 'Camiseta Oversized Doom', quantidade: 1 }])
+})
+
+test('janelinha: espera os itens chegarem e para de tentar depois de 2 s', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await p.evaluate(() => {
+    const original = window.LS.addToCartEnhanced
+    window.LS.addToCartEnhanced = (form, a, b, c, d, certo, erro) => original(form, a, b, c, d, () => {
+      const itens = window.LS.cart.items
+      window.LS.cart.items = []
+      certo()
+      setTimeout(() => { window.LS.cart.items = itens }, 700)
+    }, erro)
+  })
+  await p.locator('.n-hero [data-opcao=G]').click()
+  await p.locator('.n-hero [data-nbg-add]').click()
+  await p.locator('.n-cupom-janela').waitFor({ state: 'visible' })
+  await sacolaCom(t, [])
+  const p2 = await abrir(t, '/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await p2.evaluate(() => {
+    const original = window.LS.addToCartEnhanced
+    window.LS.addToCartEnhanced = (form, a, b, c, d, certo, erro) => original(form, a, b, c, d, () => {
+      window.LS.cart.items = []
+      certo()
+    }, erro)
+  })
+  await p2.locator('.n-hero [data-opcao=G]').click()
+  await p2.locator('.n-hero [data-nbg-add]').click()
+  await p2.waitForTimeout(2600)
+  assert.equal(await p2.locator('.n-cupom-janela').count(), 0)
 })
 
 test('aviso de WhatsApp aparece só na página de criar conta', async (t) => {

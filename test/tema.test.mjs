@@ -207,6 +207,22 @@ test('opções da janelinha de cupom, atributos do topo e aviso do cadastro', ()
   assert.ok(!pagina('account/login').includes(aviso))
 })
 
+test('a sacola usa LS.cart.items e não LS.data.cart.items', () => {
+  const js = ler('tema/camada/static/js/nbg.js')
+  assert.doesNotMatch(js, /data\??\.cart\??\.items/)
+  assert.match(js, /LS\?\.cart\?\.items/)
+  const falsa = ler('tema/previa/loja-falsa.js')
+  assert.doesNotMatch(falsa, /data:\s*\{\s*cart:\s*\{[^}]*items/)
+  assert.match(falsa, /item_id/)
+  const variante = dados.produtos[0].variants_object[0]
+  const item = { produto: dados.produtos[0], variante, quantidade: 1, linha: 7 }
+  const html = pagina('cart', { itens: [item] })
+  assert.match(html, /data-item-id="7"/)
+  const previa = JSON.parse(html.match(/window\.__nbgPrevia=(\{[\s\S]*?\})<\/script>/)[1])
+  assert.deepEqual(previa.itens, [{ id: variante.id, item_id: 7, name: dados.produtos[0].name, quantity: 1 }])
+  assert.equal('items' in previa.cart, false)
+})
+
 const ipanema = () => {
   const pasta = mkdtempSync(join(tmpdir(), 'nbg-'))
   const por = (f, v) => { mkdirSync(dirname(join(pasta, f)), { recursive: true }); writeFileSync(join(pasta, f), typeof v === 'string' ? v : JSON.stringify(v)) }

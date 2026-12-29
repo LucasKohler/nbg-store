@@ -94,7 +94,9 @@ As etiquetas do produto mudam o visual:
 
 Com "Mostrar a janelinha de cupom" ligada, a primeira peça da sacola abre o convite de 5% OFF uma vez a cada 30 dias; "Avisar o serviço de WhatsApp" liga o envio da sacola de cliente logado (e-mail e telefone só vão no atributo da página, nada fica guardado no navegador). O serviço é configurado pelo endereço em Configurações do tema → NBG.
 
-Na prévia, dá para testar por parâmetros no endereço: `?cupom=1` liga a janelinha, `?lembrete=1&cliente=1` simula cliente logado, `?sem-itens-ls=1` simula `LS.cart.items` atrasado e `?servico=fora` simula serviço fora do ar (ou `?servico=https://...` para outro endereço). Sem essa opção, o serviço é o próprio `/sacola` da prévia, que guarda os envios; `GET /sacola` mostra o que chegou. `?nbg-teste-cupom=1` liga a janelinha só naquele navegador, mesmo com a opção desligada, e `?nbg-teste-cupom=0` apaga.
+A loja falsa da prévia imita a real: `LS.cart.items` traz `id`, `item_id`, `name` e `quantity` (nada em `LS.data.cart`), o evento `cart.updated` chega antes da lista e do contador, e na página da sacola a lista fica parada até recarregar (ali valem as linhas `.n-citem`).
+
+Na prévia, dá para testar por parâmetros no endereço: `?cupom=1` liga a janelinha, `?lembrete=1&cliente=1` simula cliente logado, `?sem-itens-ls=1` simula `LS.cart.items` ausente (usa o contador da sacola) e `?servico=fora` simula serviço fora do ar (ou `?servico=https://...` para outro endereço). Sem essa opção, o serviço é o próprio `/sacola` da prévia, que guarda os envios; `GET /sacola` mostra o que chegou. `?nbg-teste-cupom=1` liga a janelinha só naquele navegador, mesmo com a opção desligada, e `?nbg-teste-cupom=0` apaga.
 
 ## Preços, descontos e frete
 

@@ -1,18 +1,22 @@
 /* Imita, só na prévia, as funções da Nuvemshop (LS) que o nbg.js e a sacola usam. */
 const previa = window.__nbgPrevia || {}
-window.LS = { data: { cart: previa.semLsItens ? {} : { items: previa.itens || [] } } }
+window.LS = { data: { cart: previa.cart || { subtotal: 0, discount: 0, total: 0, shipping: 0 } }, cart: {} }
+if (!previa.semLsItens) LS.cart.items = previa.itens || []
 const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const naSacola = () => Boolean(document.querySelector('[data-nbg-carrinho]'))
 const atualizar = (r) => {
-  const itens = (r.items || []).map((i) => ({ id: i.id, name: i.short_name, quantity: i.quantity }))
-  LS.data.cart = { subtotal: r.subtotal, discount: r.desconto, total: r.total }
-  if (!previa.semLsItens) LS.data.cart.items = itens
-  document.querySelectorAll('.js-cart-widget-amount').forEach((e) => { e.textContent = r.items_count })
+  const itens = (r.items || []).map((i) => ({ id: i.variant_id, item_id: i.id, name: i.short_name, quantity: i.quantity }))
+  LS.data.cart = { ...LS.data.cart, subtotal: r.subtotal, discount: r.desconto, total: r.total }
   const poe = (s, v) => document.querySelectorAll(s).forEach((e) => { e.textContent = v })
   poe('.js-cart-subtotal', reais(r.subtotal)); poe('.js-cart-discount', '-' + reais(r.desconto)); poe('.js-cart-total', reais(r.total))
   poe('.js-payment-discount-price-cart', reais(Math.round(r.total * 0.95)))
   document.querySelectorAll('.js-total-promotions').forEach((e) => { e.style.display = r.desconto ? '' : 'none' })
   r.items.forEach((i) => poe(`.js-cart-item-subtotal[data-line-item-id="${i.id}"]`, reais(i.subtotal)))
+  // Como na loja: o evento chega antes dos itens e do contador, que mudam logo depois
   document.dispatchEvent(new CustomEvent('cart.updated', { detail: { totals: {} } }))
+  // Na página da sacola a lista da loja fica parada até recarregar
+  if (!previa.semLsItens && !naSacola()) LS.cart.items = itens
+  poe('.js-cart-widget-amount', r.items_count)
 }
 const mandar = (corpo) => fetch('/comprar/', { method: 'POST', headers: { 'x-ajax': '1' }, body: new URLSearchParams(corpo) }).then((r) => r.json())
 LS.addToCartEnhanced = async (form, _a, _b, _c, _d, certo, erro) => {
@@ -30,8 +34,9 @@ document.addEventListener('click', async (e) => {
     if (!passo && !tirar) return
     campo.value = tirar ? 0 : Math.max(0, Number(campo.value) + passo)
     const r = await mandar({ mudar: item.dataset.itemId, quantidade: campo.value })
-    if (campo.value === '0') item.remove()
     atualizar(r)
+    // A linha removida sai um pouco depois do evento
+    if (campo.value === '0') setTimeout(() => item.remove(), 80)
   }
   if (e.target.closest('.js-calculate-shipping')) {
     const caixa = e.target.closest('[data-store="shipping-calculator"]')
