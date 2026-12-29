@@ -748,6 +748,7 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
 .n-cupom-abre{font-weight:700;font-size:14px;cursor:pointer;min-height:40px;display:flex;align-items:center}
 .n-cupom-ativo{display:flex;justify-content:space-between;align-items:center;font-weight:800;color:var(--pix)}
 .n-finalizar{width:100%;margin-top:16px;min-height:56px}
+.n-aviso-zap{font-size:14px;line-height:1.45;color:var(--ink);text-align:center;margin-top:12px}
 .n-seguro{font-size:13px;color:var(--muted);text-align:center;margin-top:10px;font-weight:600}
 .n-busca-titulo{font-size:52px;margin-top:10px;overflow-wrap:anywhere}
 .n-tab{display:inline-block;white-space:nowrap}

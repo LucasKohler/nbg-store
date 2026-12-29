@@ -277,6 +277,9 @@ for (const [nome, viewport, foto] of [['desktop', { width: 1440, height: 900 }, 
       return { foto: img.width, aoLado: nome.left > img.right && preco.top < img.bottom, sub: sub.width / caixa.width, total: total.width / caixa.width, abaixo: total.top >= sub.bottom }
     })
     assert.deepEqual({ ...m, foto: Math.round(m.foto) }, { foto, aoLado: true, sub: 1, total: 1, abaixo: true })
+    const aviso = p.locator('.n-aviso-zap')
+    assert.equal(await aviso.textContent(), 'Ao informar seu telefone, você concorda em receber mensagens da NBG Store pelo WhatsApp sobre seu pedido e ofertas.')
+    assert.ok((await aviso.boundingBox()).y > (await p.locator('.n-finalizar').boundingBox()).y)
     // Ao mudar a quantidade, a loja troca a linha do desconto por este HTML, sem as nossas classes
     const refeita = await p.evaluate(() => {
       const caixa = document.querySelector('.js-total-promotions')

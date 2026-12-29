@@ -84,6 +84,7 @@
         <div class="js-ajax-cart-submit"{% if not cart.checkout_enabled %} style="display:none"{% endif %}><button type="submit" id="go-to-checkout" name="go_to_checkout" value="1" class="n-btn n-btn-buy n-pixel-step n-finalizar">Finalizar compra segura →</button></div>
         <div class="js-ajax-cart-minimum n-erro"{% if cart.checkout_enabled %} style="display:none"{% endif %}>Sua sacola ainda não chegou ao valor mínimo de compra da loja.</div>
         {{ component('nubesdk-slot', { type: 'after_go_to_checkout' }) }}
+        <div class="n-aviso-zap">Ao informar seu telefone, você concorda em receber mensagens da {{ store.name }} pelo WhatsApp sobre seu pedido e ofertas.</div>
         <div class="n-seguro">Checkout protegido Nuvem Pago · Pix instantâneo{{ vezes > 0 ? ' ou ' ~ vezes ~ 'x sem juros' : '' }}</div>
       </aside>
     </form>
