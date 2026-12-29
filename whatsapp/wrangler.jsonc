@@ -18,7 +18,7 @@
   },
   "vars": {
     "ENTREGA": "meta",
-    "AVISOS_AUTOMATICOS": "rastreio,pix,avaliacao",
+    "AVISOS_AUTOMATICOS": "rastreio,pix,avaliacao,carrinho",
     "TESTE_TELEFONES": "",
     "NUVEMSHOP_LOJA_ID": "418247",
     "META_PHONE_NUMBER_ID": "1581340195054639",
