@@ -30,7 +30,7 @@
   ],
   "vars": {
     "ENTREGA": "meta",
-    "AVISOS_AUTOMATICOS": "rastreio,pix,avaliacao,carrinho",
+    "AVISOS_AUTOMATICOS": "rastreio,pix,avaliacao,carrinho,cupom_sacola,sacola",
     "TESTE_TELEFONES": "",
     "NUVEMSHOP_LOJA_ID": "418247",
     "META_PHONE_NUMBER_ID": "1581340195054639",
@@ -42,8 +42,9 @@
     "TETO_MARKETING_MES": "100",
     "TARIFA_MARKETING": "0.3217",
     "CATEGORIA_AVALIACAO": "utilidade",
-    "MODELO_SEM_CUPOM": "",
-    "SACOLA_TELEFONES": "",
+    "MODELO_SEM_CUPOM": "carrinho_lembrete",
+    // SACOLA_TELEFONES fica no cofre (wrangler secret): só esses números recebem as mensagens da sacola.
+    // Sem ele, vale para todos os clientes.
     "URL_PUBLICA": "https://nbg-whatsapp.lucaskohler.workers.dev"
   }
 }

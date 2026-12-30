@@ -808,7 +808,7 @@ test("sacola: oferta nas últimas 48 h bloqueia nos dois sentidos, inclusive cus
     `INSERT INTO avisos
        (chave, tipo, pedido, origem_id, criado_em, mudou_em, situacao,
         tentativas, custo, telefone, enviado_em, enviado_por)
-     VALUES ('antigo', 'sacola', '1', '1', ?, ?, 'enviado', 0, 0, ?, ?, 'automatico')`,
+     VALUES ('antigo', 'carrinho', '1', '1', ?, ?, 'enviado', 0, 0, ?, ?, 'automatico')`,
     new Date(agora.getTime() - 49 * 60 * 60_000).toISOString(),
     new Date(agora.getTime() - 49 * 60 * 60_000).toISOString(),
     TELEFONE,
@@ -817,6 +817,32 @@ test("sacola: oferta nas últimas 48 h bloqueia nos dois sentidos, inclusive cus
   const { graph } = prepararSacola(amb);
   await rodarCiclo(amb.ctx);
   assert.equal(graph.marketing.length, 1);
+});
+
+test("sacola: cliente conhecido recebe no máximo 1 lembrete a cada 30 dias, mesmo com sacola nova", async () => {
+  for (const [dias, origem, esperado] of [
+    [29, "cadastro", 0],
+    [31, "cadastro", 1],
+    [29, "janelinha", 1],
+  ] as const) {
+    const amb = ambienteSacola();
+    await prepararCiclo(amb);
+    inserirSacola(amb, { origem });
+    const quando = new Date(amb.ctx.agora().getTime() - dias * 24 * 60 * 60_000).toISOString();
+    amb.banco.executar(
+      `INSERT INTO avisos
+         (chave, tipo, pedido, origem_id, criado_em, mudou_em, situacao,
+          tentativas, custo, telefone, enviado_em, enviado_por)
+       VALUES ('sacola:ANTERIOR', 'sacola', '1', '1', ?, ?, 'lido', 0, 0, ?, ?, 'automatico')`,
+      quando,
+      quando,
+      TELEFONE,
+      quando,
+    );
+    const { graph } = prepararSacola(amb);
+    await rodarCiclo(amb.ctx);
+    assert.equal(graph.marketing.length, esperado, `${origem} depois de ${dias} dias`);
+  }
 });
 
 test("sacola: fora do horário, menos de 2 h e mais de 24 h não enviam", async () => {

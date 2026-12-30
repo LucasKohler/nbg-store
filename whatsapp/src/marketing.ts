@@ -34,6 +34,7 @@ const MAX_DETALHES_AVALIACAO = 20;
 const MIN_CHAMADAS_AVALIACAO = 15;
 const DUAS_HORAS_MS = 2 * HORA_MS;
 const SETE_DIAS_MS = 7 * DIA_MS;
+const TRINTA_DIAS_MS = 30 * DIA_MS;
 const JANELA_CONVERSA_MS = 23 * HORA_MS + 30 * MINUTO_MS;
 const LIMITE_SACOLAS_CICLO = 10;
 const LIMITE_SACOLAS_PAGAS_DIA = 10;
@@ -357,6 +358,22 @@ async function houveMarketing48h(
          )`,
     )
     .bind(desde, desde)
+    .all<{ telefone: string | null }>();
+  return (resultado.results ?? []).some((linha) =>
+    telefonesEquivalentes(linha.telefone, telefone),
+  );
+}
+
+// A mesma sacola ganha código novo a cada 24 h no site: sem isto o lembrete se repetiria
+async function houveLembreteSacola30Dias(
+  ctx: Contexto,
+  telefone: string,
+  agora: Date,
+): Promise<boolean> {
+  const desde = new Date(agora.getTime() - TRINTA_DIAS_MS).toISOString();
+  const resultado = await ctx.banco
+    .prepare("SELECT telefone FROM avisos WHERE tipo = 'sacola' AND enviado_em >= ?")
+    .bind(desde)
     .all<{ telefone: string | null }>();
   return (resultado.results ?? []).some((linha) =>
     telefonesEquivalentes(linha.telefone, telefone),
@@ -1245,6 +1262,14 @@ async function entregarSacola(
     return "processado";
   }
   if (await houveMarketing48h(ctx, telefone, agora)) {
+    await descartarSacola(ctx, pendente, sacola.codigo, agora);
+    return "processado";
+  }
+
+  if (
+    sacola.origem === "cadastro" &&
+    (await houveLembreteSacola30Dias(ctx, telefone, agora))
+  ) {
     await descartarSacola(ctx, pendente, sacola.codigo, agora);
     return "processado";
   }
