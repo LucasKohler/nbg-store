@@ -1,0 +1,50 @@
+{
+  "name": "nbg-whatsapp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "triggers": {
+    "crons": ["*/5 * * * *", "0 12 * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "BANCO",
+      "database_name": "nbg-whatsapp",
+      "database_id": "12de5988-9caf-477e-ac71-6dbb539d31ba",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "ratelimits": [
+    {
+      "name": "LIMITE_SACOLA",
+      "namespace_id": "1001",
+      "simple": { "limit": 20, "period": 60 }
+    },
+    {
+      "name": "LIMITE_SACOLA_GERAL",
+      "namespace_id": "1002",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ],
+  "vars": {
+    "ENTREGA": "meta",
+    "AVISOS_AUTOMATICOS": "rastreio,pix,avaliacao,carrinho,cupom_sacola,sacola",
+    "TESTE_TELEFONES": "",
+    "NUVEMSHOP_LOJA_ID": "418247",
+    "META_PHONE_NUMBER_ID": "1581340195054639",
+    "TELEGRAM_CHAT_ID": "-1006029274307",
+    "TELEGRAM_ATENDENTES": "9144857524,9195361116",
+    "PIX_VALIDADE_MIN": "2880",
+    "FRETES_MOTOBOY": "",
+    "INSTRUCOES_RETIRADA": "",
+    "TETO_MARKETING_MES": "100",
+    "TARIFA_MARKETING": "0.3217",
+    "CATEGORIA_AVALIACAO": "utilidade",
+    "MODELO_SEM_CUPOM": "carrinho_lembrete",
+    // SACOLA_TELEFONES fica no cofre (wrangler secret): só esses números recebem as mensagens da sacola.
+    // Sem ele, vale para todos os clientes.
+    "URL_PUBLICA": "https://nbg-whatsapp.lucaskohler.workers.dev"
+  }
+}
