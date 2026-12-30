@@ -391,7 +391,7 @@
     if (somenteExistentes && !lerCodigo(CHAVE_CODIGO_CLIENTE, false)) return
     const criar = !somenteExistentes
     if (cliente) { enviarCliente(cliente, criar); return }
-    carregarCliente().then((dados) => { if (dados) enviarCliente(dados, criar) })
+    carregarCliente().then((dados) => { if (dados && !cupomPedido()) enviarCliente(dados, criar) })
   }
   const agendarMudanca = (somenteExistentes = false) => {
     if (cupomPedido()) {

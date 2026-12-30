@@ -993,6 +993,24 @@ test('lembrete: sacola lenta para responder não perde o envio', async (t) => {
   assert.equal(enviados[0].origem, 'cadastro')
 })
 
+test('cupom: pedido enquanto os dados do cliente ainda chegam não cria a sacola cadastro', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?cupom=1&lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await p.route('**/comprar/', async (rota) => {
+    if (rota.request().method() === 'GET') await new Promise((r) => setTimeout(r, 3500))
+    await rota.continue()
+  })
+  await adicionarNoHero(p, 1)
+  const link = p.locator('.n-cupom-janela a.n-btn')
+  await link.waitFor({ state: 'visible' })
+  await p.waitForTimeout(2300)
+  await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()))
+  await link.click()
+  await p.waitForTimeout(2500)
+  assert.deepEqual(enviados.map((e) => e.origem), ['janelinha'])
+})
+
 test('sacola: abrir a página agenda envio e cobre sugestão adicionada com recarregamento', async (t) => {
   await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
   const p = await abrir(t, '/comprar/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
