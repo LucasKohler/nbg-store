@@ -1,19 +1,20 @@
 /* Imita, só na prévia, as funções da Nuvemshop (LS) que o nbg.js e a sacola usam. */
 const previa = window.__nbgPrevia || {}
-window.LS = { data: { cart: previa.cart || { subtotal: 0, discount: 0, total: 0, shipping: 0 } }, cart: {} }
+// Como na loja: a página abre com os totais em 0, mesmo com peças na sacola
+window.LS = { data: { cart: { subtotal: 0, discount: 0, total: 0, shipping: 0 } }, cart: {} }
 if (!previa.semLsItens) LS.cart.items = previa.itens || []
 const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const naSacola = () => Boolean(document.querySelector('[data-nbg-carrinho]'))
 const atualizar = (r) => {
   const itens = (r.items || []).map((i) => ({ id: i.variant_id, item_id: i.id, name: i.short_name, quantity: i.quantity }))
-  LS.data.cart = { ...LS.data.cart, subtotal: r.subtotal, discount: r.desconto, total: r.total }
   const poe = (s, v) => document.querySelectorAll(s).forEach((e) => { e.textContent = v })
   poe('.js-cart-subtotal', reais(r.subtotal)); poe('.js-cart-discount', '-' + reais(r.desconto)); poe('.js-cart-total', reais(r.total))
   poe('.js-payment-discount-price-cart', reais(Math.round(r.total * 0.95)))
   document.querySelectorAll('.js-total-promotions').forEach((e) => { e.style.display = r.desconto ? '' : 'none' })
   r.items.forEach((i) => poe(`.js-cart-item-subtotal[data-line-item-id="${i.id}"]`, reais(i.subtotal)))
-  // Como na loja: o evento chega antes dos itens e do contador, que mudam logo depois
+  // Como na loja: o evento chega antes dos totais, dos itens e do contador, que mudam logo depois
   document.dispatchEvent(new CustomEvent('cart.updated', { detail: { totals: {} } }))
+  LS.data.cart = { ...LS.data.cart, subtotal: r.subtotal, discount: r.desconto, total: r.total }
   // Na página da sacola a lista da loja fica parada até recarregar
   if (!previa.semLsItens && !naSacola()) LS.cart.items = itens
   poe('.js-cart-widget-amount', r.items_count)
@@ -33,10 +34,10 @@ document.addEventListener('click', async (e) => {
     const tirar = e.target.closest('.js-cart-item-remove')
     if (!passo && !tirar) return
     const novo = tirar ? 0 : Math.max(0, Number(campo.value) + passo)
-    if (novo > 0) campo.value = novo
     const r = await mandar({ mudar: item.dataset.itemId, quantidade: novo })
-    // Como na loja: ao tirar a última peça, o evento chega com a linha e o campo ainda em 1 e o subtotal já em 0
+    // Como na loja: o campo também só muda depois do evento
     atualizar(r)
+    if (novo > 0) campo.value = novo
     // A linha removida sai um pouco depois do evento
     if (novo === 0) { campo.value = 0; setTimeout(() => item.remove(), 80) }
   }

@@ -929,7 +929,7 @@ test('janelinha: toque envia o mesmo código do link mesmo com localStorage bloq
   assert.equal(enviados[0].codigo, codigo)
 })
 
-test('sacola: última peça com linha ainda em 1 e subtotal 0 envia lista vazia, também no pagehide', async (t) => {
+test('sacola: última peça com linha ainda em 1 no evento envia lista vazia, também no pagehide', async (t) => {
   await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
   const p = await abrir(t, '/comprar/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
   const enviados = await capturarSacola(p)
@@ -954,11 +954,43 @@ test('sacola: última peça com linha ainda em 1 e subtotal 0 envia lista vazia,
   const enviados2 = await capturarSacola(p2)
   await p2.evaluate(() => {
     window.LS.data.cart = { ...window.LS.data.cart, subtotal: 0 }
-    document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} }))
-    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+    document.dispatchEvent(new CustomEvent('cart.updated', { detail: null }))
+    return new Promise((pronto) => setTimeout(() => { window.dispatchEvent(new PageTransitionEvent('pagehide')); pronto() }, 20))
   })
   await esperarEnvio(enviados2, 1)
   assert.deepEqual(enviados2[0].itens, [])
+})
+
+test('sacola: abrir a página com peça envia a peça, mesmo com o subtotal da loja em 0', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p = await abrir(t, '/comprar/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  assert.equal(await p.evaluate(() => window.LS.data.cart.subtotal), 0)
+  await esperarEnvio(enviados, 1)
+  assert.equal(enviados[0].itens.length, 1)
+})
+
+test('sacola: dados do cliente saem do DOM ao abrir, mesmo com cupom pedido e janelinha desligada', async (t) => {
+  await sacolaCom(t, [{ add_to_cart: 104, 'variation[0]': 'G', quantity: 1 }])
+  const p = await abrir(t, '/?cupom=0&lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  await p.evaluate(() => localStorage.setItem('nbg-sacola-codigo', JSON.stringify({ codigo: 'ABCDEFGH2345', data: Date.now(), pedido: true })))
+  assert.match(await (await p.request.get(`${B}/comprar/?cupom=0&lembrete=1&cliente=1&servico=previa`)).text(), /data-cliente-email/)
+  await p.goto(`${B}/comprar/?cupom=0&lembrete=1&cliente=1&servico=previa`)
+  assert.equal(await p.locator('[data-cliente-email],[data-cliente-telefone]').count(), 0)
+})
+
+test('lembrete: sacola lenta para responder não perde o envio', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/?lembrete=1&cliente=1&servico=previa', { reducedMotion: 'reduce' })
+  const enviados = await capturarSacola(p)
+  await p.route('**/comprar/', async (rota) => {
+    if (rota.request().method() === 'GET') await new Promise((r) => setTimeout(r, 2600))
+    await rota.continue()
+  })
+  await adicionarNoHero(p, 1)
+  for (let i = 0; i < 300 && !enviados.length; i++) await p.waitForTimeout(20)
+  assert.equal(enviados.length, 1)
+  assert.equal(enviados[0].origem, 'cadastro')
 })
 
 test('sacola: abrir a página agenda envio e cobre sugestão adicionada com recarregamento', async (t) => {
@@ -1048,6 +1080,24 @@ test('janelinha: dois pedidos em andamento seguram a abertura e cancelam o tempo
   await p.waitForTimeout(400)
   assert.equal(await p.locator('.n-cupom-janela').count(), 0)
   await p.waitForTimeout(1000)
+  assert.equal(await p.locator('.n-cupom-janela').count(), 0)
+})
+
+test('janelinha: duas peças juntas com a lista atrasada não abre', async (t) => {
+  await sacolaCom(t, [])
+  const p = await abrir(t, '/camisetas/?cupom=1&servico=previa', { reducedMotion: 'reduce' })
+  await p.evaluate(() => {
+    window.LS.addToCartEnhanced = (form, a, b, c, d, certo) => setTimeout(() => {
+      window.LS.cart.items = [{ id: 1, item_id: 1, name: 'Camiseta Oversized Doom', quantity: 1 }]
+      document.dispatchEvent(new CustomEvent('cart.updated', { detail: {} }))
+      certo()
+    }, 100)
+    for (const card of [...document.querySelectorAll('.n-pcard')].slice(0, 2)) {
+      card.querySelector('[data-opcao=G]').click()
+      card.querySelector('[data-nbg-add]').click()
+    }
+  })
+  await p.waitForTimeout(1500)
   assert.equal(await p.locator('.n-cupom-janela').count(), 0)
 })
 

@@ -297,11 +297,13 @@
     if (itens.length || Array.isArray(window.LS?.cart?.items)) return itens.reduce((n, i) => n + i.quantidade, 0)
     return Number((contador?.textContent || '').replace(/\D/g, '')) || 0
   }
+  // A loja abre a página com subtotal 0 e só o acerta logo depois do primeiro cart.updated
+  let subtotalVale = false
+  document.addEventListener('cart.updated', () => setTimeout(() => { subtotalVale = true }, 0))
   const sacolaVazia = () => {
     if (!um('[data-nbg-carrinho]')) return false
     if (itensSacola().length === 0) return true
-    const c = window.LS?.data?.cart
-    return Boolean(c) && Number(c.subtotal) === 0
+    return subtotalVale && Number(window.LS?.data?.cart?.subtotal) === 0
   }
   let cliente = null
   let clienteBuscado = false
@@ -315,17 +317,13 @@
     delete el.dataset.clienteTelefone
     return email && telefone ? { email, telefone } : null
   }
+  // Lê e tira do DOM logo ao abrir, mesmo que nada vá ser enviado
+  cliente = lerAtributosCliente(topo)
   const carregarCliente = () => {
     if (!lembreteLigado) return Promise.resolve(null)
     if (cliente) return Promise.resolve(cliente)
-    if (clienteBuscado) return Promise.resolve(null)
     if (clienteEmCurso) return clienteEmCurso
-    const direto = lerAtributosCliente(topo)
-    if (direto) {
-      cliente = direto
-      clienteBuscado = true
-      return Promise.resolve(direto)
-    }
+    if (clienteBuscado) return Promise.resolve(null)
     if (um('[data-nbg-carrinho]') && !clienteRevalidar) {
       clienteBuscado = true
       return Promise.resolve(null)
@@ -419,6 +417,7 @@
   }
   let animacaoAdicao = null
   let adicionando = 0
+  let adicoesJuntas = false
   let timerAdicao = 0
   let janelaPendente = false
   let janelaCupom = null
@@ -529,6 +528,7 @@
     solto.append(form)
     if (typeof window.LS?.addToCartEnhanced !== 'function') { form.submit(); return }
 
+    adicoesJuntas = adicionando > 0
     adicionando++
     janelaPendente = false
     janelaAntes = -1
@@ -560,7 +560,7 @@
       botao.classList.add('n-feito')
       botao.textContent = 'Adicionado ✓'
       setTimeout(voltar, 1900)
-      janelaAntes = antes
+      janelaAntes = adicoesJuntas ? -1 : antes
       janelaQtd = quantidade
       if (um('[data-nbg-carrinho]')) { location.reload(); return }
       agendarMudanca()
