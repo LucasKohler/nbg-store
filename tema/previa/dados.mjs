@@ -15,19 +15,19 @@ const ficha = [
   ['Camiseta Oversized Yusuke', 'Yu Yu Hakusho', 'foto-yusuke', '', 'New']
 ]
 // O que na loja vem do painel (Descontos, Envios e Meios de pagamento), no formato que o Ipanema 1.11.2 recebe
-export const regras = { pix: 5, parcelas: 3, frete: 35000, faixas: [[2, 10], [3, 15], [4, 20]], leve: null, regional: 0, cep: '' }
-const doPainel = (preco) => ({
-  get maxPaymentDiscount() { return { value: regras.pix, paymentProviderName: regras.pix ? 'Pix' : '' } },
+export const regras = { pix: 5, parcelas: 3, frete: 35000, faixas: [[2, 10], [3, 15], [5, 20]], leve: null, regional: 0, cep: '' }
+const doPainel = (preco, extra = {}) => ({
+  get maxPaymentDiscount() { const pix = extra.pix ?? regras.pix; return { value: pix, paymentProviderName: pix ? 'Pix' : '' } },
   get_max_installments: () => (regras.parcelas ? { installment: regras.parcelas, installment_data: { installment_value_cents: Math.round(preco / regras.parcelas) } } : null),
   get promotions() {
-    const faixas = regras.faixas.map(([q, pct]) => ({ isProgressiveDiscount: true, hasAllScope: true, getBuyQuantity: q, getDiscountPercentage: pct }))
+    const faixas = (extra.faixas ?? regras.faixas).map(([q, pct]) => ({ isProgressiveDiscount: true, hasAllScope: false, getBuyQuantity: q, getDiscountPercentage: pct }))
     if (regras.leve) faixas.push({ isProgressiveDiscount: false, hasAllScope: true, getBuyQuantity: regras.leve[0], getPayQuantity: regras.leve[1] })
     return { getQuantityDiscounts: faixas }
   }
 })
 const imagem = (arquivo, id, alt) => ({ id, alt, arquivo: `${arquivo}.webp` })
 
-const criar = ([nome, serie, arquivo, cor, selo], n, extra = {}) => {
+export const criar = ([nome, serie, arquivo, cor, selo], n, extra = {}) => {
   const url = `/produtos/${nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '').replace(/[\u0300-\u036f]/g, '')}/`
   const preco = extra.preco ?? 12500
   const mais = extra.mais ?? (() => 0)
@@ -47,7 +47,7 @@ const criar = ([nome, serie, arquivo, cor, selo], n, extra = {}) => {
     images: imagens, other_images: imagens.slice(1), images_count: imagens.length, featured_image: imagens[0],
     variations, variants_object, selected_or_first_available_variant: variants_object[0],
     description: extra.descricao ?? '<p>Arte exclusiva nas costas e frente limpa. Peça unissex.</p>'
-  }, Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(doPainel(preco))).map(([k, d]) => [k, { ...d, enumerable: true }])))
+  }, Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(doPainel(preco, extra))).map(([k, d]) => [k, { ...d, enumerable: true }])))
 }
 
 export const produtos = ficha.map((f, i) => criar(f, i + 1))
@@ -61,7 +61,6 @@ produtos.push(criar(['Camiseta Oversized Ciclope Preta', 'X-Men', 'foto-ciclope'
     { id: 3, name: 'Local da estampa', options: ['Costas', 'Frente e costas'].map((t) => ({ id: t, name: t })) }
   ]
 }))
-export const kit = criar(['Kit Ultimate Geek', 'Kits', 'foto-kit', '', ''], 20, { preco: 53000 })
 export const esgotado = criar(['Camiseta Oversized Gárgulas Azul', 'Desenhos clássicos', 'foto-gargulas', '', ''], 21, { esgotado: true })
 // Camiseta comum, com a descrição no formato que a loja usa
 export const comum = criar(['Camiseta Gambit', 'X-Men', 'foto-frente', '', ''], 23, { descricao: '<p>TABELA DE MEDIDAS:</p>\n<p>P: Comprimento 69 cm | Largura 50 cm | Manga 20 cm</p>\n<p>&nbsp;</p>\n<p>G: Comprimento 75 cm | Largura 56 cm | Manga 22 cm</p>\n<p>\u00a0</p>\n<p>GG: Comprimento 78 cm | Largura 59 cm | Manga 23 cm</p>' })
@@ -86,7 +85,7 @@ export const menus = {
     { name: 'Lançamentos', url: '/lancamentos/' },
     { name: 'Camisetas', url: '/camisetas/', subitems: subs },
     { name: 'Universos', url: '/#universos' },
-    { name: 'Combos', url: '/#combo' },
+    { name: 'Monte seu kit', url: '/#combo' },
     { name: 'Sobre', url: '/contato/' }
   ],
   footer: [{ name: 'Tabela de medidas', url: '/contato/#medidas' }, { name: 'Envio e trocas', url: '/contato/#envios' }]

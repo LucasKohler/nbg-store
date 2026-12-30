@@ -1,0 +1,2105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NBG Store — Vista o Seu Universo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800..900&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #140A17;
+      --purple: #2A0F2C;
+      --paper: #F7F4EE;
+      --white: #FFFFFF;
+      --orange: #FF6600;
+      --cyan: #00B1CE;
+
+      --hero-bg: #F5B800;
+      --hero-fg: #140A17;
+      --hero-muted: rgba(20, 10, 23, 0.8);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      background: var(--paper);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    button, input, a {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    a {
+      text-decoration: none;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    /* Pixel-stepped corners (two 6px steps) */
+    .pixel-step {
+      clip-path: polygon(
+        12px 0, calc(100% - 12px) 0,
+        calc(100% - 12px) 6px, calc(100% - 6px) 6px,
+        calc(100% - 6px) 12px, 100% 12px,
+        100% calc(100% - 12px), calc(100% - 6px) calc(100% - 12px),
+        calc(100% - 6px) calc(100% - 6px), calc(100% - 12px) calc(100% - 6px),
+        calc(100% - 12px) 100%, 12px 100%,
+        12px calc(100% - 6px), 6px calc(100% - 6px),
+        6px calc(100% - 12px), 0 calc(100% - 12px),
+        0 12px, 6px 12px,
+        6px 6px, 12px 6px
+      );
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-buy {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 12px 28px;
+      background: var(--orange);
+      color: var(--ink);
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn-buy:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+    }
+
+    .btn-buy:active {
+      transform: translateY(0);
+    }
+
+    /* =====================================================================
+       1. TOPO
+       ===================================================================== */
+    .top-bar {
+      background: var(--ink);
+      color: var(--paper);
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .site-header {
+      background: var(--white);
+      height: 76px;
+      padding: 0 32px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 28px;
+      position: relative;
+      z-index: 40;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .brand-link img {
+      height: 44px;
+      width: auto;
+    }
+
+    .main-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .main-nav a {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      transition: color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .main-nav a:hover {
+      color: var(--orange);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+      width: 264px;
+    }
+
+    .search-box input {
+      width: 100%;
+      height: 44px;
+      padding: 0 40px 0 14px;
+      background: var(--paper);
+      border: none;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .search-box input::placeholder {
+      color: rgba(20, 10, 23, 0.62);
+    }
+
+    .search-box svg {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+    }
+
+    .search-results {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: var(--white);
+      border: 2px solid var(--ink);
+      z-index: 60;
+      display: none;
+    }
+
+    .search-results.open {
+      display: block;
+    }
+
+    .search-result-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      min-height: 44px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(20, 10, 23, 0.1);
+      background: transparent;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      width: 100%;
+      text-align: left;
+    }
+
+    .search-result-item:hover {
+      background: var(--cyan);
+      color: var(--ink);
+    }
+
+    .icon-only-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      background: transparent;
+      border: none;
+      color: var(--ink);
+      cursor: pointer;
+      position: relative;
+      transition: color 0.15s ease;
+    }
+
+    .icon-only-btn:hover {
+      color: var(--orange);
+    }
+
+    .cart-count {
+      position: absolute;
+      top: 4px;
+      right: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      background: var(--orange);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    /* =====================================================================
+       2. HERO (MAX 760PX) + ELENCO (150PX)
+       ===================================================================== */
+    .hero {
+      position: relative;
+      height: 760px;
+      max-height: 760px;
+      background: var(--hero-bg);
+      color: var(--hero-fg);
+      overflow: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Giant full-width character name at neck/shoulders height */
+    .hero-name-layer {
+      position: absolute;
+      top: 22px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      z-index: 1;
+      pointer-events: none;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .hero-giant-name {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 0.85;
+      white-space: nowrap;
+      font-size: 220px;
+      font-variation-settings: "wdth" 82, "wght" 900;
+      color: var(--hero-fg);
+      transition: color 0.25s ease;
+    }
+
+    /* Cutout flush with top edge of hero, no bg above head */
+    .hero-cutout-wrap {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 720px;
+      width: 680px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .hero-cutout-img {
+      height: 100%;
+      width: auto;
+      max-width: none;
+      object-fit: contain;
+      object-position: top center;
+    }
+
+    /* Smooth corner buy panel — paper with 12deg diagonal right edge */
+    .hero-info-card {
+      position: absolute;
+      left: 0;
+      bottom: 150px;
+      z-index: 4;
+      background: var(--paper);
+      color: var(--ink);
+      padding: 24px 72px 24px 32px;
+      min-width: 340px;
+      max-width: 440px;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 54px) 100%, 0 100%);
+    }
+
+    .hero-series {
+      font-size: 14px;
+      font-weight: 700;
+      color: rgba(20, 10, 23, 0.72);
+      margin-bottom: 2px;
+    }
+
+    .hero-char-name {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 34px;
+      line-height: 0.92;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 95, "wght" 900;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .hero-fit {
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(20, 10, 23, 0.76);
+      margin-bottom: 10px;
+    }
+
+    .hero-price {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 38px;
+      line-height: 0.9;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .hero-installments {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(20, 10, 23, 0.76);
+      margin-bottom: 14px;
+    }
+
+    .hero-size-drawer {
+      display: none;
+      margin-bottom: 14px;
+    }
+
+    .hero-size-drawer.open {
+      display: block;
+    }
+
+    .size-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .size-btn {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 10px;
+      background: var(--white);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .size-btn:hover {
+      background: var(--paper);
+    }
+
+    .size-btn.selected {
+      background: var(--cyan);
+      color: var(--ink);
+    }
+
+    .hero-feedback {
+      margin-top: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--hero-fg);
+      min-height: 20px;
+    }
+
+    /* 7 Diagonal Roster Slices (150px tall, zoom on print, no black bar) */
+    .roster-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 150px;
+      z-index: 5;
+      display: flex;
+      padding: 0;
+      overflow: visible;
+    }
+
+    .roster-slice {
+      flex: 1;
+      position: relative;
+      height: 150px;
+      border: none;
+      cursor: pointer;
+      overflow: hidden;
+      transform: skewX(-12deg);
+      margin: 0;
+      padding: 0;
+      transition: transform 0.18s ease;
+    }
+
+    .roster-slice:first-child {
+      margin-left: -22px;
+      padding-left: 22px;
+    }
+
+    .roster-slice:last-child {
+      margin-right: -22px;
+      padding-right: 22px;
+    }
+
+    .roster-slice + .roster-slice {
+      border-left: 3px solid var(--ink);
+    }
+
+    .roster-slice.active {
+      transform: skewX(-12deg) translateY(-16px);
+      z-index: 8;
+      box-shadow: none;
+    }
+
+    .roster-slice.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 10px;
+      background: var(--cyan);
+      z-index: 4;
+    }
+
+    .roster-slice-inner {
+      position: absolute;
+      inset: 0 -24px 36px;
+      transform: skewX(12deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .roster-slice-inner img {
+      height: 360px;
+      width: auto;
+      max-width: none;
+      object-fit: cover;
+      object-position: center 44%;
+      transform: translateY(22px);
+      transition: transform 0.18s ease;
+    }
+
+    .roster-slice:hover .roster-slice-inner img,
+    .roster-slice.active .roster-slice-inner img {
+      transform: translateY(16px) scale(1.06);
+    }
+
+    .roster-slice-name {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%) skewX(12deg);
+      font-family: 'Anybody', sans-serif;
+      font-size: 16px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      z-index: 3;
+    }
+
+    /* =====================================================================
+       3. LANÇAMENTOS — TINTA #140A17 PONTA A PONTA, FATIAS 12 DEG
+       ===================================================================== */
+    .section-launches {
+      background: var(--ink);
+      color: var(--white);
+      padding: 80px 0 72px;
+      overflow: hidden;
+    }
+
+    .launches-title-wrap {
+      padding: 0 24px;
+      margin-bottom: 36px;
+      overflow: hidden;
+    }
+
+    .launches-giant-title {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 0.85;
+      color: var(--white);
+      white-space: nowrap;
+      font-size: 180px;
+      font-variation-settings: "wdth" 92, "wght" 900;
+      display: inline-block;
+    }
+
+    .launches-photos {
+      display: flex;
+      width: 100%;
+      height: 500px;
+      overflow: hidden;
+      background: var(--ink);
+    }
+
+    .launch-photo-slice {
+      flex: 1;
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+      transform: skewX(-12deg);
+      border-left: 5px solid var(--ink);
+    }
+
+    .launch-photo-slice.dominant {
+      flex: 2;
+      border-left: none;
+      margin-left: -60px;
+      padding-left: 60px;
+    }
+
+    .launch-photo-slice:last-child {
+      margin-right: -60px;
+      padding-right: 60px;
+    }
+
+    .launch-photo-inner {
+      position: absolute;
+      inset: 0 -64px;
+      transform: skewX(12deg);
+      overflow: hidden;
+    }
+
+    .launch-photo-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 20%;
+      transition: transform 0.25s ease;
+    }
+
+    .launch-photo-slice:hover .launch-photo-inner img {
+      transform: scale(1.04);
+    }
+
+    /* Aligned baseline info grid below photos */
+    .launches-meta-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 24px;
+      padding: 28px 32px 0;
+      align-items: stretch;
+    }
+
+    .launch-meta-col {
+      display: grid;
+      grid-template-rows: 1fr auto auto;
+      gap: 10px;
+      align-items: end;
+      justify-items: start;
+    }
+
+    .launch-meta-name {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 32px;
+      line-height: 0.92;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 88, "wght" 900;
+      color: var(--white);
+      align-self: start;
+    }
+
+    .launch-meta-col.dominant .launch-meta-name {
+      font-size: 44px;
+    }
+
+    .launch-meta-price-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .launch-meta-price {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--white);
+    }
+
+    .launch-meta-installment {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .launch-action-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .launch-size-drawer {
+      display: none;
+    }
+
+    .launch-size-drawer.open {
+      display: block;
+    }
+
+    .launch-size-drawer .size-btn {
+      min-width: 38px;
+      height: 44px;
+      padding: 0 7px;
+      font-size: 14px;
+    }
+
+    /* =====================================================================
+       4. COMBO — 3 GIGANTE (420PX) EM LARANJA SOBRE PAPEL
+       ===================================================================== */
+    .section-combo {
+      background: var(--paper);
+      color: var(--ink);
+      padding: 0 0 0 32px;
+      display: grid;
+      grid-template-columns: 560px 1fr;
+      gap: 32px;
+      align-items: stretch;
+      min-height: 540px;
+    }
+
+    .combo-scoreboard {
+      padding: 56px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .combo-hits-hero {
+      display: flex;
+      align-items: flex-end;
+      gap: 16px;
+      line-height: 0.78;
+    }
+
+    .combo-big-num {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 540px;
+      line-height: 0.72;
+      color: var(--orange);
+      font-variation-settings: "wdth" 105, "wght" 900;
+      letter-spacing: -0.05em;
+    }
+
+    .combo-hits-side {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 18px;
+    }
+
+    .combo-hits-word {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 64px;
+      line-height: 0.85;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .combo-discount {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 36px;
+      line-height: 0.9;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    /* 4-block 72x20px stepped combo meter */
+    .combo-meter {
+      display: grid;
+      grid-template-columns: repeat(4, 72px);
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .combo-meter-block {
+      width: 72px;
+      height: 20px;
+      background: rgba(20, 10, 23, 0.16);
+      clip-path: polygon(
+        6px 0, calc(100% - 6px) 0,
+        calc(100% - 6px) 6px, 100% 6px,
+        100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px),
+        calc(100% - 6px) 100%, 6px 100%,
+        6px calc(100% - 6px), 0 calc(100% - 6px),
+        0 6px, 6px 6px
+      );
+      transition: background 0.15s ease;
+    }
+
+    .combo-meter-block.filled {
+      background: var(--orange);
+    }
+
+    .combo-copy {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--ink);
+      max-width: 440px;
+    }
+
+    .combo-qty-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .combo-qty-btn {
+      min-width: 76px;
+      height: 48px;
+      padding: 0 16px;
+      background: var(--white);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .combo-qty-btn:hover {
+      border-color: var(--cyan);
+    }
+
+    .combo-qty-btn.active {
+      background: var(--cyan);
+      color: var(--ink);
+      border-color: var(--cyan);
+    }
+
+    .combo-price-bar {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+    }
+
+    .combo-total {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 44px;
+      line-height: 0.9;
+      color: var(--ink);
+    }
+
+    .combo-unit {
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(20, 10, 23, 0.72);
+    }
+
+    /* Flush top, crop before pants */
+    .combo-stage {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0;
+      height: 540px;
+      background: var(--ink);
+      overflow: hidden;
+    }
+
+    .combo-fighter {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: hidden;
+      padding-top: 0;
+    }
+
+    .combo-fighter img {
+      height: 120%;
+      width: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    /* =====================================================================
+       5. UNIVERSOS — 640PX ALTURA, ZOOM NA ESTAMPA, NOME SOBRE A COR
+       ===================================================================== */
+    .section-universes {
+      background: var(--ink);
+      padding: 0;
+    }
+
+    .universes-strip {
+      display: flex;
+      width: 100%;
+      height: 640px;
+      overflow: hidden;
+      background: var(--ink);
+    }
+
+    .universe-slice {
+      flex: 1;
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+      transform: skewX(-12deg);
+      border-left: 4px solid var(--ink);
+      transition: flex 0.28s ease;
+      cursor: pointer;
+    }
+
+    .universe-slice:first-child {
+      border-left: none;
+      margin-left: -72px;
+      padding-left: 72px;
+    }
+
+    .universe-slice:last-child {
+      margin-right: -72px;
+      padding-right: 72px;
+    }
+
+    .universe-slice:hover,
+    .universe-slice:focus-within {
+      flex: 1.75;
+    }
+
+    .universe-inner {
+      position: absolute;
+      inset: 0 -72px 88px;
+      transform: skewX(12deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .universe-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 42%;
+      transform: scale(1.26);
+      transition: transform 0.28s ease;
+    }
+
+    .universe-inner img.cutout-zoom {
+      height: 760px;
+      width: auto;
+      max-width: none;
+      object-fit: cover;
+      object-position: center 48%;
+      transform: translateY(30px);
+    }
+
+    .universe-slice:hover .universe-inner img {
+      transform: scale(1.32);
+    }
+
+    .universe-slice:hover .universe-inner img.cutout-zoom {
+      transform: translateY(24px) scale(1.05);
+    }
+
+    .universe-name {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 24px;
+      transform: skewX(12deg);
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 28px;
+      line-height: 0.92;
+      text-transform: uppercase;
+      font-style: normal;
+      font-variation-settings: "wdth" 88, "wght" 900;
+      z-index: 3;
+    }
+
+    .universe-slice:first-child .universe-name {
+      left: 164px;
+    }
+
+    /* =====================================================================
+       6. KIT ULTIMATE GEEK — SEÇÃO ESCURA PONTA A PONTA
+       ===================================================================== */
+    .section-kit {
+      background: var(--ink);
+      color: var(--white);
+      padding: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: stretch;
+      min-height: 620px;
+    }
+
+    .kit-media {
+      background: var(--ink);
+      width: 100%;
+      height: 100%;
+      min-height: 620px;
+      overflow: hidden;
+    }
+
+    .kit-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .kit-content {
+      padding: 64px 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .kit-title {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 88px;
+      line-height: 0.85;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 92, "wght" 900;
+      color: var(--white);
+    }
+
+    .kit-desc {
+      font-size: 20px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.86);
+    }
+
+    .kit-price {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 48px;
+      line-height: 0.9;
+      color: var(--white);
+      margin-top: 8px;
+    }
+
+    .kit-installment {
+      font-size: 16px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.72);
+      margin-bottom: 12px;
+    }
+
+    /* =====================================================================
+       7. HISTÓRIA — TÍTULO >=150PX SOBRE CIANO, PARÁGRAFO SOBRE LARANJA
+       ===================================================================== */
+    .section-story {
+      position: relative;
+      background: var(--cyan);
+      color: var(--ink);
+      overflow: hidden;
+      min-height: 620px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .story-wave-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .story-top {
+      position: relative;
+      z-index: 2;
+      padding: 52px 32px 0;
+    }
+
+    .story-title {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 152px;
+      line-height: 0.84;
+      text-transform: uppercase;
+      font-variation-settings: "wdth" 82, "wght" 900;
+      color: var(--ink);
+    }
+
+    .story-bottom {
+      position: relative;
+      z-index: 2;
+      padding: 0 32px 44px;
+    }
+
+    .story-body {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--ink);
+      max-width: 760px;
+    }
+
+    /* =====================================================================
+       8. GARANTIAS & RODAPÉ
+       ===================================================================== */
+    .section-guarantees {
+      background: var(--white);
+      padding: 28px 32px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+    }
+
+    .guarantee-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .guarantee-item svg {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .site-footer {
+      background: var(--ink);
+      color: var(--paper);
+      padding: 48px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .footer-brand img {
+      height: 44px;
+      width: auto;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .footer-links a {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--paper);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .footer-links a:hover {
+      color: var(--cyan);
+    }
+
+    .footer-cnpj {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(247, 244, 238, 0.78);
+    }
+
+    /* =====================================================================
+       INTERACTIVE CART DRAWER
+       ===================================================================== */
+    .cart-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 10, 23, 0.65);
+      z-index: 80;
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .cart-backdrop.open {
+      display: flex;
+    }
+
+    .cart-drawer {
+      width: 420px;
+      max-width: 100%;
+      height: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      border-left: 3px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cart-head {
+      padding: 20px 24px;
+      background: var(--ink);
+      color: var(--white);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .cart-head h2 {
+      font-family: 'Anybody', sans-serif;
+      font-weight: 900;
+      font-size: 24px;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
+    .cart-close {
+      min-width: 44px;
+      min-height: 44px;
+      background: transparent;
+      border: 2px solid var(--white);
+      color: var(--white);
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .cart-items {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(20, 10, 23, 0.16);
+    }
+
+    .cart-item-title {
+      font-weight: 800;
+      font-size: 16px;
+    }
+
+    .cart-item-meta {
+      font-size: 14px;
+      color: rgba(20, 10, 23, 0.72);
+    }
+
+    .cart-item-price {
+      font-weight: 800;
+      font-size: 16px;
+      white-space: nowrap;
+    }
+
+    .cart-foot {
+      padding: 20px 24px;
+      background: var(--white);
+      border-top: 2px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cart-total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    @media (max-width: 1360px) {
+      .launches-giant-title {
+        font-size: 136px;
+      }
+      .story-title {
+        font-size: 136px;
+      }
+      .combo-big-num {
+        font-size: 360px;
+      }
+      .kit-title {
+        font-size: 76px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  
+    .section-combo { align-items: stretch; }
+    .combo-stage { height: auto; min-height: 100%; }
+
+  </style>
+</head>
+<body>
+
+  <!-- 1. TOPO -->
+  <div class="top-bar">Frete grátis acima de R$ 350</div>
+
+  <header class="site-header">
+    <a href="#" class="brand-link" aria-label="NBG Store — Página inicial">
+      <img src="../images/nbg/logo.png" alt="NBG Store">
+    </a>
+
+    <nav class="main-nav" aria-label="Navegação principal">
+      <a href="#lancamentos">Lançamentos</a>
+      <a href="#hero">Vestuário</a>
+      <a href="#universos">Universos</a>
+      <a href="#kit">Mousepads</a>
+      <a href="#combo">Combos</a>
+    </nav>
+
+    <div class="header-actions">
+      <div class="search-box">
+        <input id="searchInput" type="search" placeholder="Busque personagem ou série" aria-label="Busque personagem ou série" autocomplete="off">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20L16.2 16.2"></path>
+        </svg>
+        <div id="searchResults" class="search-results" role="listbox" aria-label="Resultados da busca"></div>
+      </div>
+
+      <button type="button" class="icon-only-btn" aria-label="Minha conta">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <circle cx="12" cy="8" r="4"></circle>
+          <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"></path>
+        </svg>
+      </button>
+
+      <button type="button" id="openCartBtn" class="icon-only-btn" aria-label="Abrir carrinho">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M6 7h12l-1 13H7L6 7z"></path>
+          <path d="M9 7V5a3 3 0 0 1 6 0v2"></path>
+        </svg>
+        <span id="cartCount" class="cart-count tabular">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 2. HERO (MAX 760PX) -->
+    <section id="hero" class="hero" aria-label="Seleção de personagem">
+      <div id="heroNameLayer" class="hero-name-layer" aria-hidden="true">
+        <div id="heroGiantName" class="hero-giant-name">SCORPION</div>
+      </div>
+
+      <div class="hero-cutout-wrap">
+        <img id="heroCutoutImg" class="hero-cutout-img" src="../images/nbg/recorte-scorpion.webp" alt="Camiseta oversized Scorpion nas costas">
+      </div>
+
+      <div class="hero-info-card">
+        <div id="heroSeries" class="hero-series">Mortal Kombat</div>
+        <div id="heroCharName" class="hero-char-name">SCORPION</div>
+        <div class="hero-fit">Oversized</div>
+        <div class="hero-price tabular">R$ 99,90</div>
+        <div class="hero-installments tabular">3x de R$ 33,30 sem juros</div>
+
+        <div id="heroSizeDrawer" class="hero-size-drawer">
+          <div class="size-row" role="group" aria-label="Tamanhos disponíveis">
+            <button type="button" class="size-btn" data-size="P">P</button>
+            <button type="button" class="size-btn" data-size="M">M</button>
+            <button type="button" class="size-btn" data-size="G">G</button>
+            <button type="button" class="size-btn" data-size="GG">GG</button>
+            <button type="button" class="size-btn" data-size="G1">G1</button>
+            <button type="button" class="size-btn" data-size="G2">G2</button>
+            <button type="button" class="size-btn" data-size="G3">G3</button>
+          </div>
+        </div>
+
+        <button type="button" id="heroActionBtn" class="btn-buy pixel-step">Escolher tamanho</button>
+        <div id="heroFeedback" class="hero-feedback" aria-live="polite"></div>
+      </div>
+
+      <div id="rosterBar" class="roster-bar" role="tablist" aria-label="Elenco de personagens">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- 3. LANÇAMENTOS -->
+    <section id="lancamentos" class="section-launches" aria-labelledby="launches-heading">
+      <div class="launches-title-wrap">
+        <h2 id="launches-heading" class="launches-giant-title">Lançamentos</h2>
+      </div>
+
+      <div class="launches-photos">
+        <div class="launch-photo-slice dominant">
+          <div class="launch-photo-inner">
+            <img src="../images/nbg/foto-shurato.webp" alt="Camiseta Oversized Shurato">
+          </div>
+        </div>
+        <div class="launch-photo-slice">
+          <div class="launch-photo-inner">
+            <img src="../images/nbg/foto-gargulas.webp" alt="Camiseta Oversized Gárgulas">
+          </div>
+        </div>
+        <div class="launch-photo-slice">
+          <div class="launch-photo-inner">
+            <img src="../images/nbg/foto-wxa.webp" alt="Camiseta Oversized Wolverine X Homem Aranha">
+          </div>
+        </div>
+        <div class="launch-photo-slice">
+          <div class="launch-photo-inner">
+            <img src="../images/nbg/foto-ciclope.webp" alt="Camiseta Oversized Ciclope">
+          </div>
+        </div>
+      </div>
+
+      <div class="launches-meta-grid">
+        <article class="launch-meta-col dominant" data-product="Shurato" data-price="99.90">
+          <h3 class="launch-meta-name">Shurato</h3>
+          <div class="launch-meta-price-wrap">
+            <span class="launch-meta-price tabular">R$ 99,90</span>
+            <span class="launch-meta-installment tabular">3x de R$ 33,30 sem juros</span>
+          </div>
+          <div class="launch-action-wrap">
+            <div class="launch-size-drawer">
+              <div class="size-row" role="group" aria-label="Tamanho Shurato">
+                <button type="button" class="size-btn" data-size="P">P</button>
+                <button type="button" class="size-btn" data-size="M">M</button>
+                <button type="button" class="size-btn" data-size="G">G</button>
+                <button type="button" class="size-btn" data-size="GG">GG</button>
+                <button type="button" class="size-btn" data-size="G1">G1</button>
+                <button type="button" class="size-btn" data-size="G2">G2</button>
+                <button type="button" class="size-btn" data-size="G3">G3</button>
+              </div>
+            </div>
+            <button type="button" class="btn-buy pixel-step js-launch-btn">Escolher tamanho</button>
+          </div>
+        </article>
+
+        <article class="launch-meta-col" data-product="Gárgulas" data-price="99.90">
+          <h3 class="launch-meta-name">Gárgulas</h3>
+          <div class="launch-meta-price-wrap">
+            <span class="launch-meta-price tabular">R$ 99,90</span>
+            <span class="launch-meta-installment tabular">3x de R$ 33,30 sem juros</span>
+          </div>
+          <div class="launch-action-wrap">
+            <div class="launch-size-drawer">
+              <div class="size-row" role="group" aria-label="Tamanho Gárgulas">
+                <button type="button" class="size-btn" data-size="P">P</button>
+                <button type="button" class="size-btn" data-size="M">M</button>
+                <button type="button" class="size-btn" data-size="G">G</button>
+                <button type="button" class="size-btn" data-size="GG">GG</button>
+                <button type="button" class="size-btn" data-size="G1">G1</button>
+                <button type="button" class="size-btn" data-size="G2">G2</button>
+                <button type="button" class="size-btn" data-size="G3">G3</button>
+              </div>
+            </div>
+            <button type="button" class="btn-buy pixel-step js-launch-btn">Escolher tamanho</button>
+          </div>
+        </article>
+
+        <article class="launch-meta-col" data-product="Wolverine X Homem Aranha" data-price="125.00">
+          <h3 class="launch-meta-name">Wolverine X Homem Aranha</h3>
+          <div class="launch-meta-price-wrap">
+            <span class="launch-meta-price tabular">R$ 125,00</span>
+            <span class="launch-meta-installment tabular">3x de R$ 41,67 sem juros</span>
+          </div>
+          <div class="launch-action-wrap">
+            <div class="launch-size-drawer">
+              <div class="size-row" role="group" aria-label="Tamanho Wolverine X Homem Aranha">
+                <button type="button" class="size-btn" data-size="P">P</button>
+                <button type="button" class="size-btn" data-size="M">M</button>
+                <button type="button" class="size-btn" data-size="G">G</button>
+                <button type="button" class="size-btn" data-size="GG">GG</button>
+                <button type="button" class="size-btn" data-size="G1">G1</button>
+                <button type="button" class="size-btn" data-size="G2">G2</button>
+                <button type="button" class="size-btn" data-size="G3">G3</button>
+              </div>
+            </div>
+            <button type="button" class="btn-buy pixel-step js-launch-btn">Escolher tamanho</button>
+          </div>
+        </article>
+
+        <article class="launch-meta-col" data-product="Ciclope" data-price="125.00">
+          <h3 class="launch-meta-name">Ciclope</h3>
+          <div class="launch-meta-price-wrap">
+            <span class="launch-meta-price tabular">R$ 125,00</span>
+            <span class="launch-meta-installment tabular">3x de R$ 41,67 sem juros</span>
+          </div>
+          <div class="launch-action-wrap">
+            <div class="launch-size-drawer">
+              <div class="size-row" role="group" aria-label="Tamanho Ciclope">
+                <button type="button" class="size-btn" data-size="P">P</button>
+                <button type="button" class="size-btn" data-size="M">M</button>
+                <button type="button" class="size-btn" data-size="G">G</button>
+                <button type="button" class="size-btn" data-size="GG">GG</button>
+                <button type="button" class="size-btn" data-size="G1">G1</button>
+                <button type="button" class="size-btn" data-size="G2">G2</button>
+                <button type="button" class="size-btn" data-size="G3">G3</button>
+              </div>
+            </div>
+            <button type="button" class="btn-buy pixel-step js-launch-btn">Escolher tamanho</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 4. COMBO — PLACAR DE JOGO DE LUTA -->
+    <section id="combo" class="section-combo" aria-labelledby="combo-heading">
+      <div class="combo-scoreboard">
+        <h2 id="combo-heading" class="combo-hits-hero">
+          <span id="comboBigNum" class="combo-big-num tabular">3</span>
+          <span class="combo-hits-side">
+            <span id="comboHitsWord" class="combo-hits-word">HITS</span>
+            <span id="comboDiscount" class="combo-discount tabular">15% OFF</span>
+          </span>
+        </h2>
+
+        <div id="comboMeter" class="combo-meter" aria-hidden="true">
+          <div class="combo-meter-block filled"></div>
+          <div class="combo-meter-block filled"></div>
+          <div class="combo-meter-block filled"></div>
+          <div class="combo-meter-block"></div>
+        </div>
+
+        <p class="combo-copy">Misture personagens. O desconto entra sozinho no carrinho.</p>
+
+        <div class="combo-qty-group" role="group" aria-label="Quantidade de peças no combo">
+          <button type="button" class="combo-qty-btn" data-qty="1">1 peça</button>
+          <button type="button" class="combo-qty-btn" data-qty="2">2 peças</button>
+          <button type="button" class="combo-qty-btn active pixel-step" data-qty="3">3 peças</button>
+          <button type="button" class="combo-qty-btn" data-qty="4">4 peças</button>
+        </div>
+
+        <div class="combo-price-bar">
+          <span id="comboTotal" class="combo-total tabular">R$ 254,74</span>
+          <span id="comboNote" class="combo-unit tabular">de R$ 299,70</span>
+        </div>
+
+        <button type="button" id="comboAddBtn" class="btn-buy pixel-step">Montar combo</button>
+      </div>
+
+      <div id="comboStage" class="combo-stage" aria-label="Personagens do combo">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- 5. UNIVERSOS -->
+    <section id="universos" class="section-universes" aria-label="Universos">
+      <div class="universes-strip">
+        <a href="#lancamentos" class="universe-slice" style="background: #2A0F2C;">
+          <div class="universe-inner">
+            <img src="../images/nbg/foto-yusuke.webp" alt="Animes clássicos — Yusuke Urameshi">
+          </div>
+          <span class="universe-name" style="color: #FFFFFF;">Animes clássicos</span>
+        </a>
+
+        <a href="#hero" class="universe-slice" style="background: #08775A;">
+          <div class="universe-inner">
+            <img class="cutout-zoom" src="../images/nbg/recorte-tanjiro.webp" alt="Animes atuais — Tanjiro">
+          </div>
+          <span class="universe-name" style="color: #FFFFFF;">Animes atuais</span>
+        </a>
+
+        <a href="#hero" class="universe-slice" style="background: #FFD21F;">
+          <div class="universe-inner">
+            <img class="cutout-zoom" src="../images/nbg/recorte-wolverine.webp" alt="Cultura pop e heróis — Wolverine">
+          </div>
+          <span class="universe-name" style="color: #140A17;">Cultura pop e heróis</span>
+        </a>
+
+        <a href="#hero" class="universe-slice" style="background: #7A35D8;">
+          <div class="universe-inner">
+            <img class="cutout-zoom" src="../images/nbg/recorte-iori.webp" alt="Jogos de luta — Iori Yagami">
+          </div>
+          <span class="universe-name" style="color: #FFFFFF;">Jogos de luta</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- 6. KIT ULTIMATE GEEK -->
+    <section id="kit" class="section-kit" aria-labelledby="kit-heading">
+      <div class="kit-media">
+        <img src="../images/nbg/foto-kit.webp" alt="Kit Ultimate Geek: 3 camisetas oversized e 2 shorts 2 em 1">
+      </div>
+
+      <div class="kit-content">
+        <h2 id="kit-heading" class="kit-title">Kit Ultimate Geek</h2>
+        <p class="kit-desc">3 camisetas oversized e 2 shorts 2 em 1</p>
+        <div class="kit-price tabular">R$ 530,00</div>
+        <div class="kit-installment tabular">3x de R$ 176,67 sem juros</div>
+        <button type="button" id="kitAddBtn" class="btn-buy pixel-step">Escolher as peças do kit</button>
+      </div>
+    </section>
+
+    <!-- 7. HISTÓRIA SOBRE A ONDA DO LOGO -->
+    <section class="section-story" aria-labelledby="story-heading">
+      <svg class="story-wave-bg" viewBox="0 0 1440 620" preserveAspectRatio="none" aria-hidden="true">
+        <rect width="1440" height="620" fill="#00B1CE"></rect>
+        <path d="M0,455 C360,400 720,490 1080,435 C1245,408 1360,425 1440,442 L1440,620 L0,620 Z" fill="#FF6600"></path>
+      </svg>
+
+      <div class="story-top">
+        <h2 id="story-heading" class="story-title">Nascidos na<br>comunidade<br>em 2015</h2>
+      </div>
+
+      <div class="story-bottom">
+        <p class="story-body">
+          Começamos em lives de League of Legends e juntamos centenas de pessoas no Rio para assistir à final do CBLOL. Desde 2024, essa turma veste a nossa própria confecção.
+        </p>
+      </div>
+    </section>
+
+    <!-- 8. GARANTIAS -->
+    <section class="section-guarantees" aria-label="Garantias da loja">
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"></path>
+          <path d="M20 4v5h-5"></path>
+          <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"></path>
+        </svg>
+        <span>Primeira troca grátis</span>
+      </div>
+
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14"></rect>
+          <path d="M2 10h20"></path>
+        </svg>
+        <span>3x sem juros no cartão</span>
+      </div>
+
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 7h12v10H3z"></path>
+          <path d="M15 10h4l2 3v4h-6z"></path>
+          <circle cx="7" cy="19" r="2"></circle>
+          <circle cx="18" cy="19" r="2"></circle>
+        </svg>
+        <span>Envio rastreado para todo o Brasil</span>
+      </div>
+
+      <div class="guarantee-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-5.1A8.5 8.5 0 1 1 21 11.5z"></path>
+        </svg>
+        <span>Atendimento no WhatsApp</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- RODAPÉ -->
+  <footer class="site-footer">
+    <a href="#" class="footer-brand" aria-label="NBG Store">
+      <img src="../images/nbg/logo.png" alt="NBG Store">
+    </a>
+
+    <nav class="footer-links" aria-label="Links do rodapé">
+      <a href="#lancamentos">Lançamentos</a>
+      <a href="#hero">Vestuário</a>
+      <a href="#universos">Universos</a>
+      <a href="#kit">Mousepads</a>
+      <a href="#combo">Combos</a>
+    </nav>
+
+    <div class="footer-cnpj">NBGStore, CNPJ 48.369.900/0001-37</div>
+  </footer>
+
+  <!-- CARRINHO LATERAL -->
+  <div id="cartBackdrop" class="cart-backdrop" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+    <div class="cart-drawer">
+      <div class="cart-head">
+        <h2 id="cartTitle">Seu Carrinho</h2>
+        <button type="button" id="closeCartBtn" class="cart-close" aria-label="Fechar carrinho">✕</button>
+      </div>
+      <div id="cartItems" class="cart-items"></div>
+      <div class="cart-foot">
+        <div class="cart-total-row">
+          <span>Total</span>
+          <span id="cartTotal" class="tabular">R$ 0,00</span>
+        </div>
+        <button type="button" class="btn-buy pixel-step" style="width: 100%;">Finalizar compra</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const ROSTER = [
+        {
+          id: 'scorpion',
+          name: 'SCORPION',
+          series: 'Mortal Kombat',
+          color: '#F5B800',
+          fg: '#140A17',
+          muted: 'rgba(20, 10, 23, 0.8)',
+          wdth: 86,
+          thumbStyle: 'height:380px;transform:translateY(52px);',
+          img: '../images/nbg/recorte-scorpion.webp'
+        },
+        {
+          id: 'terry',
+          name: 'TERRY',
+          series: 'The King of Fighters',
+          color: '#E0281E',
+          fg: '#FFFFFF',
+          muted: 'rgba(255, 255, 255, 0.86)',
+          wdth: 145,
+          thumbStyle: 'height:380px;transform:translateY(54px);',
+          img: '../images/nbg/recorte-terry.webp'
+        },
+        {
+          id: 'tanjiro',
+          name: 'TANJIRO',
+          series: 'Demon Slayer',
+          color: '#08775A',
+          fg: '#FFFFFF',
+          muted: 'rgba(255, 255, 255, 0.86)',
+          wdth: 96,
+          thumbStyle: 'height:360px;transform:translateY(38px);',
+          img: '../images/nbg/recorte-tanjiro.webp'
+        },
+        {
+          id: 'akaza',
+          name: 'AKAZA',
+          series: 'Demon Slayer',
+          color: '#F0528F',
+          fg: '#140A17',
+          muted: 'rgba(20, 10, 23, 0.82)',
+          wdth: 140,
+          thumbStyle: 'height:360px;transform:translateY(38px);',
+          img: '../images/nbg/recorte-akaza.webp'
+        },
+        {
+          id: 'wolverine',
+          name: 'WOLVERINE',
+          series: 'X-Men',
+          color: '#FFD21F',
+          fg: '#140A17',
+          muted: 'rgba(20, 10, 23, 0.8)',
+          wdth: 75,
+          thumbStyle: 'height:360px;transform:translateY(38px);',
+          img: '../images/nbg/recorte-wolverine.webp'
+        },
+        {
+          id: 'subzero',
+          name: 'SUB-ZERO',
+          series: 'Mortal Kombat',
+          color: '#1766C2',
+          fg: '#FFFFFF',
+          muted: 'rgba(255, 255, 255, 0.88)',
+          wdth: 84,
+          thumbStyle: 'height:370px;transform:translateY(42px);',
+          img: '../images/nbg/recorte-subzero.webp'
+        },
+        {
+          id: 'iori',
+          name: 'IORI',
+          series: 'The King of Fighters',
+          color: '#7A35D8',
+          fg: '#FFFFFF',
+          muted: 'rgba(255, 255, 255, 0.88)',
+          wdth: 150,
+          thumbStyle: 'height:390px;transform:translateY(58px);',
+          img: '../images/nbg/recorte-iori.webp'
+        }
+      ];
+
+      const COMBO_TIERS = {
+        1: { num: '1', word: 'HIT', discount: 'Preço normal', total: 99.90, note: '1 peça Oversized' },
+        2: { num: '2', word: 'HITS', discount: '10% OFF', total: 179.82, note: 'de R$ 199,80' },
+        3: { num: '3', word: 'HITS', discount: '15% OFF', total: 254.74, note: 'de R$ 299,70' },
+        4: { num: '4', word: 'HITS', discount: '20% OFF', total: 319.68, note: 'de R$ 399,60' }
+      };
+
+      // 1 a 4; a quarta é Akaza
+      const COMBO_FIGHTERS = [
+        ROSTER[0], // Scorpion
+        ROSTER[2], // Tanjiro
+        ROSTER[6], // Iori
+        ROSTER[3]  // Akaza
+      ];
+
+      const state = {
+        activeFighter: ROSTER[0],
+        heroSize: null,
+        heroSizesOpen: false,
+        comboQty: 3,
+        cart: []
+      };
+
+      const formatBRL = (val) => 'R$ ' + val.toFixed(2).replace('.', ',');
+
+      // Elements
+      const heroEl = document.getElementById('hero');
+      const heroNameLayer = document.getElementById('heroNameLayer');
+      const heroGiantName = document.getElementById('heroGiantName');
+      const heroCutoutImg = document.getElementById('heroCutoutImg');
+      const heroSeries = document.getElementById('heroSeries');
+      const heroCharName = document.getElementById('heroCharName');
+      const heroSizeDrawer = document.getElementById('heroSizeDrawer');
+      const heroActionBtn = document.getElementById('heroActionBtn');
+      const heroFeedback = document.getElementById('heroFeedback');
+      const rosterBar = document.getElementById('rosterBar');
+      const launchesTitleWrap = document.querySelector('.launches-title-wrap');
+      const launchesHeading = document.getElementById('launches-heading');
+
+      // Fit giant hero name edge-to-edge inside heroNameLayer (24px margins)
+      function fitHeroName(char) {
+        const targetWidth = heroNameLayer.clientWidth || 1392;
+        let size = 240;
+        heroGiantName.style.fontVariationSettings = `"wdth" ${char.wdth}, "wght" 900`;
+        heroGiantName.style.fontSize = `${size}px`;
+        const measured = heroGiantName.scrollWidth;
+        if (measured > 0) {
+          size = Math.floor(size * (targetWidth / measured));
+          size = Math.min(Math.max(size, 110), 255);
+          heroGiantName.style.fontSize = `${size}px`;
+        }
+      }
+
+      // Fit LANÇAMENTOS heading across full 1392px inner width
+      function fitLaunchesTitle() {
+        if (!launchesTitleWrap || !launchesHeading) return;
+        const style = getComputedStyle(launchesTitleWrap);
+        const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        const targetWidth = (launchesTitleWrap.clientWidth - pad) || 1392;
+        let size = 180;
+        launchesHeading.style.fontSize = `${size}px`;
+        const measured = launchesHeading.scrollWidth;
+        if (measured > 0) {
+          size = Math.floor(size * (targetWidth / measured));
+          launchesHeading.style.fontSize = `${size}px`;
+        }
+      }
+
+      // Render Roster Slices
+      function renderRoster() {
+        rosterBar.innerHTML = ROSTER.map((char) => `
+          <button
+            type="button"
+            class="roster-slice ${char.id === state.activeFighter.id ? 'active' : ''}"
+            data-id="${char.id}"
+            style="background:${char.color}; color:${char.fg};"
+            role="tab"
+            aria-selected="${char.id === state.activeFighter.id}"
+            aria-label="Selecionar ${char.name} (${char.series})"
+          >
+            <span class="roster-slice-inner">
+              <img src="${char.img}" alt="" style="${char.thumbStyle || ''}">
+            </span>
+            <span class="roster-slice-name" style="color:${char.fg};">${char.name}</span>
+          </button>
+        `).join('');
+
+        rosterBar.querySelectorAll('.roster-slice').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const found = ROSTER.find((c) => c.id === btn.dataset.id);
+            if (found) selectFighter(found);
+          });
+        });
+      }
+
+      function selectFighter(char) {
+        state.activeFighter = char;
+        state.heroSize = null;
+        heroSizeDrawer.querySelectorAll('.size-btn').forEach((b) => b.classList.remove('selected', 'pixel-step'));
+        heroFeedback.textContent = '';
+
+        heroEl.style.setProperty('--hero-bg', char.color);
+        heroEl.style.setProperty('--hero-fg', char.fg);
+        heroEl.style.setProperty('--hero-muted', char.muted);
+
+        heroGiantName.textContent = char.name;
+        fitHeroName(char);
+
+        heroCutoutImg.src = char.img;
+        heroCutoutImg.alt = `Camiseta oversized ${char.name} nas costas`;
+        heroSeries.textContent = char.series;
+        if (heroCharName) heroCharName.textContent = char.name;
+
+        heroActionBtn.textContent = 'Escolher tamanho';
+        renderRoster();
+      }
+
+      // Hero size selection (never pre-selected; button only changes after picking size)
+      heroSizeDrawer.querySelectorAll('.size-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          heroSizeDrawer.querySelectorAll('.size-btn').forEach((b) => b.classList.remove('selected', 'pixel-step'));
+          btn.classList.add('selected', 'pixel-step');
+          state.heroSize = btn.dataset.size;
+          heroActionBtn.textContent = 'Adicionar ao carrinho';
+          heroFeedback.textContent = '';
+        });
+      });
+
+      heroActionBtn.addEventListener('click', () => {
+        if (!state.heroSizesOpen) {
+          state.heroSizesOpen = true;
+          heroSizeDrawer.classList.add('open');
+          return;
+        }
+        if (!state.heroSize) {
+          heroFeedback.textContent = 'Selecione um tamanho acima para continuar.';
+          return;
+        }
+        addToCart({
+          title: `Oversized ${state.activeFighter.name}`,
+          meta: `${state.activeFighter.series} · Tam. ${state.heroSize}`,
+          price: 99.90
+        });
+        heroFeedback.textContent = `${state.activeFighter.name} (${state.heroSize}) adicionado ao carrinho.`;
+      });
+
+      // Launches: single "Escolher tamanho" button per product
+      document.querySelectorAll('.launch-meta-col').forEach((col) => {
+        let sizesOpen = false;
+        let selectedSize = null;
+        const drawer = col.querySelector('.launch-size-drawer');
+        const sizeButtons = col.querySelectorAll('.size-btn');
+        const actionBtn = col.querySelector('.js-launch-btn');
+
+        sizeButtons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            sizeButtons.forEach((b) => b.classList.remove('selected', 'pixel-step'));
+            btn.classList.add('selected', 'pixel-step');
+            selectedSize = btn.dataset.size;
+            actionBtn.textContent = 'Adicionar ao carrinho';
+          });
+        });
+
+        actionBtn.addEventListener('click', () => {
+          if (!sizesOpen) {
+            sizesOpen = true;
+            drawer.classList.add('open');
+            return;
+          }
+          if (!selectedSize) {
+            sizeButtons[0].focus();
+            return;
+          }
+          addToCart({
+            title: col.dataset.product,
+            meta: `Oversized · Tam. ${selectedSize}`,
+            price: parseFloat(col.dataset.price)
+          });
+          actionBtn.textContent = 'Adicionado!';
+          setTimeout(() => {
+            actionBtn.textContent = 'Adicionar ao carrinho';
+          }, 1200);
+        });
+      });
+
+      // Combo scoreboard
+      const comboBigNum = document.getElementById('comboBigNum');
+      const comboHitsWord = document.getElementById('comboHitsWord');
+      const comboDiscount = document.getElementById('comboDiscount');
+      const comboMeter = document.getElementById('comboMeter');
+      const comboTotal = document.getElementById('comboTotal');
+      const comboNote = document.getElementById('comboNote');
+      const comboStage = document.getElementById('comboStage');
+      const comboAddBtn = document.getElementById('comboAddBtn');
+
+      function renderCombo(qty) {
+        state.comboQty = qty;
+        const tier = COMBO_TIERS[qty];
+        comboBigNum.textContent = tier.num;
+        comboHitsWord.textContent = tier.word;
+        comboDiscount.textContent = tier.discount;
+        comboTotal.textContent = formatBRL(tier.total);
+        comboNote.textContent = tier.note;
+
+        // Fill 4-block pixel-stepped meter
+        comboMeter.querySelectorAll('.combo-meter-block').forEach((block, i) => {
+          block.classList.toggle('filled', i < qty);
+        });
+
+        comboStage.style.gridTemplateColumns = `repeat(${qty}, 1fr)`;
+        comboStage.innerHTML = COMBO_FIGHTERS.slice(0, qty).map((f) => `
+          <div class="combo-fighter" style="background:${f.color};">
+            <img src="${f.img}" alt="${f.name}">
+          </div>
+        `).join('');
+
+        document.querySelectorAll('.combo-qty-btn').forEach((btn) => {
+          const active = parseInt(btn.dataset.qty, 10) === qty;
+          btn.classList.toggle('active', active);
+          btn.classList.toggle('pixel-step', active);
+        });
+      }
+
+      document.querySelectorAll('.combo-qty-btn').forEach((btn) => {
+        btn.addEventListener('click', () => renderCombo(parseInt(btn.dataset.qty, 10)));
+      });
+
+      comboAddBtn.addEventListener('click', () => {
+        const tier = COMBO_TIERS[state.comboQty];
+        addToCart({
+          title: `Combo ${tier.num} ${tier.word}`,
+          meta: `${state.comboQty} ${state.comboQty === 1 ? 'camiseta' : 'camisetas'} (${tier.discount})`,
+          price: tier.total
+        });
+      });
+
+      // Kit Ultimate Geek
+      document.getElementById('kitAddBtn').addEventListener('click', () => {
+        addToCart({
+          title: 'Kit Ultimate Geek',
+          meta: '3 camisetas oversized + 2 shorts 2 em 1',
+          price: 530.00
+        });
+      });
+
+      // Search
+      const searchInput = document.getElementById('searchInput');
+      const searchResults = document.getElementById('searchResults');
+      const CATALOG_SEARCH = [
+        ...ROSTER.map((c) => ({ label: `${c.name} — ${c.series}`, action: () => { selectFighter(c); heroEl.scrollIntoView({ behavior: 'smooth' }); } })),
+        { label: 'Shurato — Lançamento', action: () => document.getElementById('lancamentos').scrollIntoView({ behavior: 'smooth' }) },
+        { label: 'Gárgulas — Lançamento', action: () => document.getElementById('lancamentos').scrollIntoView({ behavior: 'smooth' }) },
+        { label: 'Wolverine X Homem Aranha', action: () => document.getElementById('lancamentos').scrollIntoView({ behavior: 'smooth' }) },
+        { label: 'Ciclope — X-Men', action: () => document.getElementById('lancamentos').scrollIntoView({ behavior: 'smooth' }) },
+        { label: 'Kit Ultimate Geek', action: () => document.getElementById('kit').scrollIntoView({ behavior: 'smooth' }) }
+      ];
+
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        if (!q) {
+          searchResults.classList.remove('open');
+          searchResults.innerHTML = '';
+          return;
+        }
+        const matches = CATALOG_SEARCH.filter((item) => item.label.toLowerCase().includes(q)).slice(0, 5);
+        if (!matches.length) {
+          searchResults.classList.remove('open');
+          return;
+        }
+        searchResults.innerHTML = matches.map((m, idx) => `
+          <button type="button" class="search-result-item" data-idx="${idx}">${m.label}</button>
+        `).join('');
+        searchResults.classList.add('open');
+
+        searchResults.querySelectorAll('.search-result-item').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            matches[parseInt(btn.dataset.idx, 10)].action();
+            searchResults.classList.remove('open');
+            searchInput.value = '';
+          });
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.search-box')) {
+          searchResults.classList.remove('open');
+        }
+      });
+
+      // Cart Drawer
+      const cartBackdrop = document.getElementById('cartBackdrop');
+      const cartItemsEl = document.getElementById('cartItems');
+      const cartTotalEl = document.getElementById('cartTotal');
+      const cartCountEl = document.getElementById('cartCount');
+
+      function addToCart(item) {
+        state.cart.push(item);
+        renderCart();
+        cartBackdrop.classList.add('open');
+      }
+
+      function renderCart() {
+        cartCountEl.textContent = String(state.cart.length);
+        if (!state.cart.length) {
+          cartItemsEl.innerHTML = '<p style="font-weight:600;color:rgba(20,10,23,0.72);">Seu carrinho está vazio. Escolha um personagem ou monte um combo.</p>';
+          cartTotalEl.textContent = 'R$ 0,00';
+          return;
+        }
+        const sum = state.cart.reduce((acc, it) => acc + it.price, 0);
+        cartItemsEl.innerHTML = state.cart.map((it) => `
+          <div class="cart-item">
+            <div>
+              <div class="cart-item-title">${it.title}</div>
+              <div class="cart-item-meta">${it.meta}</div>
+            </div>
+            <div class="cart-item-price tabular">${formatBRL(it.price)}</div>
+          </div>
+        `).join('');
+        cartTotalEl.textContent = formatBRL(sum);
+      }
+
+      document.getElementById('openCartBtn').addEventListener('click', () => {
+        renderCart();
+        cartBackdrop.classList.add('open');
+      });
+
+      document.getElementById('closeCartBtn').addEventListener('click', () => {
+        cartBackdrop.classList.remove('open');
+      });
+
+      cartBackdrop.addEventListener('click', (e) => {
+        if (e.target === cartBackdrop) cartBackdrop.classList.remove('open');
+      });
+
+      // Re-fit hero name & launches title on font load & resize
+      window.addEventListener('resize', () => {
+        fitHeroName(state.activeFighter);
+        fitLaunchesTitle();
+      });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          fitHeroName(state.activeFighter);
+          fitLaunchesTitle();
+        });
+      }
+
+      // Init
+      selectFighter(ROSTER[0]);
+      fitLaunchesTitle();
+      renderCombo(3);
+      renderCart();
+    })();
+  </script>
+</body>
+</html>

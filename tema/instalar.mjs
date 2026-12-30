@@ -16,9 +16,13 @@ const NO_HEAD = `  {# NBG #}
   <link rel="stylesheet" href="{{ 'css/nbg.css' | static_url }}">
   <script src="{{ 'js/nbg.js' | static_url }}" defer></script>
 `
+// O título da página inicial sai de um componente da Nuvemshop; o snippet troca só essa parte.
+const TAGS = "{{ component('head-tags') }}"
+const TAGS_NBG = `{% set nbg_tags %}${TAGS}{% endset %}{% include 'snippets/nbg/titulo.tpl' with { tags: nbg_tags } %}`
 export const PAINEL = {
   name: 'NBG',
   settings: [
+    { type: 'setting', setting_type: 'text', id: 'nbg_titulo_inicio', label: 'Título da página inicial no Google (vazio usa o nome da loja)', default: 'Camisetas Oversized de Anime, Marvel e Games | NBG Store' },
     { type: 'setting', setting_type: 'text', id: 'nbg_selo_card', label: 'Selo preto dos cards', default: 'Estampa A2' },
     { type: 'setting', setting_type: 'text', id: 'nbg_frete_sul_sudeste', label: 'Frete grátis no Sul e Sudeste, em reais (igual à regra do painel; vazio se não houver)', default: '250' },
     { type: 'setting', setting_type: 'text', id: 'nbg_cashback', label: 'Texto do cashback (vazio não aparece)', default: '' },
@@ -65,6 +69,8 @@ export function instalar(tema, { refazerPaginas = false } = {}) {
   let layout = ler('layouts/layout.tpl')
   layout = layout.replace(/[ \t]*\{# NBG #\}[\s\S]*?nbg\.js[^\n]*\n/, '')
   if (!/<\/head>/i.test(layout)) throw new Error('layouts/layout.tpl não tem </head>')
+  const temTags = layout.includes(TAGS)
+  layout = layout.replace(TAGS_NBG, TAGS).replace(TAGS, TAGS_NBG)
   mudancas.set('layouts/layout.tpl', layout.replace(/[ \t]*<\/head>/i, (fim) => NO_HEAD + fim))
 
   const painel = lerJson('config/settings_schema.json')
@@ -133,6 +139,7 @@ export function instalar(tema, { refazerPaginas = false } = {}) {
 
   // A documentação não diz como o Ipanema lê listas de produtos e páginas; estas linhas mostram.
   const conferir = origem.theme == null ? ['manifest.json: não diz o nome do tema. Confirme que a cópia é do Ipanema'] : []
+  if (!temTags) conferir.push('layouts/layout.tpl: sem o componente head-tags; o título da página inicial não mudou')
   for (const [f, termo] of [['blocks/products.tpl', 'products_source'], ['sections/main-products-grid.tpl', 'paginate']]) {
     if (!existsSync(join(tema, f))) { conferir.push(`${f}: não existe neste tema`); continue }
     ler(f).split('\n').forEach((linha, n) => { if (linha.includes(termo)) conferir.push(`${f}:${n + 1}: ${linha.trim()}`) })

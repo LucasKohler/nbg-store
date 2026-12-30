@@ -27,7 +27,7 @@
       <section aria-label="Produtos">
         <div class="n-m-bar n-so-cel">
           <button type="button" class="n-fchip n-on" data-nbg-filtros aria-controls="n-filtros" aria-expanded="false">Filtrar</button>
-          {% for c in category.subcategories %}<a class="n-fchip" href="{{ c.url }}">{{ c.name }}</a>{% endfor %}
+          {# A Nuvemshop lista aqui até categoria oculta: COMBOS saiu da loja -#}{% for c in category.subcategories %}{% if c.name != 'COMBOS' %}<a class="n-fchip" href="{{ c.url }}">{{ c.name }}</a>{% endif %}{% endfor %}
         </div>
         <div class="n-plp-bar">
           <div class="n-plp-count" role="status">{% if category.products_count > products | length %}Exibindo <b>{{ products | length }}</b> de <b>{{ category.products_count }}</b> peças{% else %}<b>{{ products | length }}</b> {{ products | length == 1 ? 'peça' : 'peças' }}{% endif %}</div>

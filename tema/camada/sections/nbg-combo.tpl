@@ -1,12 +1,13 @@
 {% set s = section.settings %}
-{% set combo %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo' } %}{% endset %}{% set combo = combo | trim %}
-{% set regra_texto %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-texto' } %}{% endset %}{% set regra_texto = regra_texto | trim %}
-{% set pix %}{% include 'snippets/nbg/regra.tpl' with { regra: 'pix' } %}{% endset %}{% set pix = pix | trim %}
-{% set frete %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete' } %}{% endset %}{% set frete = frete | trim %}
-{% set frete_valor %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-valor' } %}{% endset %}{% set frete_valor = frete_valor | trim %}
 {% set peca = (s.produtos.products is defined ? s.produtos.products : s.produtos) | first %}
 {% if not peca %}{% for p in sections.primary.products %}{% if not peca and p.display_price and 'oversized' in p.name | lower %}{% set peca = p %}{% endif %}{% endfor %}{% endif %}
 {% if not peca %}{% set peca = sections.primary.products | first %}{% endif %}
+{% set combo %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo', peca: peca } %}{% endset %}{% set combo = combo | trim %}
+{% set regra_texto %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-texto', peca: peca } %}{% endset %}{% set regra_texto = regra_texto | trim %}
+{% set gratis %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-gratis', peca: peca } %}{% endset %}{% set gratis = gratis | trim %}
+{% set pix %}{% include 'snippets/nbg/regra.tpl' with { regra: 'pix', peca: peca } %}{% endset %}{% set pix = pix | trim %}
+{% set frete %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete', peca: null } %}{% endset %}{% set frete = frete | trim %}
+{% set frete_valor %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-valor', peca: null } %}{% endset %}{% set frete_valor = frete_valor | trim %}
 {% if combo and peca.display_price %}
 {% set faixas = combo | split(',') | take(4) %}
 {% set primeira = faixas[0] | split(':') %}
@@ -21,8 +22,9 @@
         <h2 class="n-display" data-rev="titulo">{{ s.titulo }}</h2>
         <p class="n-lead" data-rev>{{ s.texto }}</p>
         <div class="n-combo-rule" data-rev>{{ regra_texto }}</div>
+        {% if gratis %}<p class="n-lead" data-rev><b>{{ gratis }}.</b></p>{% endif %}
       </div>
-      <div class="n-combo-panel" data-rev data-nbg-combo data-preco-peca="{{ preco }}" data-tipo="{{ tipo }}">
+      <div class="n-combo-panel" data-rev data-nbg-combo data-preco-peca="{{ preco }}" data-tipo="{{ tipo }}" data-faixas="{{ combo }}" data-pix-pct="{{ pix }}">
         <div class="n-steps" role="group" aria-label="Simule o seu combo" style="grid-template-columns:repeat({{ faixas | length + 1 }},1fr)">
           <button type="button" class="n-step n-on" data-pecas="1" aria-pressed="true"><b>1</b><span>peça</span></button>
           {% for faixa in faixas %}{% set f = faixa | split(':') %}<button type="button" class="n-step n-next" data-pecas="{{ f[0] }}" aria-pressed="false" aria-label="{{ f[0] }} peças, {{ f[1] }}% OFF"><b>{{ f[0] }}{{ loop.last ? '+' : '' }}</b><span>{{ f[1] }}% OFF</span></button>{% endfor %}
@@ -35,7 +37,7 @@
           <div class="n-rows"><span>Frete grátis a partir de {{ frete_valor }}</span></div>
           <div class="n-bar"><i data-combo="frete" style="width:{{ preco < frete ? (preco * 100 / frete) | round : 100 }}%"></i></div>
         </div>{% endif %}
-        <a class="n-btn n-btn-buy n-pixel-step" href="{{ s.link ? s.link : store.products_url }}">Montar combo</a>
+        <a class="n-btn n-btn-buy n-pixel-step" href="{{ s.link ? s.link : store.products_url }}">Montar meu kit</a>
       </div>
     </div>
   </section>
@@ -46,8 +48,8 @@
   "name": "NBG · Combo",
   "class": "section-nbg",
   "settings": [
-    { "type": "paragraph", "content": "Desconto, frete grátis e preço vêm do painel da Nuvemshop. Sem promoção por quantidade ativa para a loja toda, esta seção não aparece." },
-    { "type": "setting", "setting_type": "text", "id": "titulo", "label": "Título", "default": "Monte seu combo" },
+    { "type": "paragraph", "content": "Desconto, frete grátis e preço vêm do painel da Nuvemshop. Sem promoção por quantidade ativa, esta seção não aparece." },
+    { "type": "setting", "setting_type": "text", "id": "titulo", "label": "Título", "default": "Monte seu kit" },
     { "type": "setting", "setting_type": "text", "id": "texto", "label": "Texto", "default": "Misture personagens e tamanhos à vontade. O desconto entra sozinho no carrinho." },
     { "type": "setting", "setting_type": "product_list", "id": "produtos", "label": "Peça do simulador (usa a primeira; vazio, a primeira oversized da loja)" },
     { "type": "setting", "setting_type": "url", "id": "link", "label": "Link do botão" }

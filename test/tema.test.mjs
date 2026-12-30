@@ -4,6 +4,7 @@ import vm from 'node:vm'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
+import Twig from 'twig'
 import { instalar, CAMADA, PAINEL } from '../tema/instalar.mjs'
 import { pagina, schemas, dados } from '../tema/previa/render.mjs'
 
@@ -37,9 +38,11 @@ test('descontos, frete e parcelas vêm do painel da Nuvemshop', (t) => {
   assert.doesNotMatch(html, /5% OFF no Pix|10% OFF|R\$ 250|R\$ 350|Sul\/Sudeste|3x sem juros/)
 
   // Como a loja estava em 22/12/2026: sem desconto no Pix
-  html = com({ pix: 0, parcelas: 3, frete: 35000, faixas: [[2, 10], [3, 15], [4, 20]] })
+  html = com({ pix: 0, parcelas: 3, frete: 35000, faixas: [[2, 10], [3, 15], [5, 20]] })
   assert.match(html, /10% a 20% OFF a partir de 2 peças/)
-  assert.match(html, /2 peças 10% · 3 peças 15% · 4\+ peças 20% OFF/)
+  assert.match(html, /2 peças 10% · 3 a 4 peças 15% · 5\+ peças 20% OFF/)
+  assert.match(html, /5\+ peças: 20% OFF, como se 1 peça saísse de graça/)
+  assert.doesNotMatch(html, /10% a 15%|Kit Ultimate/)
   assert.doesNotMatch(html, /OFF no Pix|data-pix>/)
 
   html = com({ faixas: [], leve: [3, 2] })
@@ -51,6 +54,29 @@ test('descontos, frete e parcelas vêm do painel da Nuvemshop', (t) => {
   assert.doesNotMatch(html, /\d% OFF|OFF no Pix|sem juros|Frete grátis|data-nbg-combo|undefined|NaN|Infinity/)
 })
 
+test('combo usa as regras da peça do simulador, não as da primeira do catálogo', (t) => {
+  const antes = { ...dados.regras }
+  t.after(() => Object.assign(dados.regras, antes))
+  const semPromo = dados.criar(['Camiseta Oversized Sem Combo', 'Teste', 'foto-frente', '', ''], 30, { faixas: [], pix: 5 })
+  const html = pagina('home', { combo: [semPromo] })
+  assert.ok(dados.produtos[0].promotions.getQuantityDiscounts.length > 0)
+  const secao = html.split('id="ns-section-combo"')[1].split('</section>')[0]
+  assert.doesNotMatch(secao, /data-nbg-combo|% OFF/)
+})
+
+test('o painel do combo traz as faixas e o Pix da peça do simulador', (t) => {
+  const antes = { ...dados.regras }
+  t.after(() => Object.assign(dados.regras, antes))
+  const peca = dados.criar(['Camiseta Oversized Combo Próprio', 'Teste', 'foto-frente', '', ''], 31, { faixas: [[2, 10], [4, 25]], pix: 4 })
+  const html = pagina('home', { combo: [peca] })
+  const painel = html.match(/<div[^>]*data-nbg-combo[^>]*>/)[0]
+  assert.match(painel, /data-faixas="2:10,4:25"/)
+  assert.match(painel, /data-pix-pct="4"/)
+  const secao = html.split('id="ns-section-combo"')[1].split('</section>')[0]
+  assert.match(secao, /4\+?<\/b><span>25% OFF/)
+  assert.match(secao, /R\$ 120,00/)
+})
+
 test('frete por região: cada CEP vê o mínimo da região dele', (t) => {
   const antes = { ...dados.regras }
   t.after(() => Object.assign(dados.regras, antes))
@@ -60,6 +86,7 @@ test('frete por região: cada CEP vê o mínimo da região dele', (t) => {
   assert.match(html, /R\$ 250 \(Sul e Sudeste\) ou R\$ 300 \(demais regiões\)/)
   assert.match(html, /data-frete="30000" data-frete-regioes="25000:30000"/)
   assert.match(html, /2 peças 10% · 3\+ peças 15% OFF/)
+  assert.doesNotMatch(html, /saísse de graça/)
   assert.match(pagina('home'), /Frete grátis acima de R\$ 250 no Sul e Sudeste/)
   for (const [cep, valor] of [['01310-100', 250], ['26000-000', 250], ['90010-000', 250], ['40010-000', 300], ['70040-010', 300]]) {
     html = com(cep)
@@ -99,17 +126,7 @@ test('destaques pela categoria: ordem dela, recorte do bloco e foto do produto q
 
 test('a galeria só abre a coluna de miniaturas com mais de uma foto', () => {
   assert.doesNotMatch(pagina('product'), /n-gal-uma/)
-  assert.match(pagina('product', { product: { ...dados.kit, images_count: 1 } }), /class="n-gal n-gal-uma"/)
-})
-
-test('o kit usa nome, texto e foto do produto', () => {
-  const { name } = dados.kit
-  try {
-    dados.kit.name = 'Kit Ultimate Geek: 5 Camisetas Oversized'
-    const kit = pagina('home', { linkKit: dados.kit.url }).split('id="kit"')[1].split('</section>')[0]
-    assert.match(kit, />Kit Ultimate Geek<\/h2>\s*<p data-rev>5 Camisetas Oversized\. Você escolhe/)
-    assert.match(kit, /foto-kit\.webp/)
-  } finally { dados.kit.name = name }
+  assert.match(pagina('product', { product: { ...dados.comum, images_count: 1 } }), /class="n-gal n-gal-uma"/)
 })
 
 test('templates só usam seções, blocos e campos que existem', () => {
@@ -140,6 +157,14 @@ test('campos usados no Twig existem no painel e nenhum arquivo está vazio', () 
   new vm.Script(ler(CAMADA, 'static/js/nbg.js'))
 })
 
+test('título da página inicial vem do painel e não mexe nas outras páginas', () => {
+  const tags = '<title>NBG Store</title>\n<meta property="og:title" content="NBG Store" />'
+  const titulo = (template, texto, nome = 'NBG Store') => Twig.twig({ ref: 'snippets/nbg/titulo.tpl' }).render({ tags, template, store: { name: nome }, settings: { nbg_titulo_inicio: texto } }).trim()
+  const novo = titulo('home', 'Anime & Games | NBG')
+  assert.equal(novo, tags.replace('<title>NBG Store<', '<title>Anime &amp; Games | NBG<'))
+  for (const igual of [titulo('home', ''), titulo('home', null), titulo('product', 'Novo'), titulo('home', 'Novo', 'Outra')]) assert.equal(igual, tags)
+})
+
 test('lutador com endereço parecido não pega a peça errada', () => {
   const [scorpion] = dados.produtos
   const html = pagina('home', { lutadores: [scorpion, dados.semPreco], links: ['/produtos/oversized-scorpion'] })
@@ -156,16 +181,6 @@ test('a tabela de medidas é a da descrição da peça', () => {
   assert.equal(linhas(pagina('product'))[0], 'P 55 74 24')
   // Sem medida na descrição e sem ser oversized: melhor nenhuma tabela do que a de outra modelagem
   assert.deepEqual(linhas(pagina('product', { product: { ...dados.comum, description: '<p>Caneca</p>' } })), [])
-})
-
-test('o kit com link mostra o preço dele, com o endereço inteiro ou curto', () => {
-  const curto = dados.kit.url
-  try {
-    dados.kit.url = `https://www.loja.com.br${curto}`
-    const parte = (linkKit) => pagina('home', { linkKit }).split('id="kit"')[1].split('</section>')[0]
-    for (const link of [curto, dados.kit.url]) assert.match(parte(link), /n-price-main/)
-    assert.doesNotMatch(parte('/produtos/outro/'), /n-price-main/)
-  } finally { dados.kit.url = curto }
 })
 
 test('a página de entrar mostra o formulário de entrar', () => {
@@ -230,7 +245,7 @@ const ipanema = () => {
   const pasta = mkdtempSync(join(tmpdir(), 'nbg-'))
   const por = (f, v) => { mkdirSync(dirname(join(pasta, f)), { recursive: true }); writeFileSync(join(pasta, f), typeof v === 'string' ? v : JSON.stringify(v)) }
   por('manifest.json', { theme: 'ipanema', theme_version: '1', forked: true })
-  por('layouts/layout.tpl', '<html><head>\n{% platform_head_content %}\n</head><body>{{ page_template_content }}</body></html>')
+  por('layouts/layout.tpl', '<html><head>\n{{ component(\'head-tags\') }}\n{% platform_head_content %}\n</head><body>{{ page_template_content }}</body></html>')
   por('config/settings_schema.json', [{ name: 'Cores', settings: [] }])
   por('templates/layout/header.json', { type: 'header', name: 'Header', sections: { a: { type: 'announcement-bar' }, h: { type: 'header' }, c: { type: 'cart_drawer' } }, order: ['a', 'h', 'c'] })
   por('templates/layout/footer.json', { type: 'footer', name: 'Footer', sections: { f: { type: 'footer' } }, order: ['f'] })
@@ -261,6 +276,8 @@ test('instalador monta sobre o tema e pode rodar de novo', (t) => {
   assert.deepEqual(cadastro.order, ['conta', 'form'])
   assert.deepEqual(cadastro.sections.form.settings, { x: 1 })
   assert.equal(ler(pasta, 'layouts/layout.tpl').split('nbg.css').length, 2)
+  assert.equal(ler(pasta, 'layouts/layout.tpl').split('snippets/nbg/titulo.tpl').length, 2)
+  assert.ok(!r.conferir.some((c) => c.includes('head-tags')))
   assert.equal(ler(pasta, 'templates/pages/blog.json'), antes[join('templates', 'pages', 'blog.json')])
   assert.equal(ler(pasta, '.nbg-original/layouts/layout.tpl'), antes[join('layouts', 'layout.tpl')])
   assert.ok(!r.conferir.some((c) => c.startsWith('manifest.json')))

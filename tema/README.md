@@ -76,11 +76,11 @@ Editou algo no painel depois de instalar? Baixe o tema de novo antes de rodar o 
 | Onde | O quê |
 |---|---|
 | Início → Escolha seu personagem | Ligue "Mostrar os produtos da categoria" e escolha a categoria de destaques: nome, série, preço, tamanhos e ordem vêm dela. O bloco com o link do produto dá o recorte e a cor; sem bloco, aparece a foto do produto. Desligado, vale um bloco por personagem |
-| Início → Lançamentos e Kit | A lista de lançamentos e o produto do kit |
+| Início → Lançamentos | A lista de lançamentos |
 | Início → Combo | A peça do simulador. Vazio, usa a primeira oversized da loja |
 | Início → Universos | Nada: cada categoria com subcategorias vira uma fatia. O bloco com o mesmo link dá a imagem e a cor |
 | Sacola, Peça e 404 | A lista de sugestões |
-| Configurações do tema → NBG | O selo preto dos cards, o frete grátis do Sul e Sudeste, o texto do cashback, a janelinha de cupom, o lembrete de sacola de cliente logado (desligados por padrão) e o endereço do serviço de WhatsApp |
+| Configurações do tema → NBG | O título da página inicial no Google (até 70 letras), o selo preto dos cards, o frete grátis do Sul e Sudeste, o texto do cashback, a janelinha de cupom, o lembrete de sacola de cliente logado (desligados por padrão) e o endereço do serviço de WhatsApp |
 
 As etiquetas do produto mudam o visual:
 
@@ -109,13 +109,12 @@ Nada disso é digitado no tema. O `snippets/nbg/regra.tpl` lê o painel da Nuvem
 | Frete grátis e barra da sacola | Frete grátis por valor mínimo | Some |
 | Desconto no Pix | Desconto do meio de pagamento Pix | Some |
 | Parcelas sem juros | Parcelamento do meio de pagamento | Some |
-| Nome, texto e foto do kit | O produto do kit ("Nome: conteúdo") | |
 | Universos e atalhos da busca | Categorias e subcategorias | Usa os blocos do editor |
 | Formas de pagamento do rodapé | Meios de pagamento ativos | Some |
 | "do P ao G3" | Tamanhos dos produtos | Some |
 
-- Textos para a loja toda (topo, início, catálogo, sacola) só anunciam promoção que vale para **todos** os produtos. Promoção de uma categoria aparece na página da peça.
+- O desconto progressivo precisa valer para **toda a loja** ou para **uma categoria só**. Com várias categorias, a Nuvemshop conta cada uma separada: 3 camisas + 2 shorts viram 15% e 10%, e não 20% (testado na sacola em 25/12/2026). Os outros tipos de promoção só aparecem na loja toda quando valem para todos os produtos.
 - A Nuvemshop só informa ao tema a regra de frete grátis que vale para **todas as zonas** (hoje R$ 300). Só com regras por região, ela não informa nada e o frete grátis some do site. Por isso a regra do país fica ativa junto com a do Sul e Sudeste (R$ 250), e esse segundo valor é repetido em Configurações do tema → NBG: mudou no painel, mude ali também.
 - O filtro `replace` da Nuvemshop é `replace('de', 'para')`. Com lista, a seção some da página sem aviso.
 
-Em 22/12/2026 a loja devolvia: combo de 10% (2) e 15% (3 ou mais), frete grátis econômico acima de R$ 300 (R$ 250 no Sul e Sudeste), 3x sem juros e 5% no Pix. A tabela de medidas ainda é um texto do tema: confira antes de publicar.
+Em 22/12/2026 a loja devolvia: combo de 10% (2) e 15% (3 ou mais; desde 25/12/2026, 10% com 2, 15% com 3 ou 4 e 20% com 5 ou mais), frete grátis econômico acima de R$ 300 (R$ 250 no Sul e Sudeste), 3x sem juros e 5% no Pix. A tabela de medidas ainda é um texto do tema: confira antes de publicar.

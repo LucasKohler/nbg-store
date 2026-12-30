@@ -15,3 +15,4 @@ gerados:
 # provas: como rodar só os testes mudados, por pasta.
 provas:
   .: node --test {arquivos}
+  painel: node --experimental-strip-types --test {arquivos}

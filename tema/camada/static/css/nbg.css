@@ -817,7 +817,9 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
   .n-foot-pag{margin-top:20px}
   .n-gaveta-topo + .n-fgroup{padding-top:0}
   .n-story .n-wrap{padding-top:28px}
-  .n-header .n-wrap{grid-template-columns:auto 1fr auto auto}
+  .n-header .n-wrap{grid-template-columns:auto auto minmax(120px,1fr) auto}
+  .n-header .n-search{width:100%;max-width:300px;justify-self:end}
+  .n-nav-item > a{white-space:nowrap}
   .n-actions{margin-left:-26px}
   .n-nav a{border-bottom:0;background:linear-gradient(var(--cyan),var(--cyan)) 0 100%/0 3px no-repeat;transition:background-size .3s var(--n-sai)}
   .n-nav a:hover,.n-nav a.n-active{background-size:100% 3px}
@@ -826,11 +828,15 @@ a.n-pg:hover,.n-fchip:not(.n-on):hover,.n-chip:not(.n-on):hover{background:var(-
   .n-pdp-grid > *{min-width:0}
   .n-pcard-body .n-pcard-cta{padding-top:12px}
 }
+@media (min-width:900px) and (max-width:1079.98px){
+  .n-header .n-nav{gap:10px}.n-header .n-nav-item > a{font-size:13px;line-height:1.2}
+  .n-nav-item:last-child > a{white-space:normal;width:92px}
+}
 @media (min-width:900px) and (max-width:1279.98px){
   .n-wrap{padding:0 32px}
   .n-header .n-wrap{padding:0 28px;gap:22px}
-  .n-nav{gap:18px}.n-nav a{font-size:14px}
-  .n-search{width:200px}.n-actions{margin-left:-12px}
+  .n-nav{gap:14px}.n-nav a{font-size:14px}
+  .n-actions{margin-left:-12px}
   .n-hero{grid-template-columns:460px 1fr}
   .n-hero-copy{padding:44px 24px 44px 32px}
   .n-hero h1{font-size:58px}

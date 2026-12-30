@@ -6,7 +6,7 @@ context: |
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
   Fluxo do plano v10: orquestrador, worker e revisor vêm da tabela "Modelos padrão"
   do ~/eng-home/AGENTS.md (hoje agy orquestra e delega a workers Pi pelo Orca ou `pi -p`),
-  com gates de build/testes e revisão de diff. Validador deste repositório: `npm test`.
+  com gates de build/testes e revisão de diff. Validador deste repositório: `npm test` e `npm run typecheck`.
 
 rules:
   proposal:
