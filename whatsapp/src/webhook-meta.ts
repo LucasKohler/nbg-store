@@ -427,15 +427,18 @@ function hostPermitidoMeta(hostname: string): boolean {
   );
 }
 
-function notaTipo(tipo: string): string {
+function notaTipo(tipo: string, mensagem: any): string {
   switch (tipo) {
     case "location":
       return "[localização]";
     case "contacts":
     case "contact":
       return "[contato]";
-    case "reaction":
-      return "[reação]";
+    case "reaction": {
+      // Sem emoji, a pessoa retirou a reação
+      const emoji = String(mensagem?.reaction?.emoji ?? "").trim();
+      return emoji ? `Reagiu com ${emoji} a uma mensagem` : "Retirou a reação";
+    }
     case "sticker":
       return "[figurinha]";
     case "button":
@@ -590,7 +593,7 @@ async function copiarMensagem(
       await copiarMidia(ctx, mensagem, tipo, topicoId);
       return;
     }
-    await enviarTextoTopico(ctx, topicoId, notaTipo(tipo));
+    await enviarTextoTopico(ctx, topicoId, notaTipo(tipo, mensagem));
   });
 }
 

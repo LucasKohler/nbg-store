@@ -999,13 +999,21 @@ test("reação e áudio recebidos viram nota e sendVoice", async () => {
       type: "reaction",
       reaction: { message_id: "x", emoji: "👍" },
     },
+    {
+      from: "5521999998888",
+      id: "wamid.reacao2",
+      timestamp: "1766232002",
+      type: "reaction",
+      reaction: { message_id: "x" },
+    },
   ]);
 
   const resposta = await postarMeta(amb, payload);
   assert.equal(resposta.status, 200);
   assert.equal(telegram.midias.length, 1);
   assert.equal(telegram.midias[0].metodo, "sendVoice");
-  assert.equal(telegram.enviados.some((m) => m.text === "[reação]"), true);
+  assert.equal(telegram.enviados.some((m) => m.text === "Reagiu com 👍 a uma mensagem"), true);
+  assert.equal(telegram.enviados.some((m) => m.text === "Retirou a reação"), true);
 });
 
 test("mensagem sem from usa o identificador de usuário e escreve sem telefone no título", async () => {
