@@ -1,6 +1,6 @@
 {# Filtros reais da loja (nome dos valores vem da Nuvemshop). Parâmetro: modo ("lateral" ou "fita") #}
 {% if modo == 'lateral' and category and category.subcategories %}
-  <div class="n-fgroup"><h3>Universo</h3><div class="n-fchips"><a class="n-fchip n-on" href="{{ category.url }}">Todos</a>{% for c in category.subcategories %}<a class="n-fchip" href="{{ c.url }}">{{ c.name }}</a>{% endfor %}</div></div>
+  <div class="n-fgroup"><h3>Universo</h3><div class="n-fchips"><a class="n-fchip n-on" href="{{ category.url }}">Todos</a>{# A Nuvemshop lista aqui até categoria oculta: COMBOS saiu da loja -#}{% for c in category.subcategories %}{% if c.name != 'COMBOS' %}<a class="n-fchip" href="{{ c.url }}">{{ c.name }}</a>{% endif %}{% endfor %}</div></div>
 {% endif %}
 {% for filtro in product_filters %}
   {% if filtro.type == 'price' or filtro.key == 'price' %}

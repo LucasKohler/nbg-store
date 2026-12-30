@@ -195,10 +195,6 @@
         "universo_4"
       ]
     },
-    "kit": {
-      "type": "nbg-kit",
-      "settings": {}
-    },
     "historia": {
       "type": "nbg-historia",
       "settings": {}
@@ -214,7 +210,6 @@
     "diferenciais",
     "combo",
     "universos",
-    "kit",
     "historia",
     "garantias"
   ]

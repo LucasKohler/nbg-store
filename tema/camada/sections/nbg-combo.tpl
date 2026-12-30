@@ -1,6 +1,7 @@
 {% set s = section.settings %}
 {% set combo %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo' } %}{% endset %}{% set combo = combo | trim %}
 {% set regra_texto %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-texto' } %}{% endset %}{% set regra_texto = regra_texto | trim %}
+{% set gratis %}{% include 'snippets/nbg/regra.tpl' with { regra: 'combo-gratis' } %}{% endset %}{% set gratis = gratis | trim %}
 {% set pix %}{% include 'snippets/nbg/regra.tpl' with { regra: 'pix' } %}{% endset %}{% set pix = pix | trim %}
 {% set frete %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete' } %}{% endset %}{% set frete = frete | trim %}
 {% set frete_valor %}{% include 'snippets/nbg/regra.tpl' with { regra: 'frete-valor' } %}{% endset %}{% set frete_valor = frete_valor | trim %}
@@ -21,6 +22,7 @@
         <h2 class="n-display" data-rev="titulo">{{ s.titulo }}</h2>
         <p class="n-lead" data-rev>{{ s.texto }}</p>
         <div class="n-combo-rule" data-rev>{{ regra_texto }}</div>
+        {% if gratis %}<p class="n-lead" data-rev><b>{{ gratis }}.</b></p>{% endif %}
       </div>
       <div class="n-combo-panel" data-rev data-nbg-combo data-preco-peca="{{ preco }}" data-tipo="{{ tipo }}">
         <div class="n-steps" role="group" aria-label="Simule o seu combo" style="grid-template-columns:repeat({{ faixas | length + 1 }},1fr)">
@@ -35,7 +37,7 @@
           <div class="n-rows"><span>Frete grátis a partir de {{ frete_valor }}</span></div>
           <div class="n-bar"><i data-combo="frete" style="width:{{ preco < frete ? (preco * 100 / frete) | round : 100 }}%"></i></div>
         </div>{% endif %}
-        <a class="n-btn n-btn-buy n-pixel-step" href="{{ s.link ? s.link : store.products_url }}">Montar combo</a>
+        <a class="n-btn n-btn-buy n-pixel-step" href="{{ s.link ? s.link : store.products_url }}">Montar meu kit</a>
       </div>
     </div>
   </section>
@@ -46,8 +48,8 @@
   "name": "NBG · Combo",
   "class": "section-nbg",
   "settings": [
-    { "type": "paragraph", "content": "Desconto, frete grátis e preço vêm do painel da Nuvemshop. Sem promoção por quantidade ativa para a loja toda, esta seção não aparece." },
-    { "type": "setting", "setting_type": "text", "id": "titulo", "label": "Título", "default": "Monte seu combo" },
+    { "type": "paragraph", "content": "Desconto, frete grátis e preço vêm do painel da Nuvemshop. Sem promoção por quantidade ativa, esta seção não aparece." },
+    { "type": "setting", "setting_type": "text", "id": "titulo", "label": "Título", "default": "Monte seu kit" },
     { "type": "setting", "setting_type": "text", "id": "texto", "label": "Texto", "default": "Misture personagens e tamanhos à vontade. O desconto entra sozinho no carrinho." },
     { "type": "setting", "setting_type": "product_list", "id": "produtos", "label": "Peça do simulador (usa a primeira; vazio, a primeira oversized da loja)" },
     { "type": "setting", "setting_type": "url", "id": "link", "label": "Link do botão" }

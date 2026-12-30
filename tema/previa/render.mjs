@@ -81,12 +81,12 @@ export const somar = (itens) => {
     shipping_zipcode: dados.regras.cep, free_shipping: { min_price_free_shipping: dados.regras.frete ? { is_free: true, min_price_raw: dados.regras.frete, min_price: centavos(dados.regras.frete) } : null } }
 }
 
-/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar, lutadores, links, linkKit } */
+/** pagina: nome do arquivo em templates/pages. op: { product, products, query, itens, page, casar, lutadores, links } */
 export function pagina(nome, op = {}) {
   const template = nome
   const carrinho = somar(op.itens || [])
   const lut = op.lutadores || dados.destaques
-  atual = { carrinho, listas: { 'nbg-lutadores': op.casar === false ? [] : lut, 'nbg-kit': [dados.kit], 'nbg-sacola': [dados.produtos[4], dados.produtos[7]] } }
+  atual = { carrinho, listas: { 'nbg-lutadores': op.casar === false ? [] : lut, 'nbg-sacola': [dados.produtos[4], dados.produtos[7]] } }
   const products = op.products || dados.produtos.slice(0, 9)
   const ctx = {
     template, store: dados.loja, menus: dados.menus, cart: carrinho, settings: { payments: dados.pagamentos, nbg_frete_sul_sudeste: dados.regras.regional ? '250' : '', ...op.settings }, categories: op.categorias || dados.categorias, customer: null, sections: { primary: { products: dados.produtos } }, products, query: op.query || '',
@@ -106,7 +106,6 @@ export function pagina(nome, op = {}) {
     l.block_order.forEach((b, i) => { l.blocks[b].settings.link = op.links ? op.links[i] || '' : lut[i].url })
   }
   if (nome === 'home' && op.automatico) modelo.sections.lutadores.settings.automatico = true
-  if (nome === 'home' && op.linkKit) modelo.sections.kit.settings.link = op.linkKit
   // o topo é montado por último para o atual.secao não vazar; a ordem na página é a normal
   const corpo = modelo.order.map((id) => secao(id, modelo.sections[id], ctx)).join('\n')
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prévia · ${nome}</title>

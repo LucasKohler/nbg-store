@@ -292,7 +292,7 @@ for (const [nome, viewport, foto] of [['desktop', { width: 1440, height: 900 }, 
 test('o simulador do combo segue as faixas do painel', async (t) => {
   const p = await abrir(t, '/', { reducedMotion: 'reduce' })
   const c = (nome) => p.locator(`[data-combo="${nome}"]`).textContent()
-  assert.deepEqual(await p.locator('[data-pecas]').allTextContents(), ['1peça', '210% OFF', '315% OFF', '4+20% OFF'])
+  assert.deepEqual(await p.locator('[data-pecas]').allTextContents(), ['1peça', '210% OFF', '315% OFF', '5+20% OFF'])
   assert.equal(await c('falta'), 'Falta 1 para 10% OFF')
   const umaPeca = async () => {
     assert.equal(await c('frase'), '1 oversized:')
@@ -307,9 +307,9 @@ test('o simulador do combo segue as faixas do painel', async (t) => {
   assert.equal(await p.locator('[data-combo=cheio]').isVisible(), true)
   await p.locator('[data-pecas="1"]').click()
   await umaPeca()
-  await p.locator('[data-pecas="4"]').click()
+  await p.locator('[data-pecas="5"]').click()
   assert.equal(await c('falta'), '20% OFF ativado!')
-  assert.equal(await c('total'), 'R$ 400,00')
+  assert.equal(await c('total'), 'R$ 500,00')
   assert.equal(await p.locator('[data-combo=frete]').evaluate((e) => e.style.width), '100%')
 })
 
